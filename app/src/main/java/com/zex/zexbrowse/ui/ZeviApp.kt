@@ -11027,6 +11027,7 @@ private val UpgradePhraseIds = listOf(
  * 背景为缓慢流动的柔和光斑；文案轮播带左进左出的渐隐动画。
  * 下载中只保留「暂停/继续」与「放弃更新」两个动作，放弃时同步删除安装包与临时文件。
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun UpgradeScreen(
     release: ReleaseInfo,
