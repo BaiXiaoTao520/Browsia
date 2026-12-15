@@ -794,6 +794,7 @@
     <string name="debug_info_title">Device and engine info</string>
     <string name="debug_info_sub">Inspect the rendering parameters actually in effect</string>
     <string name="debug_crash_title">Crash log</string>
+    <string name="debug_crash_view">View</string>
     <string name="debug_crash_empty">No crash recorded</string>
     <string name="debug_crash_clear">Clear crash log</string>
     <string name="debug_crash_cleared">Crash log cleared</string>
@@ -888,4 +889,22 @@
     <string name="menu_cut">Cut</string>
     <string name="menu_unselect">Deselect</string>
     <string name="menu_delete">Delete</string>
+    <string name="upgrade_title">Upgrading Zevi</string>
+    <string name="upgrade_version">Target version %1$s</string>
+    <string name="upgrade_phrase_1">A smoother upgrade</string>
+    <string name="upgrade_phrase_2">Faster, steadier, safer</string>
+    <string name="upgrade_phrase_3">Ready for what comes next</string>
+    <string name="upgrade_phrase_4">Something good is coming</string>
+    <string name="upgrade_pause">Pause</string>
+    <string name="upgrade_resume">Resume</string>
+    <string name="upgrade_abandon">Abandon update</string>
+    <string name="upgrade_timeout">Download timed out. Check your connection and try again</string>
+    <string name="upgrade_failed_title">Download failed</string>
+    <string name="upgrade_paused_title">Paused</string>
+    <string name="upgrade_paused_sub">Resume to continue from where it stopped</string>
+    <string name="upgrade_downloading_title">Downloading update</string>
+    <string name="upgrade_completed_title">Download complete</string>
+    <string name="upgrade_completed_sub">The package is ready. Install it to use the new version</string>
+    <string name="upgrade_installing">Installing…</string>
+    <string name="upgrade_install_later">Install later</string>
 </resources>

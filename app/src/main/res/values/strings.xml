@@ -794,6 +794,7 @@
     <string name="debug_info_title">设备与内核信息</string>
     <string name="debug_info_sub">查看实际生效的渲染参数</string>
     <string name="debug_crash_title">崩溃日志</string>
+    <string name="debug_crash_view">查看</string>
     <string name="debug_crash_empty">暂无崩溃记录</string>
     <string name="debug_crash_clear">清空崩溃日志</string>
     <string name="debug_crash_cleared">崩溃日志已清空</string>
@@ -888,4 +889,22 @@
     <string name="menu_cut">剪切</string>
     <string name="menu_unselect">取消选择</string>
     <string name="menu_delete">删除</string>
+    <string name="upgrade_title">正在升级 Zevi</string>
+    <string name="upgrade_version">目标版本 %1$s</string>
+    <string name="upgrade_phrase_1">更顺滑的一次升级</string>
+    <string name="upgrade_phrase_2">更快、更稳、更安心</string>
+    <string name="upgrade_phrase_3">为下一次浏览做好准备</string>
+    <string name="upgrade_phrase_4">好东西就要来了</string>
+    <string name="upgrade_pause">暂停</string>
+    <string name="upgrade_resume">继续</string>
+    <string name="upgrade_abandon">放弃更新</string>
+    <string name="upgrade_timeout">下载超时，请检查网络后重试</string>
+    <string name="upgrade_failed_title">下载失败</string>
+    <string name="upgrade_paused_title">已暂停</string>
+    <string name="upgrade_paused_sub">继续后将从断点恢复</string>
+    <string name="upgrade_downloading_title">正在下载更新</string>
+    <string name="upgrade_completed_title">下载完成</string>
+    <string name="upgrade_completed_sub">安装包已就绪，安装后即可体验新版本</string>
+    <string name="upgrade_installing">正在安装…</string>
+    <string name="upgrade_install_later">稍后安装</string>
 </resources>

@@ -34,7 +34,7 @@ data class ReleaseInfo(
     val downloadUrl: String,
     /** 枫源镜像已同步该版本时的验证页路径；为空表示当前版本在该站不可用 */
     val fyhubPath: String = ""
-) {
+) : java.io.Serializable {
     /** 预发布（14.0.2-beta / 14.0.2.beta），决定用哪一套更新面板 */
     val prerelease: Boolean get() = isPrereleaseVersion(version)
 }

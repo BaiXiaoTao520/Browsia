@@ -36,6 +36,7 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -46,7 +47,10 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -202,6 +206,7 @@ import androidx.compose.material3.WavyProgressIndicatorDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -247,6 +252,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.CornerRadius
@@ -313,14 +319,15 @@ import com.zex.zexbrowse.util.RootInstaller
 import org.mozilla.geckoview.WebExtension
 import com.zex.zexbrowse.download.DownloadManager
 import com.zex.zexbrowse.data.SecurityScanner
-import com.zex.zexbrowse.download.UpdateDownloadResult
 import com.zex.zexbrowse.ExternalLinkDiagnostics
 import com.zex.zexbrowse.BuildConfig
 import com.zex.zexbrowse.R
 import coil.compose.AsyncImage
 import com.zex.zexbrowse.util.StorageCleanupResult
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
@@ -337,7 +344,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-enum class Page { HOME, APP_RECOMMENDATIONS, BROWSER, INCOGNITO, TABS, SETTINGS, BOOKMARKS, DOWNLOADS, HISTORY, DOWNLOAD_DIRECTORY, GENERAL_SETTINGS, LANGUAGE, SITE_SETTINGS, DARK_READER, COOKIE_SETTINGS, STORAGE, HTTPS_ONLY, WEB_PERMISSIONS, SECURITY, ADBLOCK, NOTIFICATION, ADVANCED_SETTINGS, DEBUG, NETWORK_DIAGNOSTICS, SEARCH_ENGINE, USER_AGENT, CUSTOM_USER_AGENT, CLIPBOARD_PERMISSION, MIC_PERMISSION, EXTERNAL_APP_PERMISSION, ABOUT }
+enum class Page { HOME, APP_RECOMMENDATIONS, BROWSER, INCOGNITO, TABS, SETTINGS, BOOKMARKS, DOWNLOADS, HISTORY, DOWNLOAD_DIRECTORY, GENERAL_SETTINGS, LANGUAGE, SITE_SETTINGS, DARK_READER, COOKIE_SETTINGS, STORAGE, HTTPS_ONLY, WEB_PERMISSIONS, SECURITY, ADBLOCK, NOTIFICATION, ADVANCED_SETTINGS, DEBUG, NETWORK_DIAGNOSTICS, SEARCH_ENGINE, USER_AGENT, CUSTOM_USER_AGENT, CLIPBOARD_PERMISSION, MIC_PERMISSION, EXTERNAL_APP_PERMISSION, ABOUT, UPGRADE }
 
 data class QuickSite(val title: String, val url: String, val icon: String)
 
@@ -1180,6 +1187,44 @@ fun ZeviApp(incomingUrl: String? = null, incomingUrlSeq: Long = 0L, onIncomingUr
     // 不能拿它决定是否显示「退出无痕」——那会让普通浏览时也能一键清掉无痕会话。
     var tabsEntryIncognito by remember { mutableStateOf(false) }
     var startupUpdate by remember { mutableStateOf<ReleaseInfo?>(null) }
+    // 升级页目标版本：序列化保存，旋转屏幕或进程重建后仍能续上（下载文件同样可续传）
+    var upgradeRelease by rememberSaveable { mutableStateOf<ReleaseInfo?>(null) }
+    val pendingUpgradePrefs = remember(context) {
+        context.getSharedPreferences("pending_upgrade", Context.MODE_PRIVATE)
+    }
+    var pendingUpgrade by remember(pendingUpgradePrefs) {
+        val version = pendingUpgradePrefs.getString("version", null)
+        val url = pendingUpgradePrefs.getString("url", null)
+        val path = pendingUpgradePrefs.getString("path", null)
+        mutableStateOf(
+            if (version != null && url != null && path != null && UpdateChecker().isNewer(version)) {
+                PendingUpgrade(ReleaseInfo(version, "", url), path)
+            } else null
+        )
+    }
+    val exitUpgrade: (String?) -> Unit = { deferredPath ->
+        val release = upgradeRelease
+        if (release != null) {
+            if (deferredPath != null) {
+                pendingUpgradePrefs.edit()
+                    .putString("version", release.version)
+                    .putString("url", release.downloadUrl)
+                    .putString("path", deferredPath)
+                    .apply()
+                pendingUpgrade = PendingUpgrade(release, deferredPath)
+            } else if (pendingUpgrade?.release?.version == release.version) {
+                pendingUpgradePrefs.edit().clear().apply()
+                pendingUpgrade = null
+            }
+            upgradeRelease = null
+            goBack()
+        }
+    }
+    val startUpgrade: (ReleaseInfo) -> Unit = { release ->
+        upgradeRelease = release
+        startupUpdate = null
+        navigate(Page.UPGRADE)
+    }
     // 赞助与支持：从「关于」页的卡片入口打开说明弹窗
     var sponsorInfo by remember { mutableStateOf(false) }
     // 语言选择：直接在当前页弹出底部面板，不再先跳一个独立页面
@@ -1373,7 +1418,7 @@ fun ZeviApp(incomingUrl: String? = null, incomingUrlSeq: Long = 0L, onIncomingUr
     val canHandleBack = navStack.size > 1 || (page == Page.BROWSER && (browserViewModel.selected?.canGoBack == true || browserViewModel.selected?.restrictedEngine != null || browserViewModel.selected?.fakeSite != null))
     // 浏览器（搜索结果）页不启用侧滑跟手动画：退出搜索页时保持原有的页面切换动画，
     // 由 BackHandler 接管即可，其余页面不受影响。
-    val predictiveEnabled = canHandleBack && page != Page.BROWSER
+    val predictiveEnabled = canHandleBack && page != Page.BROWSER && page != Page.UPGRADE
     val performBack: () -> Unit = {
         if (page == Page.BROWSER && (browserViewModel.selected?.canGoBack == true || browserViewModel.selected?.restrictedEngine != null || browserViewModel.selected?.fakeSite != null)) {
             browserViewModel.back { navForward = false; setNavStack(listOf(Page.HOME)) }
@@ -1488,7 +1533,7 @@ fun ZeviApp(incomingUrl: String? = null, incomingUrlSeq: Long = 0L, onIncomingUr
                 // - 无痕浏览页：淡紫底 → 深色图标
                 // - 其余页面（含标签管理页）：跟随主题深浅
                 isAppearanceLightStatusBars = when {
-                    incognitoDeepChrome -> false
+                    incognitoDeepChrome || page == Page.UPGRADE -> false
                     page == Page.BROWSER && incognitoActive -> true
                     else -> !useDarkTheme
                 }
@@ -1497,6 +1542,7 @@ fun ZeviApp(incomingUrl: String? = null, incomingUrlSeq: Long = 0L, onIncomingUr
                 // - 无痕浏览页：底栏与手势条区都铺淡紫 → 深色图标
                 // - 标签管理页等其余页面：主题表面 → 跟随深浅
                 isAppearanceLightNavigationBars = when {
+                    page == Page.UPGRADE -> false
                     page == Page.BROWSER && incognitoActive -> true
                     page == Page.INCOGNITO -> false
                     else -> !useDarkTheme
@@ -1505,7 +1551,16 @@ fun ZeviApp(incomingUrl: String? = null, incomingUrlSeq: Long = 0L, onIncomingUr
         }
     }
 
-    MaterialExpressiveTheme(colorScheme = colorScheme) {
+    MaterialExpressiveTheme(
+        colorScheme = colorScheme,
+        shapes = Shapes(
+            extraSmall = RoundedCornerShape(8.dp),
+            small = RoundedCornerShape(12.dp),
+            medium = RoundedCornerShape(14.dp),
+            large = RoundedCornerShape(20.dp),
+            extraLarge = RoundedCornerShape(26.dp)
+        )
+    ) {
         CompositionLocalProvider(LocalVibrantTheme provides isVibrantTheme(settings.colorTheme)) {
         Surface {
             Box(Modifier.fillMaxSize()) {
@@ -1556,7 +1611,11 @@ fun ZeviApp(incomingUrl: String? = null, incomingUrlSeq: Long = 0L, onIncomingUr
                                 goBack = goBack,
                                 onSponsor = { sponsorInfo = true },
                                 onLanguage = { showLanguageSheet = true },
-                                onExitDebug = exitDebugMode
+                                onExitDebug = exitDebugMode,
+                                upgradeRelease = upgradeRelease,
+                                onStartUpgrade = startUpgrade,
+                                pendingUpgrade = pendingUpgrade,
+                                onUpgradeExit = exitUpgrade
                             )
                         } else {
                             // 目标为浏览器页：不能重复创建 GeckoView，用主题背景色占位，
@@ -1645,7 +1704,11 @@ fun ZeviApp(incomingUrl: String? = null, incomingUrlSeq: Long = 0L, onIncomingUr
                                 goBack = goBack,
                                 onSponsor = { sponsorInfo = true },
                                 onLanguage = { showLanguageSheet = true },
-                                onExitDebug = exitDebugMode
+                                onExitDebug = exitDebugMode,
+                                upgradeRelease = upgradeRelease,
+                                onStartUpgrade = startUpgrade,
+                                pendingUpgrade = pendingUpgrade,
+                                onUpgradeExit = exitUpgrade
                             )
                         }
                     }
@@ -1656,8 +1719,8 @@ fun ZeviApp(incomingUrl: String? = null, incomingUrlSeq: Long = 0L, onIncomingUr
             startupUpdate?.let { release ->
                 UpdateDialog(
                     release = release,
-                    rootSilentInstall = settings.rootSilentInstall,
-                    onDismiss = { startupUpdate = null }
+                    onDismiss = { startupUpdate = null },
+                    onStartUpgrade = startUpgrade
                 )
             }
             if (sponsorInfo) SponsorDialog(onDismiss = { sponsorInfo = false })
@@ -1779,7 +1842,11 @@ private fun PageContent(
     goBack: () -> Unit,
     onSponsor: () -> Unit,
     onLanguage: () -> Unit,
-    onExitDebug: () -> Unit
+    onExitDebug: () -> Unit,
+    upgradeRelease: ReleaseInfo?,
+    onStartUpgrade: (ReleaseInfo) -> Unit,
+    pendingUpgrade: PendingUpgrade?,
+    onUpgradeExit: (String?) -> Unit
 ) {
     when (destination) {
         Page.HOME -> HomeScreen(
@@ -2040,11 +2107,27 @@ private fun PageContent(
             onSelect = { scope.launch { settingsStore.externalAppPolicy(it) } },
             onBack = goBack
         )
+        Page.UPGRADE -> {
+            val release = upgradeRelease
+            if (release == null) {
+                // 目标版本丢失（极端情况下状态未恢复）：回到上一页，不留空白页
+                LaunchedEffect(Unit) { if (isCurrentVisit()) goBack() }
+            } else {
+                UpgradeScreen(
+                    release = release,
+                    pendingApkPath = pendingUpgrade?.takeIf { it.release.version == release.version }?.apkPath,
+                    rootSilentInstall = settings.rootSilentInstall,
+                    onExit = { deferredPath -> if (isCurrentVisit()) onUpgradeExit(deferredPath) }
+                )
+            }
+        }
         Page.ABOUT -> AboutScreen(
             settings = settings,
             setAutoCheckUpdates = { scope.launch { settingsStore.autoCheckUpdates(it) } },
             setUpdateChannel = { scope.launch { settingsStore.updateChannel(it) } },
             onSponsor = onSponsor,
+            onStartUpgrade = onStartUpgrade,
+            pendingUpgrade = pendingUpgrade?.release,
             onBack = goBack
         )
     }
@@ -3025,34 +3108,41 @@ private fun RecommendationCategoryCard(
 ) {
     // 缤纷色彩下每个分类拿不同颜色
     val (catBg, catFg) = cardIconColors(LocalVibrantTheme.current, iconIndex)
+    val scheme = MaterialTheme.colorScheme
+    val cardBrush = Brush.linearGradient(listOf(scheme.surfaceContainerLow, scheme.surfaceContainerHigh, scheme.primary.copy(alpha = 0.10f)))
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent)
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+            Modifier.fillMaxWidth().background(cardBrush).padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Surface(
-                modifier = Modifier.size(44.dp),
-                color = catBg,
-                shape = MaterialTheme.shapes.medium
+            Box(
+                modifier = Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(
+                    Brush.linearGradient(listOf(catBg, catBg.copy(alpha = 0.62f)))
+                ),
+                contentAlignment = Alignment.Center
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(meta.icon, null, tint = catFg)
-                }
+                Icon(meta.icon, null, tint = catFg, modifier = Modifier.size(20.dp))
             }
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(stringResource(meta.titleRes), fontWeight = FontWeight.Bold, maxLines = 1)
                 Text(
                     stringResource(R.string.recommend_cat_count, count),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = scheme.onSurfaceVariant
                 )
             }
-            Icon(Icons.Default.ArrowForward, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Box(
+                modifier = Modifier.size(24.dp).clip(CircleShape).background(scheme.surfaceContainerHighest.copy(alpha = 0.5f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Default.KeyboardArrowRight, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
+            }
         }
     }
 }
@@ -3178,25 +3268,38 @@ private fun RecommendationCard(app: RecommendedApp, iconIndex: Int = 0, onClick:
     val shape = MaterialTheme.shapes.large
     // 缤纷色彩下每个推荐条目拿不同颜色
     val (appBg, appFg) = cardIconColors(LocalVibrantTheme.current, iconIndex)
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth(), shape = shape) {
+    val scheme = MaterialTheme.colorScheme
+    val cardBrush = Brush.linearGradient(listOf(scheme.surfaceContainerLow, scheme.surfaceContainerHigh, scheme.primary.copy(alpha = 0.10f)))
+    Card(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = shape,
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent)
+    ) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+            Modifier.fillMaxWidth().background(cardBrush).padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // 图标小正方形背景
-            Surface(
-                modifier = Modifier.size(44.dp),
-                color = appBg,
-                shape = MaterialTheme.shapes.medium
+            Box(
+                modifier = Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(
+                    Brush.linearGradient(listOf(appBg, appBg.copy(alpha = 0.62f)))
+                ),
+                contentAlignment = Alignment.Center
             ) {
-                Box(contentAlignment = Alignment.Center) { Icon(app.icon, null, tint = appFg) }
+                Icon(app.icon, null, tint = appFg, modifier = Modifier.size(20.dp))
             }
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(app.name, fontWeight = FontWeight.Bold, maxLines = 1)
-                Text(app.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+                Text(app.subtitle, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 2)
             }
-            Icon(Icons.Default.ArrowForward, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Box(
+                modifier = Modifier.size(24.dp).clip(CircleShape).background(scheme.surfaceContainerHighest.copy(alpha = 0.5f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Default.KeyboardArrowRight, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
+            }
         }
     }
 }
@@ -3969,33 +4072,38 @@ private fun BookmarkCard(site: QuickSite, onOpen: (String) -> Unit, onEdit: (Qui
     var menuExpanded by remember { mutableStateOf(false) }
     // 缤纷色彩下每个书签的徽标取不同颜色
     val (badgeBg, badgeFg) = cardIconColors(vibrant, colorIndex)
+    val scheme = MaterialTheme.colorScheme
+    val cardBrush = Brush.linearGradient(listOf(scheme.surfaceContainerLow, scheme.surfaceContainerHigh, scheme.primary.copy(alpha = 0.08f)))
     Box(modifier) {
-        ElevatedCard(
-            modifier = Modifier.fillMaxWidth().height(88.dp)
+        Card(
+            modifier = Modifier.fillMaxWidth().height(72.dp),
+            shape = MaterialTheme.shapes.large,
+            colors = CardDefaults.cardColors(containerColor = Color.Transparent)
         ) {
             // 长按弹菜单；点击打开书签
             Row(
                 Modifier.fillMaxSize()
+                    .background(cardBrush)
                     .combinedClickable(onClick = { onOpen(site.url) }, onLongClick = { menuExpanded = true })
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // 首字母徽标：比直接放大号字符更整齐，也不会因 emoji/多字标题错位
                 Surface(
-                    modifier = Modifier.size(38.dp),
+                    modifier = Modifier.size(32.dp),
                     shape = CircleShape,
                     color = badgeBg
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Text(
                             site.icon.take(1),
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = badgeFg
                         )
                     }
                 }
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(site.title, maxLines = 1, style = MaterialTheme.typography.titleSmall)
                     Spacer(Modifier.height(2.dp))
@@ -6175,7 +6283,7 @@ private fun SettingsScreen(
                         .onFocusChanged { searchFocused = it.isFocused },
                     placeholder = { Text(stringResource(R.string.s302), style = MaterialTheme.typography.bodyMedium) },
                     singleLine = true,
-                    shape = MaterialTheme.shapes.extraLarge,
+                    shape = RoundedCornerShape(18.dp),
                     leadingIcon = { Icon(Icons.Default.Search, stringResource(R.string.s214)) },
                     trailingIcon = {
                         if (searchQuery.isNotEmpty()) {
@@ -6184,7 +6292,9 @@ private fun SettingsScreen(
                     },
                     colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outline
+                        unfocusedBorderColor = Color.Transparent,
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh
                     )
                 )
                 }
@@ -6252,7 +6362,7 @@ private fun securityModeSubtitle(context: Context, settings: BrowserSettings): S
  * 水波纹说明：使用 [Card] 的 onClick 重载，水波纹由卡片自身的 [shape] 裁剪，
  * 与实际卡片形状完全一致；若改用 Modifier.clickable，水波纹会溢出圆角边界。
  */@Composable
-private fun SettingsEntry(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit, horizontalPadding: androidx.compose.ui.unit.Dp = 12.dp, accent: Boolean = false, colorIndex: Int = 0, enabled: Boolean = true) {
+private fun SettingsEntry(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit, horizontalPadding: androidx.compose.ui.unit.Dp = 10.dp, accent: Boolean = false, colorIndex: Int = 0, enabled: Boolean = true) {
     // 缤纷色彩下每个入口图标取不同颜色；accent（如「设为默认浏览器」）保持红色警示色，
     // 因为它表达的是「待办/需注意」而非普通入口
     val (iconBg, iconFg) = if (accent) {
@@ -6260,36 +6370,44 @@ private fun SettingsEntry(title: String, subtitle: String, icon: androidx.compos
     } else {
         cardIconColors(LocalVibrantTheme.current, colorIndex)
     }
+    val scheme = MaterialTheme.colorScheme
+    val cardContent = if (accent) scheme.onErrorContainer else scheme.onSurface
+    val cardBrush = if (accent) {
+        Brush.linearGradient(listOf(scheme.errorContainer, scheme.errorContainer.copy(alpha = 0.78f)))
+    } else {
+        Brush.linearGradient(listOf(scheme.surfaceContainerLow, scheme.surfaceContainerHigh, scheme.primary.copy(alpha = 0.12f)))
+    }
     Card(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = horizontalPadding, vertical = 6.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = horizontalPadding, vertical = 4.dp),
         shape = MaterialTheme.shapes.large,
-        // accent 仅用于需要突出的单项入口（如「设为默认浏览器」）；其余入口保持默认配色
-        colors = if (accent) CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.errorContainer,
-            contentColor = MaterialTheme.colorScheme.onErrorContainer
-        ) else CardDefaults.cardColors()
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent, contentColor = cardContent)
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+            Modifier.fillMaxWidth().background(cardBrush).padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Surface(
-                modifier = Modifier.size(44.dp),
-                color = iconBg,
-                shape = MaterialTheme.shapes.medium
+            Box(
+                modifier = Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(
+                    Brush.linearGradient(listOf(iconBg, iconBg.copy(alpha = 0.62f)))
+                ),
+                contentAlignment = Alignment.Center
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(icon, null, tint = iconFg)
-                }
+                Icon(icon, null, tint = iconFg, modifier = Modifier.size(20.dp))
             }
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleMedium)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (accent) 0.75f else 1f), maxLines = 2)
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = cardContent.copy(alpha = 0.72f), maxLines = 2)
             }
-            Icon(Icons.Default.ArrowForward, null, tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (accent) 0.75f else 1f))
+            Spacer(Modifier.width(6.dp))
+            Box(
+                modifier = Modifier.size(24.dp).clip(CircleShape).background(scheme.surfaceContainerHighest.copy(alpha = 0.5f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Default.KeyboardArrowRight, null, tint = cardContent.copy(alpha = 0.72f), modifier = Modifier.size(15.dp))
+            }
         }
     }
 }
@@ -6306,42 +6424,52 @@ private fun SettingsEntryWithPainter(
     subtitle: String,
     @androidx.annotation.DrawableRes painterRes: Int,
     onClick: () -> Unit,
-    horizontalPadding: androidx.compose.ui.unit.Dp = 12.dp,
+    horizontalPadding: androidx.compose.ui.unit.Dp = 10.dp,
     colorIndex: Int = 0,
     enabled: Boolean = true
 ) {
-    val iconBg = MaterialTheme.colorScheme.surfaceContainerHighest
-    val iconFg = MaterialTheme.colorScheme.onSurface
+    val scheme = MaterialTheme.colorScheme
+    val iconBg = scheme.surfaceContainerHighest
+    val iconFg = scheme.onSurface
+    val cardBrush = Brush.linearGradient(
+        listOf(scheme.surfaceContainerLow, scheme.surfaceContainerHigh, scheme.primary.copy(alpha = 0.12f))
+    )
     Card(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = horizontalPadding, vertical = 6.dp),
-        shape = MaterialTheme.shapes.large
+        modifier = Modifier.fillMaxWidth().padding(horizontal = horizontalPadding, vertical = 4.dp),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent)
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+            Modifier.fillMaxWidth().background(cardBrush).padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Surface(
-                modifier = Modifier.size(44.dp),
-                color = iconBg,
-                shape = MaterialTheme.shapes.medium
+            Box(
+                modifier = Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(
+                    Brush.linearGradient(listOf(iconBg, iconBg.copy(alpha = 0.62f)))
+                ),
+                contentAlignment = Alignment.Center
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        painterResource(painterRes),
-                        null,
-                        tint = iconFg,
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
+                Icon(
+                    painterResource(painterRes),
+                    null,
+                    tint = iconFg,
+                    modifier = Modifier.size(20.dp)
+                )
             }
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleMedium)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 2)
             }
-            Icon(Icons.Default.ArrowForward, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.width(6.dp))
+            Box(
+                modifier = Modifier.size(24.dp).clip(CircleShape).background(scheme.surfaceContainerHighest.copy(alpha = 0.5f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Default.KeyboardArrowRight, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(15.dp))
+            }
         }
     }
 }
@@ -6867,8 +6995,6 @@ private fun SearchEngineCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val container = if (selected) MaterialTheme.colorScheme.primaryContainer
-        else MaterialTheme.colorScheme.surfaceContainerLow
     val content = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
         else MaterialTheme.colorScheme.onSurface
 
@@ -6876,23 +7002,22 @@ private fun SearchEngineCard(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = container, contentColor = content)
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent, contentColor = content)
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().background(expressiveCardBrush(selected = selected)).padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Surface(
-                modifier = Modifier.size(36.dp),
-                color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
-                    else MaterialTheme.colorScheme.secondaryContainer,
-                shape = MaterialTheme.shapes.medium
+            Box(
+                modifier = Modifier.size(32.dp).clip(RoundedCornerShape(11.dp)).background(
+                    if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
+                    else MaterialTheme.colorScheme.secondaryContainer
+                ),
+                contentAlignment = Alignment.Center
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(icon, null, modifier = Modifier.size(20.dp))
-                }
+                Icon(icon, null, modifier = Modifier.size(18.dp))
             }
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(12.dp))
             Text(
                 title,
                 style = MaterialTheme.typography.titleSmall,
@@ -7098,31 +7223,28 @@ private fun UserAgentCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val container = if (selected) MaterialTheme.colorScheme.primaryContainer
-        else MaterialTheme.colorScheme.surfaceContainerLow
     val content = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
         else MaterialTheme.colorScheme.onSurface
     Card(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = container, contentColor = content)
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent, contentColor = content)
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().background(expressiveCardBrush(selected = selected)).padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Surface(
-                modifier = Modifier.size(36.dp),
-                color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
-                    else MaterialTheme.colorScheme.secondaryContainer,
-                shape = MaterialTheme.shapes.medium
+            Box(
+                modifier = Modifier.size(32.dp).clip(RoundedCornerShape(11.dp)).background(
+                    if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
+                    else MaterialTheme.colorScheme.secondaryContainer
+                ),
+                contentAlignment = Alignment.Center
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(icon, null, modifier = Modifier.size(20.dp))
-                }
+                Icon(icon, null, modifier = Modifier.size(18.dp))
             }
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     title,
@@ -7657,9 +7779,21 @@ private fun SectionHeader(title: String) {
     Text(
         title,
         style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp)
+        modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 2.dp)
     )
+}
+
+/** 新版卡片底色：低对比渐变 + 主题色轻染色 */
+@Composable
+private fun expressiveCardBrush(selected: Boolean = false, accent: Boolean = false): Brush {
+    val scheme = MaterialTheme.colorScheme
+    return when {
+        accent -> Brush.linearGradient(listOf(scheme.errorContainer, scheme.errorContainer.copy(alpha = 0.78f)))
+        selected -> Brush.linearGradient(listOf(scheme.primaryContainer, scheme.primaryContainer.copy(alpha = 0.78f)))
+        else -> Brush.linearGradient(listOf(scheme.surfaceContainerLow, scheme.surfaceContainerHigh, scheme.primary.copy(alpha = 0.10f)))
+    }
 }
 
 private fun downloadDirectoryLabel(context: Context, settings: BrowserSettings): String = when {
@@ -8517,30 +8651,29 @@ private fun SecurityModeOption(
     enabled: Boolean = true,
     onClick: () -> Unit
 ) {
-    val container = when {
-        selected && enabled -> MaterialTheme.colorScheme.primaryContainer
-        else -> MaterialTheme.colorScheme.surfaceContainerHigh
-    }
     val contentColor = when {
         !enabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
         selected -> MaterialTheme.colorScheme.onPrimaryContainer
         else -> MaterialTheme.colorScheme.onSurface
     }
+    val cardBrush = if (enabled) expressiveCardBrush(selected = selected) else {
+        Brush.linearGradient(listOf(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.surfaceContainerHigh))
+    }
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 4.dp)
+            .padding(horizontal = 10.dp, vertical = 3.dp)
             // Card 没有 enabled 参数（不同 M3 版本签名不一），
             // 禁用态改用 clickable 的 enabled 控制，不依赖卡片自身是否支持
             .clickable(enabled = enabled, onClick = onClick),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(
-            containerColor = if (enabled) container else MaterialTheme.colorScheme.surfaceContainerHigh,
+            containerColor = Color.Transparent,
             contentColor = contentColor
         )
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().background(cardBrush).padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
@@ -8551,9 +8684,9 @@ private fun SecurityModeOption(
                     selected -> MaterialTheme.colorScheme.primary
                     else -> MaterialTheme.colorScheme.onSurfaceVariant
                 },
-                modifier = Modifier.size(22.dp)
+                modifier = Modifier.size(20.dp)
             )
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleSmall)
                 Spacer(Modifier.height(2.dp))
@@ -8638,12 +8771,6 @@ private fun copyUriToCacheForUpload(context: Context, uri: Uri): Uri? = runCatch
     Uri.fromFile(target)
 }.getOrNull()
 
-/** 在 URL 上追加查询参数：已带查询串时用 & 拼接，解析失败时原样返回 */
-private fun String.suffixQuery(pair: Pair<String, String>): String = runCatching {
-    val uri = java.net.URI(this)
-    val separator = if (uri.rawQuery.isNullOrEmpty()) "?" else "&"
-    "$this$separator${pair.first}=${pair.second}"
-}.getOrDefault(this)
 
 private fun hasRecordAudioPermission(context: Context): Boolean =
     androidx.core.content.ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
@@ -8743,18 +8870,16 @@ private fun ChoiceItem(title: String, selected: Boolean, onClick: () -> Unit) {
     // 卡片式单选：此前是裸 ListItem，在一堆卡片页面里显得扁平。
     // 选中时用 primaryContainer 强调，未选中用 surfaceContainerHigh，
     // 右侧勾只在选中时出现，减少视觉噪音
-    val container = if (selected) MaterialTheme.colorScheme.primaryContainer
-        else MaterialTheme.colorScheme.surfaceContainerHigh
     val content = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
         else MaterialTheme.colorScheme.onSurface
     Card(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 3.dp),
         shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = container, contentColor = content)
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent, contentColor = content)
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+            Modifier.fillMaxWidth().background(expressiveCardBrush(selected = selected)).padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
@@ -8764,7 +8889,12 @@ private fun ChoiceItem(title: String, selected: Boolean, onClick: () -> Unit) {
                 modifier = Modifier.weight(1f)
             )
             if (selected) {
-                Icon(Icons.Default.Check, null, modifier = Modifier.size(20.dp))
+                Box(
+                    modifier = Modifier.size(22.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Default.Check, null, modifier = Modifier.size(14.dp))
+                }
             }
         }
     }
@@ -8847,29 +8977,34 @@ private fun LanguageCard(
     selected: Boolean,
     onClick: () -> Unit
 ) {
-    val container = if (selected) MaterialTheme.colorScheme.primaryContainer
-        else MaterialTheme.colorScheme.surfaceContainerHigh
     val content = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
         else MaterialTheme.colorScheme.onSurface
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = container, contentColor = content)
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent, contentColor = content)
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().background(expressiveCardBrush(selected = selected)).padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(icon, null, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(12.dp))
+            Box(
+                modifier = Modifier.size(28.dp).clip(RoundedCornerShape(10.dp)).background(
+                    if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHighest
+                ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, null, modifier = Modifier.size(16.dp))
+            }
+            Spacer(Modifier.width(10.dp))
             Text(
                 label,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 modifier = Modifier.weight(1f)
             )
-            if (selected) Icon(Icons.Default.Check, null, modifier = Modifier.size(20.dp))
+            if (selected) Icon(Icons.Default.Check, null, modifier = Modifier.size(18.dp))
         }
     }
 }
@@ -9039,7 +9174,7 @@ private fun DebugScreen(
     }
     val installer = remember { DebugInfo.installerSummary(context) }
     val signature = remember { DebugInfo.signatureSummary(context) }
-    val crashLog = remember { CrashReporter.readLast(context) }
+    var crashLog by remember { mutableStateOf(CrashReporter.readLast(context)) }
 
     var showCrashLog by remember { mutableStateOf(false) }
 
@@ -9068,17 +9203,24 @@ private fun DebugScreen(
                 leadingContent = { Icon(Icons.Rounded.BugReport, null) },
                 trailingContent = {
                     if (crashLog != null) {
-                        TextButton(onClick = { showCrashLog = true }) { Text(stringResource(R.string.s079)) }
+                        TextButton(onClick = { showCrashLog = true }) { Text(stringResource(R.string.debug_crash_view)) }
                     }
                 }
             )
         }
         item {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-                TextButton(onClick = { CrashReporter.clear(context); showCrashLog = false }) {
-                    Text(stringResource(R.string.debug_crash_clear))
+                if (crashLog != null) {
+                    TextButton(onClick = {
+                        CrashReporter.clear(context)
+                        crashLog = null
+                        showCrashLog = false
+                        Toast.makeText(context, context.getString(R.string.debug_crash_cleared), Toast.LENGTH_SHORT).show()
+                    }) {
+                        Text(stringResource(R.string.debug_crash_clear))
+                    }
+                    Spacer(Modifier.width(8.dp))
                 }
-                Spacer(Modifier.width(8.dp))
                 TextButton(onClick = {
                     val text = items.joinToString("\n") { "${it.label}: ${it.value}" }
                     val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
@@ -9104,19 +9246,29 @@ private fun DebugScreen(
         }
     }
 
-    if (showCrashLog && crashLog != null) {
+    val crashLogText = crashLog
+    if (showCrashLog && crashLogText != null) {
         AppDialog(
             onDismissRequest = { showCrashLog = false },
             icon = Icons.Rounded.BugReport,
             title = { Text(stringResource(R.string.debug_crash_title)) },
             text = {
                 Text(
-                    crashLog,
+                    crashLogText,
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())
                 )
             },
-            confirmButton = { TextButton(onClick = { showCrashLog = false }) { Text(stringResource(R.string.s079)) } }
+            confirmButton = {
+                TextButton(onClick = {
+                    val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
+                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("crash", crashLogText))
+                    Toast.makeText(context, context.getString(R.string.crash_log_copied), Toast.LENGTH_SHORT).show()
+                }) { Text(stringResource(R.string.crash_screen_copy)) }
+            },
+            dismissButton = { dismiss ->
+                TextButton(onClick = dismiss) { Text(stringResource(R.string.s079)) }
+            }
         )
     }
 }
@@ -9385,25 +9537,26 @@ private fun SettingsInfoCard(
     colorIndex: Int = 0
 ) {
     val (iconBg, iconFg) = cardIconColors(LocalVibrantTheme.current, colorIndex)
+    val scheme = MaterialTheme.colorScheme
+    val cardBrush = Brush.linearGradient(listOf(scheme.surfaceContainerLow, scheme.surfaceContainerHigh, scheme.primary.copy(alpha = 0.10f)))
     Card(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 3.dp),
         shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent)
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().background(cardBrush).padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Surface(
-                modifier = Modifier.size(36.dp),
-                color = iconBg,
-                shape = MaterialTheme.shapes.medium
+            Box(
+                modifier = Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(
+                    Brush.linearGradient(listOf(iconBg, iconBg.copy(alpha = 0.62f)))
+                ),
+                contentAlignment = Alignment.Center
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(icon, null, tint = iconFg, modifier = Modifier.size(20.dp))
-                }
+                Icon(icon, null, tint = iconFg, modifier = Modifier.size(18.dp))
             }
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleSmall)
                 Spacer(Modifier.height(2.dp))
@@ -9432,37 +9585,44 @@ private fun SettingsNavCard(
     colorIndex: Int = 0
 ) {
     val (iconBg, iconFg) = cardIconColors(LocalVibrantTheme.current, colorIndex)
+    val scheme = MaterialTheme.colorScheme
+    val cardBrush = Brush.linearGradient(listOf(scheme.surfaceContainerLow, scheme.surfaceContainerHigh, scheme.primary.copy(alpha = 0.10f)))
     Card(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 3.dp),
         shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent)
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().background(cardBrush).padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Surface(
-                modifier = Modifier.size(36.dp),
-                color = iconBg,
-                shape = MaterialTheme.shapes.medium
+            Box(
+                modifier = Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(
+                    Brush.linearGradient(listOf(iconBg, iconBg.copy(alpha = 0.62f)))
+                ),
+                contentAlignment = Alignment.Center
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(icon, null, tint = iconFg, modifier = Modifier.size(20.dp))
-                }
+                Icon(icon, null, tint = iconFg, modifier = Modifier.size(18.dp))
             }
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleSmall)
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(2.dp))
                 Text(
                     subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = scheme.onSurfaceVariant,
                     maxLines = 2
                 )
             }
-            Icon(Icons.Default.ArrowForward, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Box(
+                modifier = Modifier.size(24.dp).clip(CircleShape).background(scheme.surfaceContainerHighest.copy(alpha = 0.5f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Default.KeyboardArrowRight, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
+            }
         }
     }
 }
@@ -9472,26 +9632,27 @@ private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onCheck
     // 卡片式开关行：与设置页入口卡片保持一致的圆角与留白，
     // 不再用裸 ListItem（在卡片页面里显得扁平且分隔不清）
     val (iconBg, iconFg) = cardIconColors(LocalVibrantTheme.current, title.hashCode())
+    val scheme = MaterialTheme.colorScheme
+    val cardBrush = Brush.linearGradient(listOf(scheme.surfaceContainerLow, scheme.surfaceContainerHigh, scheme.primary.copy(alpha = 0.10f)))
     Card(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 3.dp),
         shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent)
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().background(cardBrush).padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (leading != null) {
-                Surface(
-                    modifier = Modifier.size(36.dp),
-                    color = iconBg,
-                    shape = MaterialTheme.shapes.medium
+                Box(
+                    modifier = Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(
+                        Brush.linearGradient(listOf(iconBg, iconBg.copy(alpha = 0.62f)))
+                    ),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(leading, null, tint = iconFg, modifier = Modifier.size(20.dp))
-                    }
+                    Icon(leading, null, tint = iconFg, modifier = Modifier.size(18.dp))
                 }
-                Spacer(Modifier.width(14.dp))
+                Spacer(Modifier.width(12.dp))
             }
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleSmall)
@@ -9629,6 +9790,8 @@ private fun AboutScreen(
     setAutoCheckUpdates: (Boolean) -> Unit,
     setUpdateChannel: (String) -> Unit,
     onSponsor: () -> Unit,
+    onStartUpgrade: (ReleaseInfo) -> Unit,
+    pendingUpgrade: ReleaseInfo?,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -9680,14 +9843,14 @@ private fun AboutScreen(
                 shape = MaterialTheme.shapes.extraLarge,
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
             ) {
-                Column(Modifier.fillMaxWidth().padding(20.dp)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Image(
                             painter = painterResource(R.drawable.app_icon),
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
-                                .size(48.dp)
+                                .size(42.dp)
                                 .clip(MaterialTheme.shapes.medium)
                         )
                         Spacer(Modifier.width(14.dp))
@@ -9715,6 +9878,17 @@ private fun AboutScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+            }
+
+            pendingUpgrade?.let { release ->
+                SettingsEntry(
+                    title = stringResource(R.string.upgrade_completed_title),
+                    subtitle = stringResource(R.string.upgrade_version, release.version),
+                    icon = Icons.Default.SystemUpdate,
+                    onClick = { onStartUpgrade(release) },
+                    horizontalPadding = 0.dp,
+                    colorIndex = 4
+                )
             }
 
             // 入口列表：统一为带图标的卡片，与设置主页一致
@@ -9901,8 +10075,11 @@ private fun AboutScreen(
     update?.let { release ->
         UpdateDialog(
             release = release,
-            rootSilentInstall = settings.rootSilentInstall,
-            onDismiss = { update = null }
+            onDismiss = { update = null },
+            onStartUpgrade = { target ->
+                update = null
+                onStartUpgrade(target)
+            }
         )
     }
     message?.let { content ->
@@ -10347,19 +10524,19 @@ private fun UpdateSettingsSheet(
                         value = autoCheck,
                         role = Role.Switch,
                         onValueChange = onAutoCheckChange
-                    ).padding(horizontal = 14.dp, vertical = 12.dp),
+                    ).padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Surface(
-                        modifier = Modifier.size(36.dp),
+                        modifier = Modifier.size(32.dp),
                         color = autoBg,
                         shape = MaterialTheme.shapes.medium
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.SystemUpdate, null, tint = autoFg, modifier = Modifier.size(20.dp))
+                            Icon(Icons.Default.SystemUpdate, null, tint = autoFg, modifier = Modifier.size(18.dp))
                         }
                     }
-                    Spacer(Modifier.width(14.dp))
+                    Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(stringResource(R.string.s404), style = MaterialTheme.typography.titleSmall)
                         Spacer(Modifier.height(2.dp))
@@ -10396,19 +10573,19 @@ private fun UpdateSettingsSheet(
             ) {
                 Column(Modifier.fillMaxWidth()) {
                     Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Surface(
-                            modifier = Modifier.size(36.dp),
+                            modifier = Modifier.size(32.dp),
                             color = channelBg,
                             shape = MaterialTheme.shapes.medium
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Default.NewReleases, null, tint = channelFg, modifier = Modifier.size(20.dp))
+                                Icon(Icons.Default.NewReleases, null, tint = channelFg, modifier = Modifier.size(18.dp))
                             }
                         }
-                        Spacer(Modifier.width(14.dp))
+                        Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(stringResource(R.string.update_channel_title), style = MaterialTheme.typography.titleSmall)
                             Spacer(Modifier.height(2.dp))
@@ -10445,7 +10622,7 @@ private fun UpdateSettingsSheet(
                                             onChannelChange(value)
                                             channelExpanded = false
                                         }
-                                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
@@ -10569,28 +10746,18 @@ private fun SponsorDialog(onDismiss: () -> Unit) {
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun UpdateDialog(release: ReleaseInfo, rootSilentInstall: Boolean, onDismiss: () -> Unit) {
-    // 用户点了「下载」后切换到独立下载窗口；为空表示仍在简介窗口
-    var stage by remember { mutableStateOf<ReleaseInfo?>(null) }
-
+private fun UpdateDialog(release: ReleaseInfo, onDismiss: () -> Unit, onStartUpgrade: (ReleaseInfo) -> Unit) {
     // 预发布走独立面板：没有稳定的应用内下载直链，还要额外提示风险
     if (release.prerelease) {
         UpdateBetaIntroDialog(release = release, onDismiss = onDismiss)
         return
     }
-
-    val current = stage
-    if (current == null) {
-        UpdateIntroDialog(
-            release = release,
-            onStartDownload = { stage = release },
-            onDismiss = onDismiss
-        )
-    } else {
-        UpdateDownloadDialog(release = current, rootSilentInstall = rootSilentInstall, onBack = onDismiss)
-    }
+    UpdateIntroDialog(
+        release = release,
+        onStartDownload = { onStartUpgrade(release) },
+        onDismiss = onDismiss
+    )
 }
 
 
@@ -10659,19 +10826,19 @@ private fun ChannelCard(
         shape = MaterialTheme.shapes.large
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Surface(
-                modifier = Modifier.size(40.dp),
+                modifier = Modifier.size(34.dp),
                 color = tintContainer,
                 shape = MaterialTheme.shapes.medium
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(icon, null, tint = tintContent, modifier = Modifier.size(20.dp))
+                    Icon(icon, null, tint = tintContent, modifier = Modifier.size(18.dp))
                 }
             }
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleSmall)
                 Text(
@@ -10680,7 +10847,7 @@ private fun ChannelCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Icon(Icons.Default.ArrowForward, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+            Icon(Icons.Default.ArrowForward, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
         }
     }
 }
@@ -10904,176 +11071,456 @@ private fun UpdateIntroDialog(
     }
 }
 
+private data class PendingUpgrade(val release: ReleaseInfo, val apkPath: String)
+
+private enum class UpgradePhase { CONNECTING, DOWNLOADING, PAUSED, FAILED, COMPLETED, INSTALLING }
+
+private data class UpgradeProgress(val downloadedBytes: Long = 0L, val totalBytes: Long = 0L) : java.io.Serializable {
+    val fraction: Float
+        get() = if (totalBytes > 0L) (downloadedBytes.toFloat() / totalBytes).coerceIn(0f, 1f) else 0f
+    val percent: Int
+        get() = (fraction * 100).toInt()
+}
+
+private val UpgradePhraseIds = listOf(
+    R.string.upgrade_phrase_1,
+    R.string.upgrade_phrase_2,
+    R.string.upgrade_phrase_3,
+    R.string.upgrade_phrase_4
+)
+
 /**
- * 独立下载窗口：下载中只提供取消；失败提供取消与重试；成功提供取消与立即安装。
+ * 升级专属页：全屏沉浸式下载与安装更新。
  *
- * 取消时会停止下载并同步删除已写入的临时文件与同名 APK，避免残留。
+ * 背景为缓慢流动的柔和光斑；文案轮播带左进左出的渐隐动画。
+ * 下载中只保留「暂停/继续」与「放弃更新」两个动作，放弃时同步删除安装包与临时文件。
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun UpdateDownloadDialog(release: ReleaseInfo, rootSilentInstall: Boolean, onBack: () -> Unit) {
+private fun UpgradeScreen(
+    release: ReleaseInfo,
+    pendingApkPath: String?,
+    rootSilentInstall: Boolean,
+    onExit: (String?) -> Unit
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val fileName = "Zevi-${release.version}.apk"
     val effectiveUrl = release.downloadUrl
-    val channel = stringResource(R.string.s429)
+    val manager = remember(context) { DownloadManager(context) }
 
-    var downloadJob by remember { mutableStateOf<Job?>(null) }
-    var installing by remember { mutableStateOf(false) }
-    // attempt 变化会重启 LaunchedEffect，用于「重试」
-    var attempt by remember { mutableStateOf(0) }
-    var progress by remember { mutableStateOf(0) }
-    var connecting by remember { mutableStateOf(true) }
-    var result by remember { mutableStateOf<UpdateDownloadResult?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
+    val exit by rememberUpdatedState(onExit)
+    var phase by rememberSaveable(release) {
+        mutableStateOf(if (pendingApkPath == null) UpgradePhase.CONNECTING else UpgradePhase.COMPLETED)
+    }
+    var downloadedPath by rememberSaveable(release) { mutableStateOf(pendingApkPath) }
+    var progress by rememberSaveable(release) { mutableStateOf(UpgradeProgress()) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var downloadedFile by remember { mutableStateOf<File?>(null) }
+    var activeJob by remember { mutableStateOf<Job?>(null) }
+    var runToken by remember { mutableIntStateOf(0) }
+    var lastActivityAt by remember { mutableStateOf(SystemClock.elapsedRealtime()) }
 
-    // 重试时更换文件名，绕开 HTTP 缓存（OkHttp 默认会缓存重定向与响应）
-    val requestUrl = if (attempt == 0) effectiveUrl else effectiveUrl.suffixQuery("retry" to attempt.toString())
-
-    LaunchedEffect(effectiveUrl, attempt) {
+    fun beginDownload() {
         if (effectiveUrl.isBlank()) {
-            connecting = false
-            error = context.getString(R.string.s430)
-            return@LaunchedEffect
+            errorMessage = context.getString(R.string.s430)
+            phase = UpgradePhase.FAILED
+            return
         }
-        downloadJob?.cancel()
-        downloadJob = null
-        progress = 0
-        connecting = true
-        error = null
-        result = null
-        downloadJob = scope.launch {
+        val previousJob = activeJob
+        previousJob?.cancel()
+        val token = ++runToken
+        errorMessage = null
+        downloadedFile = null
+        downloadedPath = null
+        lastActivityAt = SystemClock.elapsedRealtime()
+        phase = if (progress.downloadedBytes > 0L) UpgradePhase.DOWNLOADING else UpgradePhase.CONNECTING
+        activeJob = scope.launch {
             try {
-                val downloaded = DownloadManager(context).downloadUpdateApk(
-                    url = requestUrl,
+                previousJob?.join()
+                lastActivityAt = SystemClock.elapsedRealtime()
+                val result = manager.downloadUpdateApk(
+                    url = effectiveUrl,
                     fileName = fileName,
                     onProgress = { value ->
-                        connecting = false
-                        progress = value
+                        if (runToken == token) {
+                            progress = UpgradeProgress(value.downloadedBytes, value.totalBytes)
+                            lastActivityAt = SystemClock.elapsedRealtime()
+                            if (phase != UpgradePhase.DOWNLOADING) phase = UpgradePhase.DOWNLOADING
+                        }
                     }
                 )
-                result = downloaded
-            } catch (_: CancellationException) {
-                // 取消由界面处理，这里不弹错误
+                if (runToken == token) {
+                    downloadedFile = result.file
+                    downloadedPath = result.file.absolutePath
+                    progress = UpgradeProgress(result.file.length(), result.file.length())
+                    phase = UpgradePhase.COMPLETED
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (throwable: Throwable) {
-                error = throwable.message ?: context.getString(R.string.s431)
+                if (runToken == token) {
+                    errorMessage = throwable.message ?: context.getString(R.string.s431)
+                    phase = UpgradePhase.FAILED
+                }
             }
-            // 不在此处清空 downloadJob：重试时旧任务可能晚于新任务结束，
-            // 清空会把新任务误标为已结束；downloading 由 isActive 实时判断。
         }
     }
 
-    // 关闭面板（系统返回、点遮罩或点取消）：先停下载，再同步清掉未完成的文件。
-    // 删除必须同步完成：本函数的 composition scope 会在 onBack() 后立即销毁，
-    // 若删在协程里，标签页被销毁时会连同删除任务一起取消，文件就会残留。
-    val cancelAndClean = {
-        downloadJob?.cancel()
-        downloadJob = null
-        DownloadManager(context).deleteUpdateApk(fileName)
-    }
-
-    val sheetState = rememberModalBottomSheetState(
-        skipPartiallyExpanded = true,
-        // Read the job at transition time, including immediately after Cancel clears it.
-        confirmValueChange = remember {
-            { target -> target != SheetValue.Hidden || (!installing && downloadJob?.isActive != true) }
-        }
-    )
-    val animateDismiss: () -> Unit = {
-        scope.launch {
-            runCatching { sheetState.hide() }
-            onBack()
+    fun pauseDownload() {
+        if (phase == UpgradePhase.DOWNLOADING || phase == UpgradePhase.CONNECTING) {
+            runToken += 1
+            activeJob?.cancel()
+            phase = UpgradePhase.PAUSED
         }
     }
 
-    ModalBottomSheet(
-        onDismissRequest = {
-            if (!installing && downloadJob?.isActive != true) {
-                cancelAndClean()
-                onBack()
+    fun abandonDownload() {
+        runToken += 1
+        activeJob?.cancel()
+        // Queue cleanup before exiting, even if the screen's scope is then cancelled.
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            withContext(NonCancellable) { manager.deleteUpdateApk(fileName) }
+        }
+        exit(null)
+    }
+
+    fun installDownloaded() {
+        val file = downloadedFile ?: return
+        if (!file.isFile) {
+            downloadedFile = null
+            downloadedPath = null
+            errorMessage = context.getString(R.string.dl_err_invalid_update)
+            phase = UpgradePhase.FAILED
+            return
+        }
+        if (rootSilentInstall) {
+            phase = UpgradePhase.INSTALLING
+            scope.launch {
+                installLocalApkWithRoot(context, file, "Zevi-${release.version}")
+                exit(null)
             }
-        },
-        sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        dragHandle = { BottomSheetDefaults.DragHandle() }
-    ) {
+        } else {
+            openUpdateApk(context, file)
+            exit(null)
+        }
+    }
+
+    LaunchedEffect(release) {
+        when (phase) {
+            UpgradePhase.CONNECTING, UpgradePhase.DOWNLOADING -> beginDownload()
+            UpgradePhase.COMPLETED, UpgradePhase.INSTALLING -> {
+                val file = downloadedPath?.let { path ->
+                    try {
+                        manager.recoverUpdateApk(fileName, path)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        null
+                    }
+                }
+                downloadedFile = file
+                if (file != null) {
+                    progress = UpgradeProgress(file.length(), file.length())
+                    phase = UpgradePhase.COMPLETED
+                } else {
+                    downloadedPath = null
+                    errorMessage = context.getString(R.string.dl_err_invalid_update)
+                    phase = UpgradePhase.FAILED
+                }
+            }
+            UpgradePhase.PAUSED, UpgradePhase.FAILED -> Unit
+        }
+    }
+
+    // 超时看门狗：连接或下载超过 25 秒没有任何字节进展，判定超时并停止任务
+    LaunchedEffect(activeJob) {
+        val job = activeJob ?: return@LaunchedEffect
+        while (job.isActive) {
+            delay(1000)
+            if (SystemClock.elapsedRealtime() - lastActivityAt > 25_000L) {
+                runToken += 1
+                job.cancel()
+                errorMessage = context.getString(R.string.upgrade_timeout)
+                phase = UpgradePhase.FAILED
+                break
+            }
+        }
+    }
+
+    BackHandler(enabled = true) {
+        // 返回键不退出升级页：退出统一走「放弃更新」或完成后的按钮，避免误触中断
+    }
+
+    val stateTitle = when (phase) {
+        UpgradePhase.CONNECTING -> stringResource(R.string.s076)
+        UpgradePhase.DOWNLOADING -> stringResource(R.string.upgrade_downloading_title)
+        UpgradePhase.PAUSED -> stringResource(R.string.upgrade_paused_title)
+        UpgradePhase.FAILED -> stringResource(R.string.upgrade_failed_title)
+        UpgradePhase.COMPLETED -> stringResource(R.string.upgrade_completed_title)
+        UpgradePhase.INSTALLING -> stringResource(R.string.upgrade_installing)
+    }
+    val stateSubtitle = when (phase) {
+        UpgradePhase.PAUSED -> stringResource(R.string.upgrade_paused_sub)
+        UpgradePhase.COMPLETED -> stringResource(R.string.upgrade_completed_sub)
+        UpgradePhase.FAILED -> errorMessage ?: stringResource(R.string.s431)
+        else -> null
+    }
+
+    Box(Modifier.fillMaxSize().clipToBounds()) {
+        UpgradeBackdrop()
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp, vertical = 20.dp),
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Download, stringResource(R.string.s432), tint = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.width(8.dp))
+                Box(
+                    Modifier.size(46.dp).clip(RoundedCornerShape(16.dp)).background(
+                        Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary))
+                    ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Rounded.RocketLaunch, null, tint = Color.White, modifier = Modifier.size(24.dp))
+                }
+                Spacer(Modifier.width(12.dp))
+                Column {
+                    Text(
+                        stringResource(R.string.upgrade_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White
+                    )
+                    Text(
+                        stringResource(R.string.upgrade_version, release.version),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White.copy(alpha = 0.68f)
+                    )
+                }
+            }
+
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                UpgradePhraseCarousel()
+                Spacer(Modifier.height(28.dp))
                 Text(
-                    if (result != null) stringResource(R.string.dl_status_completed) else stringResource(R.string.s433, release.version),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
+                    stateTitle,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    textAlign = TextAlign.Center
+                )
+                if (stateSubtitle != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        stateSubtitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (phase == UpgradePhase.FAILED) Color(0xFFFFB4AB) else Color.White.copy(alpha = 0.72f),
+                        textAlign = TextAlign.Center
+                    )
+                }
+                Spacer(Modifier.height(24.dp))
+                if (phase == UpgradePhase.CONNECTING && progress.downloadedBytes == 0L) {
+                    LinearWavyProgressIndicator(
+                        modifier = Modifier.fillMaxWidth(),
+                        amplitude = 0.5f,
+                        wavelength = 24.dp,
+                        color = Color.White,
+                        trackColor = Color.White.copy(alpha = 0.2f)
+                    )
+                } else {
+                    WavyProgressBar(
+                        progress = progress.fraction,
+                        color = Color.White,
+                        modifier = Modifier.fillMaxWidth(),
+                        height = 12.dp,
+                        strokeWidth = 5.dp
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    stringResource(
+                        R.string.dl_log_progress,
+                        progress.percent.toString(),
+                        formatBytes(context, progress.downloadedBytes),
+                        formatBytes(context, if (progress.totalBytes > 0L) progress.totalBytes else progress.downloadedBytes)
+                    ),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Color.White.copy(alpha = 0.7f)
                 )
             }
-            Text(stringResource(R.string.s434, channel), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            // 先解包：error 是委托属性，不能直接在 when 分支条件里传参
-            val errText = error
-            when {
-                result != null -> {
-                    Text(stringResource(R.string.s435, result!!.file.name), style = MaterialTheme.typography.bodyMedium)
-                    Text(result!!.file.absolutePath, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                errText != null -> Text(stringResource(R.string.s436, errText), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
-                connecting -> {
-                    LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth(), amplitude = 0.5f, wavelength = 24.dp)
-                    Text(stringResource(R.string.s076), style = MaterialTheme.typography.bodyMedium)
-                }
-                else -> {
-                    WavyProgressBar(progress = progress / 100f, modifier = Modifier.fillMaxWidth())
-                    Text(stringResource(R.string.s075, progress), style = MaterialTheme.typography.bodyMedium)
-                }
-            }
-            Row(
-                Modifier.fillMaxWidth().padding(top = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                // 三种状态下的「取消」都停下载并删除文件（含已完成的安装包），不留残留
-                OutlinedButton(
-                    onClick = { if (!installing) { cancelAndClean(); animateDismiss() } },
-                    enabled = !installing,
-                    modifier = Modifier.weight(1f)
+
+            when (phase) {
+                UpgradePhase.CONNECTING, UpgradePhase.DOWNLOADING, UpgradePhase.PAUSED -> Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text(stringResource(R.string.s071))
-                }
-                when {
-                    result != null -> Button(
-                        onClick = {
-                            if (!installing) {
-                                val file = result!!.file
-                                if (rootSilentInstall) {
-                                    installing = true
-                                    scope.launch {
-                                        installLocalApkWithRoot(context, file, "Zevi-${release.version}")
-                                        installing = false
-                                        animateDismiss()
-                                    }
-                                } else {
-                                    openUpdateApk(context, file)
-                                    animateDismiss()
-                                }
-                            }
-                        },
-                        enabled = !installing,
-                        modifier = Modifier.weight(1f)
+                    Button(
+                        onClick = { if (phase == UpgradePhase.PAUSED) beginDownload() else pauseDownload() },
+                        modifier = Modifier.weight(1f).height(52.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color.White,
+                            contentColor = Color(0xFF0B1226)
+                        )
                     ) {
-                        Icon(Icons.Default.OpenInNew, null, modifier = Modifier.size(18.dp))
+                        Icon(
+                            if (phase == UpgradePhase.PAUSED) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
+                            null,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(if (phase == UpgradePhase.PAUSED) R.string.upgrade_resume else R.string.upgrade_pause))
+                    }
+                    OutlinedButton(
+                        onClick = { abandonDownload() },
+                        modifier = Modifier.weight(1f).height(52.dp),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                    ) {
+                        Icon(Icons.Default.Delete, null, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.upgrade_abandon))
+                    }
+                }
+
+                UpgradePhase.FAILED -> Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Button(
+                        onClick = { beginDownload() },
+                        modifier = Modifier.weight(1f).height(52.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color.White,
+                            contentColor = Color(0xFF0B1226)
+                        )
+                    ) {
+                        Icon(Icons.Default.Refresh, null, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.s437))
+                    }
+                    OutlinedButton(
+                        onClick = { abandonDownload() },
+                        modifier = Modifier.weight(1f).height(52.dp),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                    ) {
+                        Icon(Icons.Default.Delete, null, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.upgrade_abandon))
+                    }
+                }
+
+                UpgradePhase.COMPLETED -> Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Button(
+                        onClick = { installDownloaded() },
+                        enabled = downloadedFile != null,
+                        modifier = Modifier.weight(1f).height(52.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color.White,
+                            contentColor = Color(0xFF0B1226)
+                        )
+                    ) {
+                        Icon(Icons.Default.OpenInNew, null, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(stringResource(R.string.s077))
                     }
-                    errText != null -> Button(
-                        onClick = { attempt += 1 },
-                        modifier = Modifier.weight(1f)
+                    OutlinedButton(
+                        onClick = { downloadedFile?.let { exit(it.absolutePath) } },
+                        enabled = downloadedFile != null,
+                        modifier = Modifier.weight(1f).height(52.dp),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
                     ) {
-                        Text(stringResource(R.string.s437))
+                        Icon(Icons.Default.Close, null, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.upgrade_install_later))
                     }
+                }
+
+                UpgradePhase.INSTALLING -> Button(
+                    onClick = {},
+                    enabled = false,
+                    modifier = Modifier.fillMaxWidth().height(52.dp)
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.upgrade_installing))
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun UpgradeBackdrop() {
+    val scheme = MaterialTheme.colorScheme
+    val transition = rememberInfiniteTransition(label = "upgradeBackdrop")
+    val shift by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(16000, easing = LinearEasing), RepeatMode.Reverse),
+        label = "upgradeShift"
+    )
+    val shift2 by transition.animateFloat(
+        initialValue = 1f,
+        targetValue = 0f,
+        animationSpec = infiniteRepeatable(tween(22000, easing = LinearEasing), RepeatMode.Reverse),
+        label = "upgradeShift2"
+    )
+    Box(
+        Modifier.fillMaxSize().background(
+            Brush.verticalGradient(listOf(Color(0xFF0D1226), Color(0xFF070B18)))
+        )
+    ) {
+        UpgradeBlob(scheme.primary, 380.dp, (-130).dp + 190.dp * shift, (-150).dp + 120.dp * shift2)
+        UpgradeBlob(scheme.secondary, 320.dp, 190.dp - 150.dp * shift, 220.dp + 150.dp * shift)
+        UpgradeBlob(scheme.tertiary, 280.dp, 40.dp + 170.dp * shift2, 520.dp - 110.dp * shift)
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(listOf(Color.Transparent, Color(0x66070B18)))
+            )
+        )
+    }
+}
+
+@Composable
+private fun UpgradeBlob(color: Color, size: Dp, x: Dp, y: Dp) {
+    Box(
+        Modifier.offset(x = x, y = y).size(size).background(
+            Brush.radialGradient(
+                colors = listOf(color.copy(alpha = 0.55f), color.copy(alpha = 0.18f), Color.Transparent)
+            )
+        )
+    )
+}
+
+@Composable
+private fun UpgradePhraseCarousel() {
+    val phrases = UpgradePhraseIds.map { stringResource(it) }
+    var index by remember { mutableStateOf(0) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(2800)
+            index = (index + 1) % phrases.size
+        }
+    }
+    AnimatedContent(
+        targetState = index,
+        transitionSpec = {
+            (slideInHorizontally(tween(520)) { -it / 3 } + fadeIn(tween(520)))
+                .togetherWith(slideOutHorizontally(tween(420)) { -it / 3 } + fadeOut(tween(420)))
+        },
+        label = "upgradePhrase"
+    ) { i ->
+        Text(
+            phrases[i],
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+            color = Color.White,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }
