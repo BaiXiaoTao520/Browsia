@@ -1522,11 +1522,11 @@ fun ZeviApp(incomingUrl: String? = null, incomingUrlSeq: Long = 0L, onIncomingUr
     MaterialExpressiveTheme(
         colorScheme = colorScheme,
         shapes = Shapes(
-            extraSmall = RoundedCornerShape(10.dp),
-            small = RoundedCornerShape(14.dp),
-            medium = RoundedCornerShape(18.dp),
-            large = RoundedCornerShape(24.dp),
-            extraLarge = RoundedCornerShape(30.dp)
+            extraSmall = RoundedCornerShape(8.dp),
+            small = RoundedCornerShape(12.dp),
+            medium = RoundedCornerShape(14.dp),
+            large = RoundedCornerShape(20.dp),
+            extraLarge = RoundedCornerShape(26.dp)
         )
     ) {
         CompositionLocalProvider(LocalVibrantTheme provides isVibrantTheme(settings.colorTheme)) {
@@ -3080,18 +3080,18 @@ private fun RecommendationCategoryCard(
         colors = CardDefaults.cardColors(containerColor = Color.Transparent)
     ) {
         Row(
-            Modifier.fillMaxWidth().background(cardBrush).padding(horizontal = 16.dp, vertical = 14.dp),
+            Modifier.fillMaxWidth().background(cardBrush).padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
-                modifier = Modifier.size(44.dp).clip(RoundedCornerShape(16.dp)).background(
+                modifier = Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(
                     Brush.linearGradient(listOf(catBg, catBg.copy(alpha = 0.62f)))
                 ),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(meta.icon, null, tint = catFg)
+                Icon(meta.icon, null, tint = catFg, modifier = Modifier.size(20.dp))
             }
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(stringResource(meta.titleRes), fontWeight = FontWeight.Bold, maxLines = 1)
                 Text(
@@ -3101,10 +3101,10 @@ private fun RecommendationCategoryCard(
                 )
             }
             Box(
-                modifier = Modifier.size(28.dp).clip(CircleShape).background(scheme.surfaceContainerHighest.copy(alpha = 0.5f)),
+                modifier = Modifier.size(24.dp).clip(CircleShape).background(scheme.surfaceContainerHighest.copy(alpha = 0.5f)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Default.KeyboardArrowRight, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+                Icon(Icons.Default.KeyboardArrowRight, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
             }
         }
     }
@@ -3240,28 +3240,28 @@ private fun RecommendationCard(app: RecommendedApp, iconIndex: Int = 0, onClick:
         colors = CardDefaults.cardColors(containerColor = Color.Transparent)
     ) {
         Row(
-            Modifier.fillMaxWidth().background(cardBrush).padding(horizontal = 16.dp, vertical = 14.dp),
+            Modifier.fillMaxWidth().background(cardBrush).padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // 图标小正方形背景
             Box(
-                modifier = Modifier.size(44.dp).clip(RoundedCornerShape(16.dp)).background(
+                modifier = Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(
                     Brush.linearGradient(listOf(appBg, appBg.copy(alpha = 0.62f)))
                 ),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(app.icon, null, tint = appFg)
+                Icon(app.icon, null, tint = appFg, modifier = Modifier.size(20.dp))
             }
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(app.name, fontWeight = FontWeight.Bold, maxLines = 1)
                 Text(app.subtitle, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 2)
             }
             Box(
-                modifier = Modifier.size(28.dp).clip(CircleShape).background(scheme.surfaceContainerHighest.copy(alpha = 0.5f)),
+                modifier = Modifier.size(24.dp).clip(CircleShape).background(scheme.surfaceContainerHighest.copy(alpha = 0.5f)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Default.KeyboardArrowRight, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+                Icon(Icons.Default.KeyboardArrowRight, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
             }
         }
     }
@@ -4039,7 +4039,7 @@ private fun BookmarkCard(site: QuickSite, onOpen: (String) -> Unit, onEdit: (Qui
     val cardBrush = Brush.linearGradient(listOf(scheme.surfaceContainerLow, scheme.surfaceContainerHigh, scheme.primary.copy(alpha = 0.08f)))
     Box(modifier) {
         Card(
-            modifier = Modifier.fillMaxWidth().height(88.dp),
+            modifier = Modifier.fillMaxWidth().height(72.dp),
             shape = MaterialTheme.shapes.large,
             colors = CardDefaults.cardColors(containerColor = Color.Transparent)
         ) {
@@ -4048,25 +4048,25 @@ private fun BookmarkCard(site: QuickSite, onOpen: (String) -> Unit, onEdit: (Qui
                 Modifier.fillMaxSize()
                     .background(cardBrush)
                     .combinedClickable(onClick = { onOpen(site.url) }, onLongClick = { menuExpanded = true })
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // 首字母徽标：比直接放大号字符更整齐，也不会因 emoji/多字标题错位
                 Surface(
-                    modifier = Modifier.size(38.dp),
+                    modifier = Modifier.size(32.dp),
                     shape = CircleShape,
                     color = badgeBg
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Text(
                             site.icon.take(1),
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = badgeFg
                         )
                     }
                 }
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(site.title, maxLines = 1, style = MaterialTheme.typography.titleSmall)
                     Spacer(Modifier.height(2.dp))
@@ -6325,7 +6325,7 @@ private fun securityModeSubtitle(context: Context, settings: BrowserSettings): S
  * 水波纹说明：使用 [Card] 的 onClick 重载，水波纹由卡片自身的 [shape] 裁剪，
  * 与实际卡片形状完全一致；若改用 Modifier.clickable，水波纹会溢出圆角边界。
  */@Composable
-private fun SettingsEntry(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit, horizontalPadding: androidx.compose.ui.unit.Dp = 12.dp, accent: Boolean = false, colorIndex: Int = 0, enabled: Boolean = true) {
+private fun SettingsEntry(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit, horizontalPadding: androidx.compose.ui.unit.Dp = 10.dp, accent: Boolean = false, colorIndex: Int = 0, enabled: Boolean = true) {
     // 缤纷色彩下每个入口图标取不同颜色；accent（如「设为默认浏览器」）保持红色警示色，
     // 因为它表达的是「待办/需注意」而非普通入口
     val (iconBg, iconFg) = if (accent) {
@@ -6343,33 +6343,33 @@ private fun SettingsEntry(title: String, subtitle: String, icon: androidx.compos
     Card(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = horizontalPadding, vertical = 6.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = horizontalPadding, vertical = 4.dp),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = Color.Transparent, contentColor = cardContent)
     ) {
         Row(
-            Modifier.fillMaxWidth().background(cardBrush).padding(horizontal = 16.dp, vertical = 14.dp),
+            Modifier.fillMaxWidth().background(cardBrush).padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
-                modifier = Modifier.size(46.dp).clip(RoundedCornerShape(16.dp)).background(
+                modifier = Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(
                     Brush.linearGradient(listOf(iconBg, iconBg.copy(alpha = 0.62f)))
                 ),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(icon, null, tint = iconFg, modifier = Modifier.size(22.dp))
+                Icon(icon, null, tint = iconFg, modifier = Modifier.size(20.dp))
             }
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = cardContent.copy(alpha = 0.72f), maxLines = 2)
             }
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(6.dp))
             Box(
-                modifier = Modifier.size(30.dp).clip(CircleShape).background(scheme.surfaceContainerHighest.copy(alpha = 0.5f)),
+                modifier = Modifier.size(24.dp).clip(CircleShape).background(scheme.surfaceContainerHighest.copy(alpha = 0.5f)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Default.KeyboardArrowRight, null, tint = cardContent.copy(alpha = 0.72f), modifier = Modifier.size(18.dp))
+                Icon(Icons.Default.KeyboardArrowRight, null, tint = cardContent.copy(alpha = 0.72f), modifier = Modifier.size(15.dp))
             }
         }
     }
@@ -6387,7 +6387,7 @@ private fun SettingsEntryWithPainter(
     subtitle: String,
     @androidx.annotation.DrawableRes painterRes: Int,
     onClick: () -> Unit,
-    horizontalPadding: androidx.compose.ui.unit.Dp = 12.dp,
+    horizontalPadding: androidx.compose.ui.unit.Dp = 10.dp,
     colorIndex: Int = 0,
     enabled: Boolean = true
 ) {
@@ -6400,16 +6400,16 @@ private fun SettingsEntryWithPainter(
     Card(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = horizontalPadding, vertical = 6.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = horizontalPadding, vertical = 4.dp),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = Color.Transparent)
     ) {
         Row(
-            Modifier.fillMaxWidth().background(cardBrush).padding(horizontal = 16.dp, vertical = 14.dp),
+            Modifier.fillMaxWidth().background(cardBrush).padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
-                modifier = Modifier.size(46.dp).clip(RoundedCornerShape(16.dp)).background(
+                modifier = Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(
                     Brush.linearGradient(listOf(iconBg, iconBg.copy(alpha = 0.62f)))
                 ),
                 contentAlignment = Alignment.Center
@@ -6418,20 +6418,20 @@ private fun SettingsEntryWithPainter(
                     painterResource(painterRes),
                     null,
                     tint = iconFg,
-                    modifier = Modifier.size(24.dp)
+                    modifier = Modifier.size(20.dp)
                 )
             }
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 2)
             }
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(6.dp))
             Box(
-                modifier = Modifier.size(30.dp).clip(CircleShape).background(scheme.surfaceContainerHighest.copy(alpha = 0.5f)),
+                modifier = Modifier.size(24.dp).clip(CircleShape).background(scheme.surfaceContainerHighest.copy(alpha = 0.5f)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Default.KeyboardArrowRight, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                Icon(Icons.Default.KeyboardArrowRight, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(15.dp))
             }
         }
     }
@@ -6968,19 +6968,19 @@ private fun SearchEngineCard(
         colors = CardDefaults.cardColors(containerColor = Color.Transparent, contentColor = content)
     ) {
         Row(
-            Modifier.fillMaxWidth().background(expressiveCardBrush(selected = selected)).padding(horizontal = 14.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().background(expressiveCardBrush(selected = selected)).padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
-                modifier = Modifier.size(38.dp).clip(RoundedCornerShape(14.dp)).background(
+                modifier = Modifier.size(32.dp).clip(RoundedCornerShape(11.dp)).background(
                     if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
                     else MaterialTheme.colorScheme.secondaryContainer
                 ),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(icon, null, modifier = Modifier.size(20.dp))
+                Icon(icon, null, modifier = Modifier.size(18.dp))
             }
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(12.dp))
             Text(
                 title,
                 style = MaterialTheme.typography.titleSmall,
@@ -7195,19 +7195,19 @@ private fun UserAgentCard(
         colors = CardDefaults.cardColors(containerColor = Color.Transparent, contentColor = content)
     ) {
         Row(
-            Modifier.fillMaxWidth().background(expressiveCardBrush(selected = selected)).padding(horizontal = 14.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().background(expressiveCardBrush(selected = selected)).padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
-                modifier = Modifier.size(38.dp).clip(RoundedCornerShape(14.dp)).background(
+                modifier = Modifier.size(32.dp).clip(RoundedCornerShape(11.dp)).background(
                     if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
                     else MaterialTheme.colorScheme.secondaryContainer
                 ),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(icon, null, modifier = Modifier.size(20.dp))
+                Icon(icon, null, modifier = Modifier.size(18.dp))
             }
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     title,
@@ -7744,7 +7744,7 @@ private fun SectionHeader(title: String) {
         style = MaterialTheme.typography.titleSmall,
         fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp)
+        modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 2.dp)
     )
 }
 
@@ -8625,7 +8625,7 @@ private fun SecurityModeOption(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 4.dp)
+            .padding(horizontal = 10.dp, vertical = 3.dp)
             // Card 没有 enabled 参数（不同 M3 版本签名不一），
             // 禁用态改用 clickable 的 enabled 控制，不依赖卡片自身是否支持
             .clickable(enabled = enabled, onClick = onClick),
@@ -8636,7 +8636,7 @@ private fun SecurityModeOption(
         )
     ) {
         Row(
-            Modifier.fillMaxWidth().background(cardBrush).padding(horizontal = 14.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().background(cardBrush).padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
@@ -8647,9 +8647,9 @@ private fun SecurityModeOption(
                     selected -> MaterialTheme.colorScheme.primary
                     else -> MaterialTheme.colorScheme.onSurfaceVariant
                 },
-                modifier = Modifier.size(22.dp)
+                modifier = Modifier.size(20.dp)
             )
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleSmall)
                 Spacer(Modifier.height(2.dp))
@@ -8837,12 +8837,12 @@ private fun ChoiceItem(title: String, selected: Boolean, onClick: () -> Unit) {
         else MaterialTheme.colorScheme.onSurface
     Card(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 3.dp),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = Color.Transparent, contentColor = content)
     ) {
         Row(
-            Modifier.fillMaxWidth().background(expressiveCardBrush(selected = selected)).padding(horizontal = 16.dp, vertical = 14.dp),
+            Modifier.fillMaxWidth().background(expressiveCardBrush(selected = selected)).padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
@@ -8853,10 +8853,10 @@ private fun ChoiceItem(title: String, selected: Boolean, onClick: () -> Unit) {
             )
             if (selected) {
                 Box(
-                    modifier = Modifier.size(24.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)),
+                    modifier = Modifier.size(22.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Default.Check, null, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Default.Check, null, modifier = Modifier.size(14.dp))
                 }
             }
         }
@@ -8949,25 +8949,25 @@ private fun LanguageCard(
         colors = CardDefaults.cardColors(containerColor = Color.Transparent, contentColor = content)
     ) {
         Row(
-            Modifier.fillMaxWidth().background(expressiveCardBrush(selected = selected)).padding(horizontal = 14.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().background(expressiveCardBrush(selected = selected)).padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
-                modifier = Modifier.size(32.dp).clip(RoundedCornerShape(12.dp)).background(
+                modifier = Modifier.size(28.dp).clip(RoundedCornerShape(10.dp)).background(
                     if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHighest
                 ),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(icon, null, modifier = Modifier.size(18.dp))
+                Icon(icon, null, modifier = Modifier.size(16.dp))
             }
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(10.dp))
             Text(
                 label,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 modifier = Modifier.weight(1f)
             )
-            if (selected) Icon(Icons.Default.Check, null, modifier = Modifier.size(20.dp))
+            if (selected) Icon(Icons.Default.Check, null, modifier = Modifier.size(18.dp))
         }
     }
 }
@@ -9137,7 +9137,7 @@ private fun DebugScreen(
     }
     val installer = remember { DebugInfo.installerSummary(context) }
     val signature = remember { DebugInfo.signatureSummary(context) }
-    val crashLog = remember { CrashReporter.readLast(context) }
+    var crashLog by remember { mutableStateOf(CrashReporter.readLast(context)) }
 
     var showCrashLog by remember { mutableStateOf(false) }
 
@@ -9166,17 +9166,24 @@ private fun DebugScreen(
                 leadingContent = { Icon(Icons.Rounded.BugReport, null) },
                 trailingContent = {
                     if (crashLog != null) {
-                        TextButton(onClick = { showCrashLog = true }) { Text(stringResource(R.string.s079)) }
+                        TextButton(onClick = { showCrashLog = true }) { Text(stringResource(R.string.debug_crash_view)) }
                     }
                 }
             )
         }
         item {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-                TextButton(onClick = { CrashReporter.clear(context); showCrashLog = false }) {
-                    Text(stringResource(R.string.debug_crash_clear))
+                if (crashLog != null) {
+                    TextButton(onClick = {
+                        CrashReporter.clear(context)
+                        crashLog = null
+                        showCrashLog = false
+                        Toast.makeText(context, context.getString(R.string.debug_crash_cleared), Toast.LENGTH_SHORT).show()
+                    }) {
+                        Text(stringResource(R.string.debug_crash_clear))
+                    }
+                    Spacer(Modifier.width(8.dp))
                 }
-                Spacer(Modifier.width(8.dp))
                 TextButton(onClick = {
                     val text = items.joinToString("\n") { "${it.label}: ${it.value}" }
                     val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
@@ -9202,19 +9209,29 @@ private fun DebugScreen(
         }
     }
 
-    if (showCrashLog && crashLog != null) {
+    val crashLogText = crashLog
+    if (showCrashLog && crashLogText != null) {
         AppDialog(
             onDismissRequest = { showCrashLog = false },
             icon = Icons.Rounded.BugReport,
             title = { Text(stringResource(R.string.debug_crash_title)) },
             text = {
                 Text(
-                    crashLog,
+                    crashLogText,
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())
                 )
             },
-            confirmButton = { TextButton(onClick = { showCrashLog = false }) { Text(stringResource(R.string.s079)) } }
+            confirmButton = {
+                TextButton(onClick = {
+                    val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
+                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("crash", crashLogText))
+                    Toast.makeText(context, context.getString(R.string.crash_log_copied), Toast.LENGTH_SHORT).show()
+                }) { Text(stringResource(R.string.crash_screen_copy)) }
+            },
+            dismissButton = { dismiss ->
+                TextButton(onClick = dismiss) { Text(stringResource(R.string.s079)) }
+            }
         )
     }
 }
@@ -9486,23 +9503,23 @@ private fun SettingsInfoCard(
     val scheme = MaterialTheme.colorScheme
     val cardBrush = Brush.linearGradient(listOf(scheme.surfaceContainerLow, scheme.surfaceContainerHigh, scheme.primary.copy(alpha = 0.10f)))
     Card(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 3.dp),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = Color.Transparent)
     ) {
         Row(
-            Modifier.fillMaxWidth().background(cardBrush).padding(horizontal = 14.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().background(cardBrush).padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
-                modifier = Modifier.size(38.dp).clip(RoundedCornerShape(14.dp)).background(
+                modifier = Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(
                     Brush.linearGradient(listOf(iconBg, iconBg.copy(alpha = 0.62f)))
                 ),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(icon, null, tint = iconFg, modifier = Modifier.size(20.dp))
+                Icon(icon, null, tint = iconFg, modifier = Modifier.size(18.dp))
             }
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleSmall)
                 Spacer(Modifier.height(2.dp))
@@ -9535,23 +9552,23 @@ private fun SettingsNavCard(
     val cardBrush = Brush.linearGradient(listOf(scheme.surfaceContainerLow, scheme.surfaceContainerHigh, scheme.primary.copy(alpha = 0.10f)))
     Card(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 3.dp),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = Color.Transparent)
     ) {
         Row(
-            Modifier.fillMaxWidth().background(cardBrush).padding(horizontal = 14.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().background(cardBrush).padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
-                modifier = Modifier.size(38.dp).clip(RoundedCornerShape(14.dp)).background(
+                modifier = Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(
                     Brush.linearGradient(listOf(iconBg, iconBg.copy(alpha = 0.62f)))
                 ),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(icon, null, tint = iconFg, modifier = Modifier.size(20.dp))
+                Icon(icon, null, tint = iconFg, modifier = Modifier.size(18.dp))
             }
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(2.dp))
@@ -9562,12 +9579,12 @@ private fun SettingsNavCard(
                     maxLines = 2
                 )
             }
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(6.dp))
             Box(
-                modifier = Modifier.size(28.dp).clip(CircleShape).background(scheme.surfaceContainerHighest.copy(alpha = 0.5f)),
+                modifier = Modifier.size(24.dp).clip(CircleShape).background(scheme.surfaceContainerHighest.copy(alpha = 0.5f)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Default.KeyboardArrowRight, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+                Icon(Icons.Default.KeyboardArrowRight, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
             }
         }
     }
@@ -9581,24 +9598,24 @@ private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onCheck
     val scheme = MaterialTheme.colorScheme
     val cardBrush = Brush.linearGradient(listOf(scheme.surfaceContainerLow, scheme.surfaceContainerHigh, scheme.primary.copy(alpha = 0.10f)))
     Card(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 3.dp),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = Color.Transparent)
     ) {
         Row(
-            Modifier.fillMaxWidth().background(cardBrush).padding(horizontal = 16.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().background(cardBrush).padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (leading != null) {
                 Box(
-                    modifier = Modifier.size(38.dp).clip(RoundedCornerShape(14.dp)).background(
+                    modifier = Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(
                         Brush.linearGradient(listOf(iconBg, iconBg.copy(alpha = 0.62f)))
                     ),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(leading, null, tint = iconFg, modifier = Modifier.size(20.dp))
+                    Icon(leading, null, tint = iconFg, modifier = Modifier.size(18.dp))
                 }
-                Spacer(Modifier.width(14.dp))
+                Spacer(Modifier.width(12.dp))
             }
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleSmall)
@@ -9788,14 +9805,14 @@ private fun AboutScreen(
                 shape = MaterialTheme.shapes.extraLarge,
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
             ) {
-                Column(Modifier.fillMaxWidth().padding(20.dp)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Image(
                             painter = painterResource(R.drawable.app_icon),
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
-                                .size(48.dp)
+                                .size(42.dp)
                                 .clip(MaterialTheme.shapes.medium)
                         )
                         Spacer(Modifier.width(14.dp))
@@ -10458,19 +10475,19 @@ private fun UpdateSettingsSheet(
                         value = autoCheck,
                         role = Role.Switch,
                         onValueChange = onAutoCheckChange
-                    ).padding(horizontal = 14.dp, vertical = 12.dp),
+                    ).padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Surface(
-                        modifier = Modifier.size(36.dp),
+                        modifier = Modifier.size(32.dp),
                         color = autoBg,
                         shape = MaterialTheme.shapes.medium
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.SystemUpdate, null, tint = autoFg, modifier = Modifier.size(20.dp))
+                            Icon(Icons.Default.SystemUpdate, null, tint = autoFg, modifier = Modifier.size(18.dp))
                         }
                     }
-                    Spacer(Modifier.width(14.dp))
+                    Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(stringResource(R.string.s404), style = MaterialTheme.typography.titleSmall)
                         Spacer(Modifier.height(2.dp))
@@ -10507,19 +10524,19 @@ private fun UpdateSettingsSheet(
             ) {
                 Column(Modifier.fillMaxWidth()) {
                     Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Surface(
-                            modifier = Modifier.size(36.dp),
+                            modifier = Modifier.size(32.dp),
                             color = channelBg,
                             shape = MaterialTheme.shapes.medium
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Default.NewReleases, null, tint = channelFg, modifier = Modifier.size(20.dp))
+                                Icon(Icons.Default.NewReleases, null, tint = channelFg, modifier = Modifier.size(18.dp))
                             }
                         }
-                        Spacer(Modifier.width(14.dp))
+                        Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(stringResource(R.string.update_channel_title), style = MaterialTheme.typography.titleSmall)
                             Spacer(Modifier.height(2.dp))
@@ -10556,7 +10573,7 @@ private fun UpdateSettingsSheet(
                                             onChannelChange(value)
                                             channelExpanded = false
                                         }
-                                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
@@ -10760,19 +10777,19 @@ private fun ChannelCard(
         shape = MaterialTheme.shapes.large
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Surface(
-                modifier = Modifier.size(40.dp),
+                modifier = Modifier.size(34.dp),
                 color = tintContainer,
                 shape = MaterialTheme.shapes.medium
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(icon, null, tint = tintContent, modifier = Modifier.size(20.dp))
+                    Icon(icon, null, tint = tintContent, modifier = Modifier.size(18.dp))
                 }
             }
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleSmall)
                 Text(
@@ -10781,7 +10798,7 @@ private fun ChannelCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Icon(Icons.Default.ArrowForward, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+            Icon(Icons.Default.ArrowForward, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
         }
     }
 }

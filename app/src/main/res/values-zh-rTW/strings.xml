@@ -794,6 +794,7 @@
     <string name="debug_info_title">裝置與核心資訊</string>
     <string name="debug_info_sub">檢視實際生效的渲染參數</string>
     <string name="debug_crash_title">當機日誌</string>
+    <string name="debug_crash_view">查看</string>
     <string name="debug_crash_empty">目前沒有當機記錄</string>
     <string name="debug_crash_clear">清除當機日誌</string>
     <string name="debug_crash_cleared">當機日誌已清除</string>

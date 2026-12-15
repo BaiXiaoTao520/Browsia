@@ -794,6 +794,7 @@
     <string name="debug_info_title">Device and engine info</string>
     <string name="debug_info_sub">Inspect the rendering parameters actually in effect</string>
     <string name="debug_crash_title">Crash log</string>
+    <string name="debug_crash_view">View</string>
     <string name="debug_crash_empty">No crash recorded</string>
     <string name="debug_crash_clear">Clear crash log</string>
     <string name="debug_crash_cleared">Crash log cleared</string>

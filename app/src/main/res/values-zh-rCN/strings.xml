@@ -794,6 +794,7 @@
     <string name="debug_info_title">设备与内核信息</string>
     <string name="debug_info_sub">查看实际生效的渲染参数</string>
     <string name="debug_crash_title">崩溃日志</string>
+    <string name="debug_crash_view">查看</string>
     <string name="debug_crash_empty">暂无崩溃记录</string>
     <string name="debug_crash_clear">清空崩溃日志</string>
     <string name="debug_crash_cleared">崩溃日志已清空</string>
