@@ -888,4 +888,22 @@
     <string name="menu_cut">剪下</string>
     <string name="menu_unselect">取消選取</string>
     <string name="menu_delete">刪除</string>
+    <string name="upgrade_title">正在升級 Zevi</string>
+    <string name="upgrade_version">目標版本 %1$s</string>
+    <string name="upgrade_phrase_1">更順暢的一次升級</string>
+    <string name="upgrade_phrase_2">更快、更穩、更安心</string>
+    <string name="upgrade_phrase_3">為下一次瀏覽做好準備</string>
+    <string name="upgrade_phrase_4">好東西就要來了</string>
+    <string name="upgrade_pause">暫停</string>
+    <string name="upgrade_resume">繼續</string>
+    <string name="upgrade_abandon">放棄更新</string>
+    <string name="upgrade_timeout">下載逾時，請檢查網路後重試</string>
+    <string name="upgrade_failed_title">下載失敗</string>
+    <string name="upgrade_paused_title">已暫停</string>
+    <string name="upgrade_paused_sub">繼續後將從斷點恢復</string>
+    <string name="upgrade_downloading_title">正在下載更新</string>
+    <string name="upgrade_completed_title">下載完成</string>
+    <string name="upgrade_completed_sub">安裝包已就緒，安裝後即可體驗新版本</string>
+    <string name="upgrade_installing">正在安裝…</string>
+    <string name="upgrade_install_later">稍後安裝</string>
 </resources>
