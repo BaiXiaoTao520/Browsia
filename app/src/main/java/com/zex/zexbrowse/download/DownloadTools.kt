@@ -11,9 +11,12 @@ import android.net.Uri
 import com.zex.zexbrowse.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.job
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -58,6 +61,11 @@ object ApkHashVerifier {
 }
 
 class DownloadManager(private val context: Context) {
+    private companion object {
+        // Activity recreation can replace the screen before the cancelled writer finishes.
+        val updateFileLock = Mutex()
+    }
+
     private val client = OkHttpClient()
     private val updateClient = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
@@ -72,10 +80,27 @@ class DownloadManager(private val context: Context) {
     private fun updateFiles(fileName: String): Pair<File, File> = updateFiles(context.filesDir, fileName)
 
     /** 删除更新包及其未完成的临时文件，供取消下载 / 放弃安装时清场，避免残留 */
-    fun deleteUpdateApk(fileName: String) {
-        val (destination, temporary) = updateFiles(fileName)
-        temporary.delete()
-        destination.delete()
+    suspend fun deleteUpdateApk(fileName: String) = updateFileLock.withLock {
+        withContext(Dispatchers.IO) {
+            val (destination, temporary) = updateFiles(fileName)
+            temporary.delete()
+            destination.delete()
+        }
+    }
+
+    private fun isUpdateApk(file: File): Boolean =
+        file.isFile && file.length() > 0L &&
+            context.packageManager.getPackageArchiveInfo(file.absolutePath, 0)?.packageName == context.packageName
+
+    suspend fun recoverUpdateApk(fileName: String, savedPath: String): File? = updateFileLock.withLock {
+        withContext(Dispatchers.IO) {
+            val (destination, _) = updateFiles(fileName)
+            // Android may expose filesDir through an alias such as /data/user/0.
+            val expected = File(File(context.filesDir.canonicalFile, "updates"), destination.name)
+            destination.takeIf {
+                it.absolutePath == savedPath && it.canonicalFile == expected && isUpdateApk(it)
+            }
+        }
     }
 
     suspend fun download(url: String, target: Uri): String = withContext(Dispatchers.IO) {
@@ -99,6 +124,15 @@ class DownloadManager(private val context: Context) {
         url: String,
         fileName: String,
         onProgress: (UpdateDownloadProgress) -> Unit
+    ): UpdateDownloadResult = updateFileLock.withLock {
+        downloadUpdateApkLocked(url, fileName, onProgress)
+    }
+
+    @OptIn(InternalCoroutinesApi::class)
+    private suspend fun downloadUpdateApkLocked(
+        url: String,
+        fileName: String,
+        onProgress: (UpdateDownloadProgress) -> Unit
     ): UpdateDownloadResult = withContext(Dispatchers.IO) {
         val directory = updateDirectory()
         check(directory.exists() || directory.mkdirs()) { context.getString(R.string.dl_err_cannot_create_dir) }
@@ -111,7 +145,7 @@ class DownloadManager(private val context: Context) {
             val requestBuilder = Request.Builder().url(url).header("User-Agent", DOWNLOAD_USER_AGENT)
             if (existing > 0L) requestBuilder.header("Range", "bytes=$existing-")
             val call = updateClient.newCall(requestBuilder.build())
-            val cancellationHandle = coroutineContext.job.invokeOnCompletion { cause ->
+            val cancellationHandle = coroutineContext.job.invokeOnCompletion(onCancelling = true) { cause ->
                 if (cause is CancellationException) call.cancel()
             }
             try {
@@ -164,7 +198,7 @@ class DownloadManager(private val context: Context) {
                     }
                     check(temporary.renameTo(destination)) { context.getString(R.string.dl_err_cannot_save_update) }
                     // The system installer verifies the signing identity when applying an update.
-                    if (context.packageManager.getPackageArchiveInfo(destination.absolutePath, 0)?.packageName != context.packageName) {
+                    if (!isUpdateApk(destination)) {
                         destination.delete()
                         error(context.getString(R.string.dl_err_invalid_update))
                     }

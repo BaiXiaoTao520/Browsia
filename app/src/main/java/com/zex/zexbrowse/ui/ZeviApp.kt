@@ -325,6 +325,7 @@ import com.zex.zexbrowse.R
 import coil.compose.AsyncImage
 import com.zex.zexbrowse.util.StorageCleanupResult
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.Dispatchers
@@ -1188,6 +1189,37 @@ fun ZeviApp(incomingUrl: String? = null, incomingUrlSeq: Long = 0L, onIncomingUr
     var startupUpdate by remember { mutableStateOf<ReleaseInfo?>(null) }
     // 升级页目标版本：序列化保存，旋转屏幕或进程重建后仍能续上（下载文件同样可续传）
     var upgradeRelease by rememberSaveable { mutableStateOf<ReleaseInfo?>(null) }
+    val pendingUpgradePrefs = remember(context) {
+        context.getSharedPreferences("pending_upgrade", Context.MODE_PRIVATE)
+    }
+    var pendingUpgrade by remember(pendingUpgradePrefs) {
+        val version = pendingUpgradePrefs.getString("version", null)
+        val url = pendingUpgradePrefs.getString("url", null)
+        val path = pendingUpgradePrefs.getString("path", null)
+        mutableStateOf(
+            if (version != null && url != null && path != null && UpdateChecker().isNewer(version)) {
+                PendingUpgrade(ReleaseInfo(version, "", url), path)
+            } else null
+        )
+    }
+    val exitUpgrade: (String?) -> Unit = { deferredPath ->
+        val release = upgradeRelease
+        if (release != null) {
+            if (deferredPath != null) {
+                pendingUpgradePrefs.edit()
+                    .putString("version", release.version)
+                    .putString("url", release.downloadUrl)
+                    .putString("path", deferredPath)
+                    .apply()
+                pendingUpgrade = PendingUpgrade(release, deferredPath)
+            } else if (pendingUpgrade?.release?.version == release.version) {
+                pendingUpgradePrefs.edit().clear().apply()
+                pendingUpgrade = null
+            }
+            upgradeRelease = null
+            goBack()
+        }
+    }
     val startUpgrade: (ReleaseInfo) -> Unit = { release ->
         upgradeRelease = release
         startupUpdate = null
@@ -1501,7 +1533,7 @@ fun ZeviApp(incomingUrl: String? = null, incomingUrlSeq: Long = 0L, onIncomingUr
                 // - 无痕浏览页：淡紫底 → 深色图标
                 // - 其余页面（含标签管理页）：跟随主题深浅
                 isAppearanceLightStatusBars = when {
-                    incognitoDeepChrome, page == Page.UPGRADE -> false
+                    incognitoDeepChrome || page == Page.UPGRADE -> false
                     page == Page.BROWSER && incognitoActive -> true
                     else -> !useDarkTheme
                 }
@@ -1582,7 +1614,8 @@ fun ZeviApp(incomingUrl: String? = null, incomingUrlSeq: Long = 0L, onIncomingUr
                                 onExitDebug = exitDebugMode,
                                 upgradeRelease = upgradeRelease,
                                 onStartUpgrade = startUpgrade,
-                                onUpgradeExit = { upgradeRelease = null; goBack() }
+                                pendingUpgrade = pendingUpgrade,
+                                onUpgradeExit = exitUpgrade
                             )
                         } else {
                             // 目标为浏览器页：不能重复创建 GeckoView，用主题背景色占位，
@@ -1674,7 +1707,8 @@ fun ZeviApp(incomingUrl: String? = null, incomingUrlSeq: Long = 0L, onIncomingUr
                                 onExitDebug = exitDebugMode,
                                 upgradeRelease = upgradeRelease,
                                 onStartUpgrade = startUpgrade,
-                                onUpgradeExit = { upgradeRelease = null; goBack() }
+                                pendingUpgrade = pendingUpgrade,
+                                onUpgradeExit = exitUpgrade
                             )
                         }
                     }
@@ -1811,7 +1845,8 @@ private fun PageContent(
     onExitDebug: () -> Unit,
     upgradeRelease: ReleaseInfo?,
     onStartUpgrade: (ReleaseInfo) -> Unit,
-    onUpgradeExit: () -> Unit
+    pendingUpgrade: PendingUpgrade?,
+    onUpgradeExit: (String?) -> Unit
 ) {
     when (destination) {
         Page.HOME -> HomeScreen(
@@ -2076,12 +2111,13 @@ private fun PageContent(
             val release = upgradeRelease
             if (release == null) {
                 // 目标版本丢失（极端情况下状态未恢复）：回到上一页，不留空白页
-                LaunchedEffect(Unit) { goBack() }
+                LaunchedEffect(Unit) { if (isCurrentVisit()) goBack() }
             } else {
                 UpgradeScreen(
                     release = release,
+                    pendingApkPath = pendingUpgrade?.takeIf { it.release.version == release.version }?.apkPath,
                     rootSilentInstall = settings.rootSilentInstall,
-                    onExit = onUpgradeExit
+                    onExit = { deferredPath -> if (isCurrentVisit()) onUpgradeExit(deferredPath) }
                 )
             }
         }
@@ -2091,6 +2127,7 @@ private fun PageContent(
             setUpdateChannel = { scope.launch { settingsStore.updateChannel(it) } },
             onSponsor = onSponsor,
             onStartUpgrade = onStartUpgrade,
+            pendingUpgrade = pendingUpgrade?.release,
             onBack = goBack
         )
     }
@@ -9754,6 +9791,7 @@ private fun AboutScreen(
     setUpdateChannel: (String) -> Unit,
     onSponsor: () -> Unit,
     onStartUpgrade: (ReleaseInfo) -> Unit,
+    pendingUpgrade: ReleaseInfo?,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -9840,6 +9878,17 @@ private fun AboutScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+            }
+
+            pendingUpgrade?.let { release ->
+                SettingsEntry(
+                    title = stringResource(R.string.upgrade_completed_title),
+                    subtitle = stringResource(R.string.upgrade_version, release.version),
+                    icon = Icons.Default.SystemUpdate,
+                    onClick = { onStartUpgrade(release) },
+                    horizontalPadding = 0.dp,
+                    colorIndex = 4
+                )
             }
 
             // 入口列表：统一为带图标的卡片，与设置主页一致
@@ -11022,9 +11071,11 @@ private fun UpdateIntroDialog(
     }
 }
 
+private data class PendingUpgrade(val release: ReleaseInfo, val apkPath: String)
+
 private enum class UpgradePhase { CONNECTING, DOWNLOADING, PAUSED, FAILED, COMPLETED, INSTALLING }
 
-private data class UpgradeProgress(val downloadedBytes: Long = 0L, val totalBytes: Long = 0L) {
+private data class UpgradeProgress(val downloadedBytes: Long = 0L, val totalBytes: Long = 0L) : java.io.Serializable {
     val fraction: Float
         get() = if (totalBytes > 0L) (downloadedBytes.toFloat() / totalBytes).coerceIn(0f, 1f) else 0f
     val percent: Int
@@ -11048,8 +11099,9 @@ private val UpgradePhraseIds = listOf(
 @Composable
 private fun UpgradeScreen(
     release: ReleaseInfo,
+    pendingApkPath: String?,
     rootSilentInstall: Boolean,
-    onExit: () -> Unit
+    onExit: (String?) -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -11057,8 +11109,12 @@ private fun UpgradeScreen(
     val effectiveUrl = release.downloadUrl
     val manager = remember(context) { DownloadManager(context) }
 
-    var phase by remember { mutableStateOf(UpgradePhase.CONNECTING) }
-    var progress by remember { mutableStateOf(UpgradeProgress()) }
+    val exit by rememberUpdatedState(onExit)
+    var phase by rememberSaveable(release) {
+        mutableStateOf(if (pendingApkPath == null) UpgradePhase.CONNECTING else UpgradePhase.COMPLETED)
+    }
+    var downloadedPath by rememberSaveable(release) { mutableStateOf(pendingApkPath) }
+    var progress by rememberSaveable(release) { mutableStateOf(UpgradeProgress()) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var downloadedFile by remember { mutableStateOf<File?>(null) }
     var activeJob by remember { mutableStateOf<Job?>(null) }
@@ -11071,14 +11127,18 @@ private fun UpgradeScreen(
             phase = UpgradePhase.FAILED
             return
         }
-        activeJob?.cancel()
+        val previousJob = activeJob
+        previousJob?.cancel()
         val token = ++runToken
         errorMessage = null
         downloadedFile = null
+        downloadedPath = null
         lastActivityAt = SystemClock.elapsedRealtime()
         phase = if (progress.downloadedBytes > 0L) UpgradePhase.DOWNLOADING else UpgradePhase.CONNECTING
         activeJob = scope.launch {
             try {
+                previousJob?.join()
+                lastActivityAt = SystemClock.elapsedRealtime()
                 val result = manager.downloadUpdateApk(
                     url = effectiveUrl,
                     fileName = fileName,
@@ -11092,6 +11152,7 @@ private fun UpgradeScreen(
                 )
                 if (runToken == token) {
                     downloadedFile = result.file
+                    downloadedPath = result.file.absolutePath
                     progress = UpgradeProgress(result.file.length(), result.file.length())
                     phase = UpgradePhase.COMPLETED
                 }
@@ -11110,39 +11171,66 @@ private fun UpgradeScreen(
         if (phase == UpgradePhase.DOWNLOADING || phase == UpgradePhase.CONNECTING) {
             runToken += 1
             activeJob?.cancel()
-            activeJob = null
             phase = UpgradePhase.PAUSED
         }
     }
 
     fun abandonDownload() {
         runToken += 1
-        val job = activeJob
-        activeJob = null
-        // 页面马上出栈，协程清理可能随组合销毁被取消，删除必须在当前线程同步先做一次；
-        // 再在任务真正结束后补删一次，避免取消瞬间 IO 刚打开输出流的竞态残留
-        job?.invokeOnCompletion { manager.deleteUpdateApk(fileName) }
-        job?.cancel()
-        manager.deleteUpdateApk(fileName)
-        onExit()
+        activeJob?.cancel()
+        // Queue cleanup before exiting, even if the screen's scope is then cancelled.
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            withContext(NonCancellable) { manager.deleteUpdateApk(fileName) }
+        }
+        exit(null)
     }
 
     fun installDownloaded() {
         val file = downloadedFile ?: return
+        if (!file.isFile) {
+            downloadedFile = null
+            downloadedPath = null
+            errorMessage = context.getString(R.string.dl_err_invalid_update)
+            phase = UpgradePhase.FAILED
+            return
+        }
         if (rootSilentInstall) {
             phase = UpgradePhase.INSTALLING
             scope.launch {
                 installLocalApkWithRoot(context, file, "Zevi-${release.version}")
-                onExit()
+                exit(null)
             }
         } else {
             openUpdateApk(context, file)
-            onExit()
+            exit(null)
         }
     }
 
-    LaunchedEffect(Unit) {
-        if (phase != UpgradePhase.COMPLETED && phase != UpgradePhase.INSTALLING) beginDownload()
+    LaunchedEffect(release) {
+        when (phase) {
+            UpgradePhase.CONNECTING, UpgradePhase.DOWNLOADING -> beginDownload()
+            UpgradePhase.COMPLETED, UpgradePhase.INSTALLING -> {
+                val file = downloadedPath?.let { path ->
+                    try {
+                        manager.recoverUpdateApk(fileName, path)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        null
+                    }
+                }
+                downloadedFile = file
+                if (file != null) {
+                    progress = UpgradeProgress(file.length(), file.length())
+                    phase = UpgradePhase.COMPLETED
+                } else {
+                    downloadedPath = null
+                    errorMessage = context.getString(R.string.dl_err_invalid_update)
+                    phase = UpgradePhase.FAILED
+                }
+            }
+            UpgradePhase.PAUSED, UpgradePhase.FAILED -> Unit
+        }
     }
 
     // 超时看门狗：连接或下载超过 25 秒没有任何字节进展，判定超时并停止任务
@@ -11153,7 +11241,6 @@ private fun UpgradeScreen(
             if (SystemClock.elapsedRealtime() - lastActivityAt > 25_000L) {
                 runToken += 1
                 job.cancel()
-                activeJob = null
                 errorMessage = context.getString(R.string.upgrade_timeout)
                 phase = UpgradePhase.FAILED
                 break
@@ -11328,6 +11415,7 @@ private fun UpgradeScreen(
                 ) {
                     Button(
                         onClick = { installDownloaded() },
+                        enabled = downloadedFile != null,
                         modifier = Modifier.weight(1f).height(52.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Color.White,
@@ -11339,7 +11427,8 @@ private fun UpgradeScreen(
                         Text(stringResource(R.string.s077))
                     }
                     OutlinedButton(
-                        onClick = { onExit() },
+                        onClick = { downloadedFile?.let { exit(it.absolutePath) } },
+                        enabled = downloadedFile != null,
                         modifier = Modifier.weight(1f).height(52.dp),
                         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
