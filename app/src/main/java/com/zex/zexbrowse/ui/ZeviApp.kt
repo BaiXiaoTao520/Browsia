@@ -1420,7 +1420,7 @@ fun ZeviApp(incomingUrl: String? = null, incomingUrlSeq: Long = 0L, onIncomingUr
     // 由 BackHandler 接管即可，其余页面不受影响。
     val predictiveEnabled = canHandleBack && page != Page.BROWSER
     // 升级页自己的返回动作（完成时保留安装包离开，否则按放弃更新清理）
-    val upgradeBackHandler = remember { mutableStateOf<(() -> Unit)?>(null) }
+    val upgradeBackHandler = remember(currentVisit) { mutableStateOf<(() -> Unit)?>(null) }
     val performBack: () -> Unit = {
         if (page == Page.UPGRADE && upgradeBackHandler.value != null) {
             upgradeBackHandler.value?.invoke()
@@ -1441,8 +1441,8 @@ fun ZeviApp(incomingUrl: String? = null, incomingUrlSeq: Long = 0L, onIncomingUr
             backActive = true
         }
     }
-    // 下层是否可安全预渲染真实页面
-    val canPreviewTarget = backTarget != Page.BROWSER
+    // 升级页进入组合就可能开始下载，不能作为下层预览。
+    val canPreviewTarget = backTarget != Page.BROWSER && backTarget != Page.UPGRADE
 
     BackHandler(enabled = canHandleBack) {
         // 实体/三键返回不走整页跟手动画，确保标志处于关闭状态，避免影响常规页面切换动画
@@ -1620,10 +1620,10 @@ fun ZeviApp(incomingUrl: String? = null, incomingUrlSeq: Long = 0L, onIncomingUr
                                 onStartUpgrade = startUpgrade,
                                 pendingUpgrade = pendingUpgrade,
                                 onUpgradeExit = exitUpgrade,
-                                onUpgradeBackHandlerChange = { upgradeBackHandler.value = it }
+                                onUpgradeBackHandlerChange = {}
                             )
                         } else {
-                            // 目标为浏览器页：不能重复创建 GeckoView，用主题背景色占位，
+                            // 目标页不能安全预渲染时，用主题背景色占位，
                             // 比露出纯空白更自然，也不会出现白色闪屏。
                             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface))
                         }
@@ -1684,9 +1684,17 @@ fun ZeviApp(incomingUrl: String? = null, incomingUrlSeq: Long = 0L, onIncomingUr
                             },
                             label = "page"
                         ) { destination ->
+                            val isCurrentVisit = remember(destination, currentVisit) {
+                                { destination == navStack.last() && pageVisit === currentVisit }
+                            }
+                            val onUpgradeBackHandlerChange: ((() -> Unit)?) -> Unit = remember(isCurrentVisit, upgradeBackHandler) {
+                                { handler ->
+                                    if (isCurrentVisit()) upgradeBackHandler.value = handler
+                                }
+                            }
                             PageContent(
                                 destination = destination,
-                                isCurrentVisit = { destination == page && pageVisit === currentVisit },
+                                isCurrentVisit = isCurrentVisit,
                                 settings = settings,
                                 darkTheme = useDarkTheme,
                                 searchHistory = settings.searchHistory,
@@ -1714,7 +1722,7 @@ fun ZeviApp(incomingUrl: String? = null, incomingUrlSeq: Long = 0L, onIncomingUr
                                 onStartUpgrade = startUpgrade,
                                 pendingUpgrade = pendingUpgrade,
                                 onUpgradeExit = exitUpgrade,
-                                onUpgradeBackHandlerChange = { upgradeBackHandler.value = it }
+                                onUpgradeBackHandlerChange = onUpgradeBackHandlerChange
                             )
                         }
                     }
@@ -11270,7 +11278,7 @@ private fun UpgradeScreen(
             abandonDownload()
         }
     }
-    DisposableEffect(Unit) {
+    DisposableEffect(onBackHandlerChange) {
         onBackHandlerChange { backAction.value() }
         onDispose { onBackHandlerChange(null) }
     }
