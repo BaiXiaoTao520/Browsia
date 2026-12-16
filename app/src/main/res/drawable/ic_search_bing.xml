@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Microsoft Bing 四色方块标识 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#F26522"
+        android:pathData="M11.35,0H0v11.35h11.35z" />
+    <path
+        android:fillColor="#8DC63F"
+        android:pathData="M23.88,0H12.53v11.35h11.35z" />
+    <path
+        android:fillColor="#00AEEF"
+        android:pathData="M11.35,12.53H0v11.35h11.35z" />
+    <path
+        android:fillColor="#FFC20E"
+        android:pathData="M23.88,12.53H12.53v11.35h11.35z" />
+</vector>
