@@ -1418,9 +1418,13 @@ fun ZeviApp(incomingUrl: String? = null, incomingUrlSeq: Long = 0L, onIncomingUr
     val canHandleBack = navStack.size > 1 || (page == Page.BROWSER && (browserViewModel.selected?.canGoBack == true || browserViewModel.selected?.restrictedEngine != null || browserViewModel.selected?.fakeSite != null))
     // 浏览器（搜索结果）页不启用侧滑跟手动画：退出搜索页时保持原有的页面切换动画，
     // 由 BackHandler 接管即可，其余页面不受影响。
-    val predictiveEnabled = canHandleBack && page != Page.BROWSER && page != Page.UPGRADE
+    val predictiveEnabled = canHandleBack && page != Page.BROWSER
+    // 升级页自己的返回动作（完成时保留安装包离开，否则按放弃更新清理）
+    val upgradeBackHandler = remember(currentVisit) { mutableStateOf<(() -> Unit)?>(null) }
     val performBack: () -> Unit = {
-        if (page == Page.BROWSER && (browserViewModel.selected?.canGoBack == true || browserViewModel.selected?.restrictedEngine != null || browserViewModel.selected?.fakeSite != null)) {
+        if (page == Page.UPGRADE && upgradeBackHandler.value != null) {
+            upgradeBackHandler.value?.invoke()
+        } else if (page == Page.BROWSER && (browserViewModel.selected?.canGoBack == true || browserViewModel.selected?.restrictedEngine != null || browserViewModel.selected?.fakeSite != null)) {
             browserViewModel.back { navForward = false; setNavStack(listOf(Page.HOME)) }
         } else {
             goBack()
@@ -1437,8 +1441,8 @@ fun ZeviApp(incomingUrl: String? = null, incomingUrlSeq: Long = 0L, onIncomingUr
             backActive = true
         }
     }
-    // 下层是否可安全预渲染真实页面
-    val canPreviewTarget = backTarget != Page.BROWSER
+    // 升级页进入组合就可能开始下载，不能作为下层预览。
+    val canPreviewTarget = backTarget != Page.BROWSER && backTarget != Page.UPGRADE
 
     BackHandler(enabled = canHandleBack) {
         // 实体/三键返回不走整页跟手动画，确保标志处于关闭状态，避免影响常规页面切换动画
@@ -1615,10 +1619,11 @@ fun ZeviApp(incomingUrl: String? = null, incomingUrlSeq: Long = 0L, onIncomingUr
                                 upgradeRelease = upgradeRelease,
                                 onStartUpgrade = startUpgrade,
                                 pendingUpgrade = pendingUpgrade,
-                                onUpgradeExit = exitUpgrade
+                                onUpgradeExit = exitUpgrade,
+                                onUpgradeBackHandlerChange = {}
                             )
                         } else {
-                            // 目标为浏览器页：不能重复创建 GeckoView，用主题背景色占位，
+                            // 目标页不能安全预渲染时，用主题背景色占位，
                             // 比露出纯空白更自然，也不会出现白色闪屏。
                             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface))
                         }
@@ -1679,9 +1684,17 @@ fun ZeviApp(incomingUrl: String? = null, incomingUrlSeq: Long = 0L, onIncomingUr
                             },
                             label = "page"
                         ) { destination ->
+                            val isCurrentVisit = remember(destination, currentVisit) {
+                                { destination == navStack.last() && pageVisit === currentVisit }
+                            }
+                            val onUpgradeBackHandlerChange: ((() -> Unit)?) -> Unit = remember(isCurrentVisit, upgradeBackHandler) {
+                                { handler ->
+                                    if (isCurrentVisit()) upgradeBackHandler.value = handler
+                                }
+                            }
                             PageContent(
                                 destination = destination,
-                                isCurrentVisit = { destination == page && pageVisit === currentVisit },
+                                isCurrentVisit = isCurrentVisit,
                                 settings = settings,
                                 darkTheme = useDarkTheme,
                                 searchHistory = settings.searchHistory,
@@ -1708,7 +1721,8 @@ fun ZeviApp(incomingUrl: String? = null, incomingUrlSeq: Long = 0L, onIncomingUr
                                 upgradeRelease = upgradeRelease,
                                 onStartUpgrade = startUpgrade,
                                 pendingUpgrade = pendingUpgrade,
-                                onUpgradeExit = exitUpgrade
+                                onUpgradeExit = exitUpgrade,
+                                onUpgradeBackHandlerChange = onUpgradeBackHandlerChange
                             )
                         }
                     }
@@ -1846,7 +1860,8 @@ private fun PageContent(
     upgradeRelease: ReleaseInfo?,
     onStartUpgrade: (ReleaseInfo) -> Unit,
     pendingUpgrade: PendingUpgrade?,
-    onUpgradeExit: (String?) -> Unit
+    onUpgradeExit: (String?) -> Unit,
+    onUpgradeBackHandlerChange: ((() -> Unit)?) -> Unit
 ) {
     when (destination) {
         Page.HOME -> HomeScreen(
@@ -2117,7 +2132,8 @@ private fun PageContent(
                     release = release,
                     pendingApkPath = pendingUpgrade?.takeIf { it.release.version == release.version }?.apkPath,
                     rootSilentInstall = settings.rootSilentInstall,
-                    onExit = { deferredPath -> if (isCurrentVisit()) onUpgradeExit(deferredPath) }
+                    onExit = { deferredPath -> if (isCurrentVisit()) onUpgradeExit(deferredPath) },
+                    onBackHandlerChange = onUpgradeBackHandlerChange
                 )
             }
         }
@@ -11106,7 +11122,8 @@ private fun UpgradeScreen(
     release: ReleaseInfo,
     pendingApkPath: String?,
     rootSilentInstall: Boolean,
-    onExit: (String?) -> Unit
+    onExit: (String?) -> Unit,
+    onBackHandlerChange: ((() -> Unit)?) -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -11253,8 +11270,17 @@ private fun UpgradeScreen(
         }
     }
 
-    BackHandler(enabled = true) {
-        // 返回键不退出升级页：退出统一走「放弃更新」或完成后的按钮，避免误触中断
+    // 侧滑/返回键退出：完成态保留安装包并退出，其余状态按「放弃更新」清理后退出
+    val backAction = rememberUpdatedState<() -> Unit> {
+        if (phase == UpgradePhase.COMPLETED) {
+            exit(downloadedPath ?: downloadedFile?.absolutePath)
+        } else {
+            abandonDownload()
+        }
+    }
+    DisposableEffect(onBackHandlerChange) {
+        onBackHandlerChange { backAction.value() }
+        onDispose { onBackHandlerChange(null) }
     }
 
     val stateTitle = when (phase) {
@@ -11323,7 +11349,7 @@ private fun UpgradeScreen(
                     )
                 }
                 Spacer(Modifier.height(24.dp))
-                if (phase == UpgradePhase.CONNECTING && progress.downloadedBytes == 0L) {
+                if (phase == UpgradePhase.INSTALLING || (phase == UpgradePhase.CONNECTING && progress.downloadedBytes == 0L)) {
                     LinearWavyProgressIndicator(
                         modifier = Modifier.fillMaxWidth(),
                         amplitude = 0.5f,
@@ -11340,17 +11366,19 @@ private fun UpgradeScreen(
                         strokeWidth = 5.dp
                     )
                 }
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    stringResource(
-                        R.string.dl_log_progress,
-                        progress.percent.toString(),
-                        formatBytes(context, progress.downloadedBytes),
-                        formatBytes(context, if (progress.totalBytes > 0L) progress.totalBytes else progress.downloadedBytes)
-                    ),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = Color.White.copy(alpha = 0.7f)
-                )
+                if (phase != UpgradePhase.INSTALLING) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        stringResource(
+                            R.string.dl_log_progress,
+                            progress.percent.toString(),
+                            formatBytes(context, progress.downloadedBytes),
+                            formatBytes(context, if (progress.totalBytes > 0L) progress.totalBytes else progress.downloadedBytes)
+                        ),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color.White.copy(alpha = 0.7f)
+                    )
+                }
             }
 
             when (phase) {
@@ -11447,11 +11475,19 @@ private fun UpgradeScreen(
                 UpgradePhase.INSTALLING -> Button(
                     onClick = {},
                     enabled = false,
-                    modifier = Modifier.fillMaxWidth().height(52.dp)
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        disabledContainerColor = Color.White.copy(alpha = 0.16f),
+                        disabledContentColor = Color.White
+                    )
                 ) {
-                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                        color = Color.White
+                    )
                     Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.upgrade_installing))
+                    Text(stringResource(R.string.upgrade_installing), color = Color.White)
                 }
             }
         }
