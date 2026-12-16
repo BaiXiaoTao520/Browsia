@@ -6898,10 +6898,10 @@ private fun SearchEngineScreen(
     // 顺序：Google → 元宝 → 必应 → DuckDuckGo。
     // 元宝上提两位：它是国内引擎且不需提醒，放在常用位置更合理
     val engines = listOf(
-        Triple("google", "Google", Icons.Rounded.Public),
-        Triple("yuanbao", stringResource(R.string.engine_yuanbao), Icons.Rounded.ManageSearch),
-        Triple("bing", stringResource(R.string.engine_bing), Icons.Rounded.Language),
-        Triple("duckduckgo", "DuckDuckGo", Icons.Default.Search)
+        Triple("google", "Google", R.drawable.ic_search_google),
+        Triple("yuanbao", stringResource(R.string.engine_yuanbao), R.drawable.ic_search_yuanbao),
+        Triple("bing", stringResource(R.string.engine_bing), R.drawable.ic_search_bing),
+        Triple("duckduckgo", "DuckDuckGo", R.drawable.ic_search_duckduckgo)
     )
     val customEngines = remember(settings.customSearchEngines) { decodeCustomSearchEngines(settings.customSearchEngines) }
     var showAddDialog by remember { mutableStateOf(false) }
@@ -6915,7 +6915,7 @@ private fun SearchEngineScreen(
         items(engines, key = { it.first }) { engine ->
             SearchEngineCard(
                 title = engine.second,
-                icon = engine.third,
+                iconRes = engine.third,
                 selected = settings.searchEngine == engine.first,
                 onClick = { onSelect(engine.first) },
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
@@ -6990,7 +6990,7 @@ private fun SearchEngineScreen(
 @Composable
 private fun SearchEngineCard(
     title: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    @androidx.annotation.DrawableRes iconRes: Int,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -7010,12 +7010,17 @@ private fun SearchEngineCard(
         ) {
             Box(
                 modifier = Modifier.size(32.dp).clip(RoundedCornerShape(11.dp)).background(
-                    if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
-                    else MaterialTheme.colorScheme.secondaryContainer
+                    if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                    else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.55f)
                 ),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(icon, null, modifier = Modifier.size(18.dp))
+                Icon(
+                    painterResource(iconRes),
+                    null,
+                    tint = Color.Unspecified,
+                    modifier = Modifier.size(22.dp)
+                )
             }
             Spacer(Modifier.width(12.dp))
             Text(
