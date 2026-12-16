@@ -25,15 +25,12 @@ import android.widget.Toast
 import androidx.core.content.FileProvider
 import androidx.core.view.WindowCompat
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -85,7 +82,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -231,9 +227,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.key
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -265,7 +259,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -1400,26 +1393,11 @@ fun ZeviApp(incomingUrl: String? = null, incomingUrlSeq: Long = 0L, onIncomingUr
         }
     }
 
-    // 侧滑返回（预测性返回）的跟手进度：0=未开始，1=已滑到底。
-    // 仅用于手势进行中的实时位移，松手提交/取消后由回调恢复为 0。
-    val backProgress = remember { Animatable(0f) }
-    // 是否正在由侧滑手势完成返回：为 true 时不播放 AnimatedContent 自带的横向切换动画，
-    // 否则会与整页位移叠加，出现「旧页面停留片刻再滑走」的双重动画。
-    var predictivePop by remember { mutableStateOf(false) }
     // Recreate the page transition when closing a tab from an error page, so the
     // outgoing browser cannot attach the next selected session during its exit animation.
     var browserExitReset by remember { mutableStateOf(0) }
-    // 手势进行中：true 时下层渲染目标页，使页面滑走时露出的是真实的目标页而非空白
-    var backActive by remember { mutableStateOf(false) }
-    // 本次手势将要返回到的页面（无页面可退时为默认值，不参与渲染）
-    var backTarget by remember { mutableStateOf(Page.HOME) }
     // 返回是否可以拦截：有可退的页面栈，或浏览器可后退。
-    // 侧滑手势与实体返回键共用同一套判定。
     val canHandleBack = navStack.size > 1 || (page == Page.BROWSER && (browserViewModel.selected?.canGoBack == true || browserViewModel.selected?.restrictedEngine != null || browserViewModel.selected?.fakeSite != null))
-    // 浏览器（搜索结果）页不启用侧滑跟手动画：退出搜索页时保持原有的页面切换动画，
-    // 由 BackHandler 接管即可，其余页面不受影响。
-    // 预测性返回进度回调从 Android 14（API 34）开始由系统提供；旧系统直接用普通返回回调。
-    val predictiveEnabled = canHandleBack && page != Page.BROWSER && Build.VERSION.SDK_INT >= 34
     // 升级页自己的返回动作（完成时保留安装包离开，否则按放弃更新清理）
     val upgradeBackHandler = remember(currentVisit) { mutableStateOf<(() -> Unit)?>(null) }
     val performBack: () -> Unit = {
@@ -1431,74 +1409,10 @@ fun ZeviApp(incomingUrl: String? = null, incomingUrlSeq: Long = 0L, onIncomingUr
             goBack()
         }
     }
-    // 计算并启用下层目标页；浏览器内先后退网页时页面不变，无需预渲染。
-    // 预渲染目标为浏览器页时必须跳过：BrowserScreen 会通过 AndroidView 创建 GeckoView 并挂载同一个 session，
-    // 而 GeckoView 不允许同一 session 同时挂到两个 View，否则会崩溃或黑屏。
-    // 浏览器页需要预渲染时改为显示纯色背景，同样比空白自然。
-    val beginBack: () -> Unit = {
-        val browserCanGoBack = page == Page.BROWSER && (browserViewModel.selected?.canGoBack == true || browserViewModel.selected?.restrictedEngine != null || browserViewModel.selected?.fakeSite != null)
-        if (!browserCanGoBack && navStack.size > 1) {
-            backTarget = navStack[navStack.size - 2]
-            backActive = true
-        }
-    }
-    // 升级页进入组合就可能开始下载，不能作为下层预览。
-    val canPreviewTarget = backTarget != Page.BROWSER && backTarget != Page.UPGRADE
 
-    // 同一时刻只保留一个返回回调：PredictiveBackHandler 启用时不再挂 BackHandler，
-    // 否则普通返回回调会干扰系统向预测性返回回调分发进度事件，导致侧滑没有跟手动画。
-    BackHandler(enabled = canHandleBack && !predictiveEnabled) {
-        // 实体/三键返回不走整页跟手动画，确保标志处于关闭状态，避免影响常规页面切换动画
-        predictivePop = false
+    // 系统侧滑返回由普通 BackHandler 接管，页面切换动画继续由 AnimatedContent 播放
+    BackHandler(enabled = canHandleBack) {
         performBack()
-    }
-
-    // 预测性返回：系统开始侧滑时持续推送进度，据此实时位移页面，
-    // 松手完成则执行返回，取消则回弹。仅 Android 13+ 支持，低版本自动回退到 BackHandler。
-    //
-    // 流程语义（官方约定）：
-    // - collect 正常结束 = 手势完成，应提交返回；
-    // - 抛 CancellationException = 手势取消，必须终止本协程，不能继续执行返回。
-    PredictiveBackHandler(enabled = predictiveEnabled) { progressEvents ->
-        beginBack()
-        try {
-            progressEvents.collect { event ->
-                // 首个事件到达即开启下层目标页；初始进度可能很小，确保页面不会先露出一帧空白
-                if (!backActive && event.progress > 0f) beginBack()
-                backProgress.snapTo(event.progress)
-            }
-            // 手势完成：把整页顺完滑出屏幕，然后换页。
-            backProgress.animateTo(1f, tween(100))
-            // 先标记「跳过页面切换动画」，再执行返回。
-            // 此时上层整页已在屏幕外，屏幕上看到的是下层预渲染的目标页。
-            predictivePop = true
-            performBack()
-            withContext(NonCancellable) {
-                // 等一帧再复位：AnimatedContent 的内容换转由内部协程驱动，
-                // 即使过渡为空，也要到下一帧才把当前内容换成新页。
-                // 若在同一批量复位位移，重新回到原位的仍是旧页，
-                // 就是用户看到的「返回后停留一帧原页面」。
-                // 此时上层仍在屏幕外，所以多等这一帧不会露底。
-                withFrameNanos { }
-                // 复位位移与撤掉下层放在同一批量，保证同一帧生效。
-                // predictivePop 最后才复位：它控制着 key，提早复位会触发一次无意义的重建。
-                backProgress.snapTo(0f)
-                backActive = false
-                predictivePop = false
-            }
-        } catch (cancelled: CancellationException) {
-            // 手势取消：本协程已处于取消态，回弹动画需放在 NonCancellable 中，
-            // 否则 animateTo 会立即再抛 CancellationException，导致回弹不执行、页面停在半途。
-            withContext(NonCancellable) {
-                // 先回弹到位再撤下层：若先撤下层，上层仍在偏移动画中，
-                // 页面下方会短暂露出底色，看上去像闪了一下
-                backProgress.animateTo(0f, tween(180))
-                backActive = false
-                // 取消路径同样要复位，否则下次普通跳转会被跳过动画
-                predictivePop = false
-            }
-            throw cancelled
-        }
     }
 
     LaunchedEffect(settings.userAgentMode, settings.customUserAgent, settings.simplifiedUserAgent) {
@@ -1571,122 +1485,16 @@ fun ZeviApp(incomingUrl: String? = null, incomingUrlSeq: Long = 0L, onIncomingUr
         CompositionLocalProvider(LocalVibrantTheme provides isVibrantTheme(settings.colorTheme)) {
         Surface {
             Box(Modifier.fillMaxSize()) {
-                // 下层：手势进行中预先渲染目标页，让滑走时能看到真实的目标页面而不是空白。
-                // 仅在 beginBack() 之后有内容，平时完全不参与组合，不影响性能。
-                //
-                // 下层随手势从暗到亮：上层滑走时下方页面逐渐显现，观感上像揭幕，
-                // 而不是「上面一张灰卡片飘走，下面本来就是亮的」。
-                // 起点用 0.45 的黑色遮罩：一眼就能看清目标页内容，
-                // 只保留轻微明暗过渡，不会让人以为切到了另一个暗色页面。
-                if (backActive) {
-                    Box(
-                        Modifier.fillMaxSize().graphicsLayer {
-                            // 页面保持不透明，压暗由内容上方的黑色遮罩完成。
-                            alpha = 1f
-                            // 残留属性显式复位：该 layer 可能被复用
-                            translationX = 0f
-                            scaleX = 1f
-                            scaleY = 1f
-                            shadowElevation = 0f
-                        }.drawWithContent {
-                            drawContent()
-                            drawRect(Color.Black.copy(alpha = 0.45f * (1f - backProgress.value)))
-                        }
-                    ) {
-                        if (canPreviewTarget) {
-                            PageContent(
-                                destination = backTarget,
-                                settings = settings,
-                                darkTheme = useDarkTheme,
-                                searchHistory = settings.searchHistory,
-                                settingsStore = settingsStore,
-                                browserViewModel = browserViewModel,
-                                onInstallDownload = onInstallDownload,
-                                scope = scope,
-                                context = context,
-                                isDefaultBrowser = isDefaultBrowser,
-                                requestDefaultBrowser = requestDefaultBrowser,
-                                micPermissionLauncher = micPermissionLauncher,
-                                tabsIncognito = tabsIncognito,
-                                onTabsIncognitoChange = { tabsIncognito = it },
-                                tabsEntryIncognito = tabsEntryIncognito,
-                                onTabsEntryIncognitoChange = { tabsEntryIncognito = it },
-                                navigate = navigate,
-                                openBrowser = openBrowser,
-                                resetToHome = { navForward = false; setNavStack(listOf(Page.HOME)) },
-                                resetToHomeImmediately = { browserExitReset++; navForward = false; setNavStack(listOf(Page.HOME)) },
-                                goBack = goBack,
-                                onSponsor = { sponsorInfo = true },
-                                onLanguage = { showLanguageSheet = true },
-                                onExitDebug = exitDebugMode,
-                                upgradeRelease = upgradeRelease,
-                                onStartUpgrade = startUpgrade,
-                                pendingUpgrade = pendingUpgrade,
-                                onUpgradeExit = exitUpgrade,
-                                onUpgradeBackHandlerChange = {}
-                            )
-                        } else {
-                            // 目标页不能安全预渲染时，用主题背景色占位，
-                            // 比露出纯空白更自然，也不会出现白色闪屏。
-                            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface))
-                        }
-                    }
-                }
-
-                // 上层：当前页。手势期间随手指整体右移，按 Miuix 的平面样式：
-                // 不缩放、不收圆角、不投阴影，只做纯水平位移，再配上一层轻度压暗。
-                // 之前是「缩放 + 收圆角 + 阴影」的卡片式退场，页面会像一张卡片被拎起来，
-                // 在平铺式的浏览器界面里显得很跳，改用平面位移后与系统手势更一致。
-                Box(
-                    Modifier.fillMaxSize().graphicsLayer {
-                        val progress = backProgress.value
-                        // 每次都显式赋值全部属性，不能只在 progress > 0 时设。
-                        // graphicsLayer 会沿用上一次的值：若回零时不重置 translationX / alpha，
-                        // 下一帧就会带着残留的位移与压暗继续绘制，表现为「返回后停留一帧原页面」。
-                        translationX = size.width * progress
-                        // 压暗而非淡出：页面滑走时自身稍微变暗，与下层逐渐亮起形成对比，
-                        // 层次感靠明暗而非缩放获得，不会改变页面尺寸。
-                        alpha = 1f
-                        // 残留属性复位：早前版本在这里设过 scale/shape/clip/shadowElevation，
-                        // 必须显式写回中性值，否则复用同一 layer 时会沿用旧值。
-                        scaleX = 1f
-                        scaleY = 1f
-                        shadowElevation = 0f
-                        // 圆角随滑动张开：直角在滑走时边缘过于锐利，
-                        // 收一点圆角后与系统手势的观感更接近；回弹时进度归零，圆角同步收回。
-                        clip = progress > 0f
-                        shape = RoundedCornerShape(CornerSize(28.dp.toPx() * progress))
-                    }.drawWithContent {
-                        drawContent()
-                        drawRect(Color.Black.copy(alpha = 0.12f * backProgress.value))
-                    }
-                ) {
-                    // 页面跳转动效：前进时新页从右滑入、旧页向左滑出；后退时相反。
-                    // 手势返回提交时直接不播任何过渡，并同时禁用尺寸动画。
-                    //
-                    // why：AnimatedContent 在 targetState 变化时会把新旧两套内容同时组合并绘制，
-                    // 它内部的过渡协程需要至少一帧才会丢弃旧内容。
-                    // 在那一帧里上层若已复位位移，重新回到原位的仍是旧页，
-                    // 就是用户看到的「返回后停留一帧原页面」。
-                    // 因此这里同时做两件事：过渡置空 + 尺寸变换置 null，
-                    // 保证新旧内容在同一帧完成交接。
-                    // 手势提交时 key 变化 → AnimatedContent 被彻底重建，
-                    // 不会把旧页面作为「正在退出的内容」再绘制一帧。
-                    // 这是消除「返回后停留一帧」最直接的手段：
-                    // 不再依赖过渡时长是否为 0，也不依赖内部协程何时清理旧内容。
-                    key(predictivePop, browserExitReset) {
-                        AnimatedContent(
-                            targetState = page,
-                            transitionSpec = {
-                                if (predictivePop) {
-                                    EnterTransition.None togetherWith ExitTransition.None using null
-                                } else {
-                                    val direction = if (navForward) AnimatedContentTransitionScope.SlideDirection.Left else AnimatedContentTransitionScope.SlideDirection.Right
-                                    slideIntoContainer(direction, animationSpec = tween(260)) togetherWith slideOutOfContainer(direction, animationSpec = tween(260))
-                                }
-                            },
-                            label = "page"
-                        ) { destination ->
+                // 页面跳转动效：前进时新页从右滑入、旧页向左滑出；后退时相反。
+                key(browserExitReset) {
+                    AnimatedContent(
+                        targetState = page,
+                        transitionSpec = {
+                            val direction = if (navForward) AnimatedContentTransitionScope.SlideDirection.Left else AnimatedContentTransitionScope.SlideDirection.Right
+                            slideIntoContainer(direction, animationSpec = tween(260)) togetherWith slideOutOfContainer(direction, animationSpec = tween(260))
+                        },
+                        label = "page"
+                    ) { destination ->
                             val isCurrentVisit = remember(destination, currentVisit) {
                                 { destination == navStack.last() && pageVisit === currentVisit }
                             }
@@ -1729,7 +1537,6 @@ fun ZeviApp(incomingUrl: String? = null, incomingUrlSeq: Long = 0L, onIncomingUr
                             )
                         }
                     }
-                }
                 // 管理标签页的状态栏不额外铺色：只让状态栏图标跟随主题，
                 // 避免出现「深紫状态栏 + 浅色页面」的撞色（截图 2）
             }
