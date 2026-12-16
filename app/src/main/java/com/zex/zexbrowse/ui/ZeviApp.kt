@@ -1418,7 +1418,8 @@ fun ZeviApp(incomingUrl: String? = null, incomingUrlSeq: Long = 0L, onIncomingUr
     val canHandleBack = navStack.size > 1 || (page == Page.BROWSER && (browserViewModel.selected?.canGoBack == true || browserViewModel.selected?.restrictedEngine != null || browserViewModel.selected?.fakeSite != null))
     // 浏览器（搜索结果）页不启用侧滑跟手动画：退出搜索页时保持原有的页面切换动画，
     // 由 BackHandler 接管即可，其余页面不受影响。
-    val predictiveEnabled = canHandleBack && page != Page.BROWSER
+    // 预测性返回进度回调从 Android 14（API 34）开始由系统提供；旧系统直接用普通返回回调。
+    val predictiveEnabled = canHandleBack && page != Page.BROWSER && Build.VERSION.SDK_INT >= 34
     // 升级页自己的返回动作（完成时保留安装包离开，否则按放弃更新清理）
     val upgradeBackHandler = remember(currentVisit) { mutableStateOf<(() -> Unit)?>(null) }
     val performBack: () -> Unit = {
@@ -1444,7 +1445,9 @@ fun ZeviApp(incomingUrl: String? = null, incomingUrlSeq: Long = 0L, onIncomingUr
     // 升级页进入组合就可能开始下载，不能作为下层预览。
     val canPreviewTarget = backTarget != Page.BROWSER && backTarget != Page.UPGRADE
 
-    BackHandler(enabled = canHandleBack) {
+    // 同一时刻只保留一个返回回调：PredictiveBackHandler 启用时不再挂 BackHandler，
+    // 否则普通返回回调会干扰系统向预测性返回回调分发进度事件，导致侧滑没有跟手动画。
+    BackHandler(enabled = canHandleBack && !predictiveEnabled) {
         // 实体/三键返回不走整页跟手动画，确保标志处于关闭状态，避免影响常规页面切换动画
         predictivePop = false
         performBack()
