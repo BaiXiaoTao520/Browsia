@@ -91,7 +91,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -115,6 +114,7 @@ import io.github.suqi8.coui.kmp.basic.SmallTopAppBar as CouiSmallTopAppBar
 import io.github.suqi8.coui.kmp.basic.Switch as CouiSwitch
 import io.github.suqi8.coui.kmp.basic.TextField as CouiTextField
 import io.github.suqi8.coui.kmp.squircle.SquircleShape
+import io.github.suqi8.coui.kmp.squircle.addSquircleRect
 import io.github.suqi8.coui.kmp.theme.COUIRoundCorner
 import io.github.suqi8.coui.kmp.overlay.OverlayBottomSheet as CouiOverlayBottomSheet
 import io.github.suqi8.coui.kmp.preference.ArrowPreference as CouiArrowPreference
@@ -189,8 +189,66 @@ private class CouiBlurProvider(private val backdrop: Backdrop) : MaterialBlurPro
     }
 }
 
-/** COUI 官方平滑圆角形状：直接使用 coui-squircle 的 SquircleShape。 */
-typealias CouiShape = SquircleShape
+/** 将 COUI 平滑圆角适配为 Material3 Shapes 所需的 CornerBasedShape。 */
+@Immutable
+private class CouiShape(
+    private val weight: Float,
+    topStart: CornerSize,
+    topEnd: CornerSize,
+    bottomEnd: CornerSize,
+    bottomStart: CornerSize
+) : CornerBasedShape(topStart, topEnd, bottomEnd, bottomStart) {
+    constructor(radius: Dp, weight: Float) : this(
+        weight, CornerSize(radius), CornerSize(radius), CornerSize(radius), CornerSize(radius)
+    )
+
+    override fun createOutline(
+        size: Size,
+        topStart: Float,
+        topEnd: Float,
+        bottomEnd: Float,
+        bottomStart: Float,
+        layoutDirection: LayoutDirection
+    ): Outline {
+        if (topStart == topEnd && topStart == bottomEnd && topStart == bottomStart) {
+            // CornerBasedShape already resolved the radius to pixels.
+            return SquircleShape(topStart.dp, weight).createOutline(size, layoutDirection, Density(1f))
+        }
+
+        // Material3 can copy a shape with different start and end corners.
+        val ltr = layoutDirection == LayoutDirection.Ltr
+        return Outline.Generic(Path().apply {
+            addSquircleRect(
+                rect = Rect(0f, 0f, size.width, size.height),
+                topLeft = if (ltr) topStart else topEnd,
+                topRight = if (ltr) topEnd else topStart,
+                bottomRight = if (ltr) bottomEnd else bottomStart,
+                bottomLeft = if (ltr) bottomStart else bottomEnd,
+                weight = weight
+            )
+        })
+    }
+
+    override fun copy(
+        topStart: CornerSize,
+        topEnd: CornerSize,
+        bottomEnd: CornerSize,
+        bottomStart: CornerSize
+    ): CornerBasedShape = CouiShape(weight, topStart, topEnd, bottomEnd, bottomStart)
+
+    override fun equals(other: Any?): Boolean =
+        other is CouiShape && weight == other.weight &&
+            topStart == other.topStart && topEnd == other.topEnd &&
+            bottomEnd == other.bottomEnd && bottomStart == other.bottomStart
+
+    override fun hashCode(): Int {
+        var result = weight.hashCode()
+        result = 31 * result + topStart.hashCode()
+        result = 31 * result + topEnd.hashCode()
+        result = 31 * result + bottomEnd.hashCode()
+        return 31 * result + bottomStart.hashCode()
+    }
+}
 
 /** COUI 官方全圆软胶囊：72dp 覆盖任意高度，权重 1.0。 */
 val CouiCapsuleShape: Shape = SquircleShape(COUIRoundCorner.Full, COUIRoundCorner.CapsuleWeight)
@@ -437,8 +495,8 @@ fun AppTextField(
     if (LocalCouiStyle.current) {
         Column(modifier) {
             CouiTextField(
-                value = TextFieldValue(value),
-                onValueChange = { onValueChange(it.text) },
+                value = value,
+                onValueChange = onValueChange,
                 modifier = Modifier.fillMaxWidth(),
                 label = label.orEmpty(),
                 enabled = enabled,

@@ -564,10 +564,10 @@ private fun IncognitoHomeScreen(
             Spacer(Modifier.height(32.dp))
 
             // 搜索入口：在无痕环境下直接搜，结果落在无痕标签里
-            AppTextField(
+            OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
                     .onGloballyPositioned { coords ->
                         val pos = coords.positionInRoot()
                         searchTopPx = pos.y
@@ -584,14 +584,27 @@ private fun IncognitoHomeScreen(
                             scope.launch { scrollState.animateScrollTo(searchTop) }
                         }
                     },
-                label = stringResource(R.string.incognito_search_hint),
+                placeholder = {
+                    Text(stringResource(R.string.incognito_search_hint), color = Color(0xFFA896C8))
+                },
                 singleLine = true,
+                shape = RoundedCornerShape(28.dp),
                 leadingIcon = { Icon(Icons.Default.Search, null, tint = Color(0xFFB49BE8)) },
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(
                     onSearch = { if (query.isNotBlank()) onSearch(query.trim()) }
+                ),
+                colors = OutlinedTextFieldDefaults.colors(
+                    unfocusedBorderColor = Color(0xFF5B4A80),
+                    focusedBorderColor = Color(0xFFB49BE8),
+                    unfocusedContainerColor = Color(0xFF352550),
+                    focusedContainerColor = Color(0xFF352550),
+                    cursorColor = Color(0xFFD6C4FF),
+                    focusedTextColor = Color.White,
+                    unfocusedTextColor = Color.White
                 )
             )
+
             Spacer(Modifier.height(20.dp))
 
             Button(
