@@ -8,6 +8,9 @@
 
 package com.zex.zexbrowse.ui
 
+import io.github.suqi8.coui.kmp.basic.Card as CouiCard
+import io.github.suqi8.coui.kmp.basic.CardListGroup as CouiCardListGroup
+import io.github.suqi8.coui.kmp.preference.ArrowPreference as CouiArrowPreference
 import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
@@ -1491,6 +1494,7 @@ fun BrowsiaApp(incomingUrl: String? = null, incomingUrlSeq: Long = 0L, onIncomin
             LocalCouiStyle provides couiStyle,
             LocalAppDark provides useDarkTheme
         ) {
+        CouiThemeScope(enabled = couiStyle, dark = useDarkTheme) {
         Surface(color = MaterialTheme.colorScheme.background) {
             Box(Modifier.fillMaxSize()) {
                 // 页面跳转动效：前进时新页从右滑入、旧页向左滑出；后退时相反。
@@ -1636,6 +1640,7 @@ fun BrowsiaApp(incomingUrl: String? = null, incomingUrlSeq: Long = 0L, onIncomin
                     dismissButton = { _ -> TextButton(onClick = { finishMic(false, true) }) { Text(stringResource(R.string.s048)) } }
                 )
             }
+        }
         }
         }
     }
@@ -2060,7 +2065,7 @@ private fun HomeHeader(onMenu: () -> Unit) {
         }
         // 顶栏只留一个竖三点：标签、历史、扩展、设置统一收进菜单，
         // 右侧不再挤四个图标，首页看起来更干净
-        IconButton(onClick = onMenu) {
+        AppIconButton(onClick = onMenu) {
             Icon(Icons.Default.MoreVert, stringResource(R.string.home_menu_title), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -2085,12 +2090,12 @@ private fun HomeMenuSheet(
     val scope = rememberCoroutineScope()
     val run: (() -> Unit) -> Unit = { action ->
         scope.launch {
-            sheetState.hide()
+            runCatching { sheetState.hide() }
             onDismiss()
             action()
         }
     }
-    ModalBottomSheet(
+    AppBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = appSheetShape(),
@@ -2582,11 +2587,11 @@ private fun AppRecommendationsScreen(
     // 重新进入会重建并回到展开状态，避免上次的收起状态粘住。
     var noticeExpanded by remember { mutableStateOf(true) }
 
-    Scaffold(
+    AppScaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.s062)) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) } }
+            AppTopAppBar(
+                title = stringResource(R.string.s062),
+                navigationIcon = { AppIconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) } }
             )
         }
     ) { padding ->
@@ -2704,11 +2709,11 @@ private fun RecommendCategoryScreen(
     val meta = recommendCategoryMeta.firstOrNull { it.category == category }
     val apps = remember(category) { appsInCategory(category) }
 
-    Scaffold(
+    AppScaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(meta?.titleRes ?: R.string.s062)) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) } }
+            AppTopAppBar(
+                title = stringResource(meta?.titleRes ?: R.string.s062),
+                navigationIcon = { AppIconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) } }
             )
         }
     ) { padding ->
@@ -3167,7 +3172,7 @@ private fun RecommendationInfoDialog(
             }
         }
     }
-    ModalBottomSheet(
+    AppBottomSheet(
         onDismissRequest = {
             isDismissing = true
             onDismiss()
@@ -3269,7 +3274,7 @@ private fun BrowserNoticeDialog(
             }
         }
     }
-    ModalBottomSheet(
+    AppBottomSheet(
         onDismissRequest = {
             isDismissing = true
             onDismiss()
@@ -3382,7 +3387,7 @@ private fun RecommendationDownloadDialog(
             }
         }
     }
-    ModalBottomSheet(
+    AppBottomSheet(
         onDismissRequest = {
             isDismissing = true
             onDismiss()
@@ -3527,7 +3532,7 @@ private fun ShieldBadge(
         SecurityScanner.RiskLevel.DANGEROUS -> assessment.reason(context).ifBlank { context.getString(R.string.risk_dangerous) }
     }
     // compact 时一并缩交互区：IconButton 默认最小 48dp，在 48dp 容器里会顶满甚至溢出
-    IconButton(onClick = onClick, modifier = Modifier.size(if (compact) 36.dp else 40.dp)) {
+    AppIconButton(onClick = onClick, modifier = Modifier.size(if (compact) 36.dp else 40.dp)) {
         Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(if (compact) 20.dp else 22.dp))
     }
 }
@@ -3771,7 +3776,7 @@ private fun AddressInput(
                     if (value.isNotBlank()) {
                         // 不加 size 的 IconButton 最小交互区是 48dp，会与 48dp 容器顶满；
                         // 显式限制为 36dp，避免撑高与视觉拥挤
-                        IconButton(onClick = { onValueChange("") }, modifier = Modifier.size(36.dp)) {
+                        AppIconButton(onClick = { onValueChange("") }, modifier = Modifier.size(36.dp)) {
                             Icon(Icons.Default.Close, stringResource(R.string.s092), modifier = Modifier.size(18.dp))
                         }
                     }
@@ -3835,7 +3840,7 @@ private fun AddressInput(
                                 modifier = Modifier.weight(1f)
                             )
                             if (!showSuggestions) {
-                                IconButton(onClick = { onRemoveHistory(keyword) }, modifier = Modifier.size(36.dp)) {
+                                AppIconButton(onClick = { onRemoveHistory(keyword) }, modifier = Modifier.size(36.dp)) {
                                     Icon(Icons.Default.Close, stringResource(R.string.s094), modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             } else {
@@ -3981,12 +3986,12 @@ private fun BookmarksScreen(settings: BrowserSettings, setQuickSites: (String) -
     var showAddDialog by remember { mutableStateOf(false) }
     var editingBookmark by remember { mutableStateOf<QuickSite?>(null) }
 
-    Scaffold(topBar = {
-        TopAppBar(
-            title = { Text(stringResource(R.string.s098)) },
-            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) } },
+    AppScaffold(topBar = {
+        AppTopAppBar(
+            title = stringResource(R.string.s098),
+            navigationIcon = { AppIconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) } },
             actions = {
-                IconButton(onClick = { showAddDialog = true }) { Icon(Icons.Default.Add, stringResource(R.string.s099)) }
+                AppIconButton(onClick = { showAddDialog = true }) { Icon(Icons.Default.Add, stringResource(R.string.s099)) }
             }
         )
     }) { padding ->
@@ -4246,7 +4251,7 @@ private fun BrowserToolboxSheet(
             action()
         }
     }
-    ModalBottomSheet(
+    AppBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = appSheetShape(),
@@ -4335,7 +4340,7 @@ private fun LinkMenuSheet(
             action()
         }
     }
-    ModalBottomSheet(
+    AppBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = appSheetShape(),
@@ -4389,7 +4394,7 @@ private fun SelectionMenuSheet(
             onAction(action)
         }
     }
-    ModalBottomSheet(
+    AppBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = appSheetShape(),
@@ -4607,7 +4612,7 @@ private fun BrowserScreen(
         }
     }
 
-    Scaffold(
+    AppScaffold(
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
         topBar = {
             Column(Modifier.fillMaxWidth()) {
@@ -4658,7 +4663,7 @@ private fun BrowserScreen(
                     )
                     // 工具栏全部收进这个入口：底部不再常驻一排按钮，
                     // 网页可视高度整块让出来，操作集中在一个面板里
-                    IconButton(onClick = { showToolbox = true }) {
+                    AppIconButton(onClick = { showToolbox = true }) {
                         Icon(Icons.Default.MoreVert, stringResource(R.string.toolbox_title))
                     }
                 }
@@ -4955,11 +4960,11 @@ private fun TabOverview(viewModel: BrowserViewModel, incognitoOnly: Boolean, inc
     // 新建标签弹窗：跟浏览器页一致，让用户自己选普通还是无痕
     var showNewTabDialog by remember { mutableStateOf(false) }
     val displayedTabs = tabs.filter { it.incognito == incognitoOnly }
-    Scaffold(
+    AppScaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.s132)) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) } },
+            AppTopAppBar(
+                title = stringResource(R.string.s132),
+                navigationIcon = { AppIconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) } },
                 actions = {
                     // 只有「筛选与进入时的上下文一致」才给操作入口：
                     // 普通浏览下切到无痕筛选只是查看列表，不应该出现「退出无痕」，
@@ -5034,7 +5039,7 @@ private fun TabOverview(viewModel: BrowserViewModel, incognitoOnly: Boolean, inc
                             Text(tab.title.ifBlank { stringResource(R.string.s107) }, maxLines = 1)
                             Text(tab.url.ifEmpty { stringResource(R.string.s107) }, maxLines = 1, style = MaterialTheme.typography.bodySmall)
                         }
-                        IconButton(onClick = {
+                        AppIconButton(onClick = {
                             // 普通模式的最后一个标签不关空：清空网页后补一个空白标签，
                             // 回到新标签页。直接关掉会让浏览页停在「有地址栏、没内容」的白页，
                             // 而用户要的是「回到新标签页」。
@@ -5103,7 +5108,7 @@ private fun DownloadsScreen(
     val selectionMode = selectedIds.isNotEmpty()
     // 系统返回键优先退出选择模式，而不是直接关掉整个下载页
     BackHandler(enabled = selectionMode) { selectedIds = emptySet() }
-    Scaffold(topBar = { TopAppBar(title = { Text(if (!selectionMode) stringResource(R.string.s117) else stringResource(R.string.s137, selectedIds.size)) }, navigationIcon = { IconButton(onClick = { if (selectionMode) selectedIds = emptySet() else onBack() }) { Icon(if (selectionMode) Icons.Default.Close else Icons.Default.ArrowBack, stringResource(if (selectionMode) R.string.s071 else R.string.s063)) } }, actions = { if (selectionMode) IconButton(onClick = { deleteTargets = selectedIds; showDeleteConfirmation = true }) { Icon(Icons.Default.Delete, stringResource(R.string.s138)) } }) }) { padding ->
+    AppScaffold(topBar = { AppTopAppBar(title = if (!selectionMode) stringResource(R.string.s117) else stringResource(R.string.s137, selectedIds.size), navigationIcon = { AppIconButton(onClick = { if (selectionMode) selectedIds = emptySet() else onBack() }) { Icon(if (selectionMode) Icons.Default.Close else Icons.Default.ArrowBack, stringResource(if (selectionMode) R.string.s071 else R.string.s063)) } }, actions = { if (selectionMode) AppIconButton(onClick = { deleteTargets = selectedIds; showDeleteConfirmation = true }) { Icon(Icons.Default.Delete, stringResource(R.string.s138)) } }) }) { padding ->
         if (downloads.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { Text(stringResource(R.string.s139)) }
         } else {
@@ -5191,7 +5196,7 @@ private fun DownloadLogSheet(item: DownloadEntity, onDismiss: () -> Unit) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val configuration = LocalConfiguration.current
     val logText = remember(item, context, configuration) { buildDownloadLog(context, item) }
-    ModalBottomSheet(
+    AppBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = appSheetShape(),
@@ -5298,7 +5303,7 @@ private fun HistoryScreen(viewModel: BrowserViewModel, hasSearchHistory: Boolean
     val context = LocalContext.current
     val history by viewModel.history.collectAsState(initial = emptyList())
     var showClearConfirmation by remember { mutableStateOf(false) }
-    Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.s058)) }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) } }, actions = { if (history.isNotEmpty() || hasSearchHistory) TextButton(onClick = { showClearConfirmation = true }) { Text(stringResource(R.string.s146)) } }) }) { padding ->
+    AppScaffold(topBar = { AppTopAppBar(title = stringResource(R.string.s058), navigationIcon = { AppIconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) } }, actions = { if (history.isNotEmpty() || hasSearchHistory) TextButton(onClick = { showClearConfirmation = true }) { Text(stringResource(R.string.s146)) } }) }) { padding ->
         if (history.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { Text(stringResource(R.string.s147)) }
         } else {
@@ -5330,7 +5335,7 @@ private fun InstallProgressSheet(viewModel: BrowserViewModel) {
     // 安装进行中的面板：安装器是异步的，这里用不确定态进度条表示「正在进行」
     val installing by viewModel.installing.collectAsState()
     installing?.let { attempt ->
-        ModalBottomSheet(
+        AppBottomSheet(
             // 安装进行中不让误触关闭：点外部、下滑都不收起，只留「取消」按钮
             onDismissRequest = {},
             sheetState = rememberModalBottomSheetState(
@@ -5589,7 +5594,7 @@ private fun InstallConfirmSheet(name: String, onConfirm: () -> Unit, onDismiss: 
     val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
-    ModalBottomSheet(
+    AppBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = appSheetShape(),
@@ -5647,7 +5652,7 @@ private fun InstallConfirmSheet(name: String, onConfirm: () -> Unit, onDismiss: 
                     onClick = {
                         scope.launch {
                             try {
-                                sheetState.hide()
+                                runCatching { sheetState.hide() }
                             } catch (cancelled: CancellationException) {
                                 throw cancelled
                             } catch (failure: Exception) {
@@ -5865,37 +5870,37 @@ private fun DownloadRecordCard(item: DownloadEntity, clock: State<Long>, selecte
             if (!selectionMode) {
                 when {
                     running -> {
-                        IconButton(onClick = onPause, modifier = Modifier.size(36.dp)) {
+                        AppIconButton(onClick = onPause, modifier = Modifier.size(36.dp)) {
                             Icon(Icons.Rounded.Pause, stringResource(R.string.s156), modifier = Modifier.size(20.dp))
                         }
-                        IconButton(onClick = onCancel, modifier = Modifier.size(36.dp)) {
+                        AppIconButton(onClick = onCancel, modifier = Modifier.size(36.dp)) {
                             Icon(Icons.Default.Close, stringResource(R.string.dl_cancel_download), modifier = Modifier.size(20.dp))
                         }
                     }
                     paused -> {
-                        IconButton(onClick = onResume, modifier = Modifier.size(36.dp)) {
+                        AppIconButton(onClick = onResume, modifier = Modifier.size(36.dp)) {
                             Icon(Icons.Rounded.PlayArrow, stringResource(R.string.s157), modifier = Modifier.size(20.dp))
                         }
-                        IconButton(onClick = onCancel, modifier = Modifier.size(36.dp)) {
+                        AppIconButton(onClick = onCancel, modifier = Modifier.size(36.dp)) {
                             Icon(Icons.Default.Close, stringResource(R.string.dl_cancel_download), modifier = Modifier.size(20.dp))
                         }
                     }
                     completed -> {
-                        IconButton(onClick = onOpen, modifier = Modifier.size(36.dp)) {
+                        AppIconButton(onClick = onOpen, modifier = Modifier.size(36.dp)) {
                             Icon(Icons.Default.OpenInNew, stringResource(R.string.s152), modifier = Modifier.size(20.dp))
                         }
                     }
                     // 已取消与失败都给重试：这两类都是「没拿到文件但可以再试一次」，
                     // 重试是用户在这种状态下最想要的动作，放在行内一键直达
                     failed || cancelled -> {
-                        IconButton(onClick = onRetry, modifier = Modifier.size(36.dp)) {
+                        AppIconButton(onClick = onRetry, modifier = Modifier.size(36.dp)) {
                             Icon(Icons.Default.Refresh, stringResource(R.string.s437), modifier = Modifier.size(20.dp))
                         }
                     }
                 }
             }
             Box {
-                IconButton(onClick = { menuExpanded = true }, modifier = Modifier.size(36.dp)) {
+                AppIconButton(onClick = { menuExpanded = true }, modifier = Modifier.size(36.dp)) {
                     Icon(Icons.Default.MoreVert, stringResource(R.string.s115), modifier = Modifier.size(20.dp))
                 }
                 DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
@@ -6090,6 +6095,12 @@ private fun SettingsScreen(
                 (item.title.contains(q, ignoreCase = true) || item.keywords.any { it.contains(q, ignoreCase = true) })
         }
     }
+    val couiStyleActive = LocalCouiStyle.current
+    val couiRows = if (searchQuery.isBlank()) {
+        entries.map { CouiSettingsRowData(it.title, it.subtitle, it.icon, it.accent, it.onClick) }
+    } else {
+        filtered.map { CouiSettingsRowData(it.title, it.subtitle ?: stringResource(it.group.labelRes), it.group.icon, it.accent, it.onClick) }
+    }
     Box(
         Modifier.fillMaxSize()
             // 拦截挂在页面最外层（包含状态栏区域）：
@@ -6101,7 +6112,7 @@ private fun SettingsScreen(
                 inputYRange = if (searchBottom > searchTop) searchTop..searchBottom else null
             )
     ) {
-    Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.s059)) }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) } }) }) { padding ->
+    AppScaffold(topBar = { AppTopAppBar(title = stringResource(R.string.s059), navigationIcon = { AppIconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) } }) }) { padding ->
       Box(
           Modifier.fillMaxSize().padding(padding)
       ) {
@@ -6136,7 +6147,7 @@ private fun SettingsScreen(
                     leadingIcon = { Icon(Icons.Default.Search, stringResource(R.string.s214)) },
                     trailingIcon = {
                         if (searchQuery.isNotEmpty()) {
-                            IconButton(onClick = { searchQuery = "" }) { Icon(Icons.Default.Close, stringResource(R.string.s092)) }
+                            AppIconButton(onClick = { searchQuery = "" }) { Icon(Icons.Default.Close, stringResource(R.string.s092)) }
                         }
                     },
                     colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
@@ -6148,7 +6159,20 @@ private fun SettingsScreen(
                 )
                 }
             }
-            if (searchQuery.isBlank()) {
+            if (couiStyleActive) {
+                if (searchQuery.isNotBlank() && couiRows.isEmpty()) {
+                    item {
+                        Text(
+                            stringResource(R.string.s303),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 32.dp)
+                        )
+                    }
+                } else if (couiRows.isNotEmpty()) {
+                    item { CouiSettingsGroup(couiRows) }
+                }
+            } else if (searchQuery.isBlank()) {
                 // 默认展示入口卡片
                 entries.forEachIndexed { index, entry ->
                     item {
@@ -6203,6 +6227,43 @@ private fun securityModeSubtitle(context: Context, settings: BrowserSettings): S
     "enhanced" -> context.getString(R.string.sub_sec_enhanced)
     "basic" -> context.getString(R.string.sub_sec_basic)
     else -> context.getString(R.string.sub_sec_standard)
+}
+
+private data class CouiSettingsRowData(
+    val title: String,
+    val subtitle: String,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val accent: Boolean,
+    val onClick: () -> Unit
+)
+
+/** COUI 风格设置分组：单张平滑圆角卡片 + 行间细分隔线（对应 Card + CardListGroup）。 */
+@Composable
+private fun CouiSettingsGroup(rows: List<CouiSettingsRowData>) {
+    val scheme = MaterialTheme.colorScheme
+    CouiCard(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+    ) {
+        CouiCardListGroup {
+            rows.forEach { row ->
+                item {
+                    CouiArrowPreference(
+                        title = row.title,
+                        summary = row.subtitle,
+                        onClick = row.onClick,
+                        startAction = {
+                            Icon(
+                                row.icon,
+                                null,
+                                tint = if (row.accent) scheme.error else scheme.onSurface,
+                                modifier = Modifier.padding(end = 12.dp)
+                            )
+                        }
+                    )
+                }
+            }
+        }
+    }
 }
 
 /**
@@ -6438,7 +6499,7 @@ private fun AppDialog(
     }
     val iconContainer = if (destructive) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer
     val iconTint = if (destructive) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer
-    ModalBottomSheet(
+    AppBottomSheet(
         onDismissRequest = dismiss,
         sheetState = sheetState,
         shape = appSheetShape(),
@@ -6537,7 +6598,7 @@ private fun ConfirmSheet(
     val accent = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
     val accentContainer = if (destructive) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer
     val onAccentContainer = if (destructive) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer
-    ModalBottomSheet(
+    AppBottomSheet(
         onDismissRequest = dismiss,
         sheetState = sheetState,
         shape = appSheetShape(),
@@ -6651,7 +6712,7 @@ private fun FormSheet(
             onDismiss()
         }
     }
-    ModalBottomSheet(
+    AppBottomSheet(
         onDismissRequest = dismiss,
         sheetState = sheetState,
         shape = appSheetShape(),
@@ -6746,7 +6807,7 @@ private fun DownloadDirectoryScreen(settings: BrowserSettings, onSave: (String, 
             externalPath = uri.path?.substringAfterLast(":")?.let { "/storage/emulated/0/$it/" } ?: ""
         }
     }
-    Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.s194)) }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) } }, actions = {
+    AppScaffold(topBar = { AppTopAppBar(title = stringResource(R.string.s194), navigationIcon = { AppIconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) } }, actions = {
         if (!useExternal || externalUri.isNotBlank()) {
             TextButton(onClick = { onSave(if (useExternal) "external" else "internal", externalUri, externalPath) }) { Text(stringResource(R.string.s127)) }
         }
@@ -6785,7 +6846,7 @@ private fun SearchEngineScreen(
     var editing by remember { mutableStateOf<CustomSearchEngine?>(null) }
 
     SelectionScreen(stringResource(R.string.s213), onBack, actions = {
-        IconButton(onClick = { showAddDialog = true }) { Icon(Icons.Default.Add, stringResource(R.string.s321)) }
+        AppIconButton(onClick = { showAddDialog = true }) { Icon(Icons.Default.Add, stringResource(R.string.s321)) }
     }) {
         // 内置引擎：卡片式列表。整张卡片可点，选中态用主色容器 + 勾标记，
         // 比原先的纯文字行更容易一眼看出当前用的是哪个
@@ -7160,11 +7221,11 @@ private fun CustomUserAgentScreen(
     var showAddDialog by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<CustomUserAgent?>(null) }
 
-    Scaffold(topBar = {
-        TopAppBar(
-            title = { Text(stringResource(R.string.s329)) },
-            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) } },
-            actions = { IconButton(onClick = { showAddDialog = true }) { Icon(Icons.Default.Add, stringResource(R.string.s061)) } }
+    AppScaffold(topBar = {
+        AppTopAppBar(
+            title = stringResource(R.string.s329),
+            navigationIcon = { AppIconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) } },
+            actions = { AppIconButton(onClick = { showAddDialog = true }) { Icon(Icons.Default.Add, stringResource(R.string.s061)) } }
         )
     }) { padding ->
         if (agents.isEmpty()) {
@@ -7466,7 +7527,7 @@ private fun RootInstallConfirmSheet(onConfirm: () -> Unit, onDismiss: () -> Unit
             remaining -= 1
         }
     }
-    ModalBottomSheet(
+    AppBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = appSheetShape(),
@@ -7569,7 +7630,7 @@ private fun DarkReaderConfirmSheet(onConfirm: () -> Unit, onDismiss: () -> Unit)
             remaining -= 1
         }
     }
-    ModalBottomSheet(
+    AppBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = appSheetShape(),
@@ -7650,14 +7711,14 @@ private fun DarkReaderConfirmSheet(onConfirm: () -> Unit, onDismiss: () -> Unit)
 private fun DarkReaderPageScreen(viewModel: BrowserViewModel, onBack: () -> Unit) {
     val session by viewModel.darkReaderSession.collectAsState()
     val current = session
-    Scaffold(topBar = {
-        TopAppBar(
-            title = { Text(stringResource(R.string.toolbox_darkreader)) },
+    AppScaffold(topBar = {
+        AppTopAppBar(
+            title = stringResource(R.string.toolbox_darkreader),
             navigationIcon = {
-                IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) }
+                AppIconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) }
             },
             actions = {
-                IconButton(onClick = { runCatching { current?.reload() } }) {
+                AppIconButton(onClick = { runCatching { current?.reload() } }) {
                     Icon(Icons.Default.Refresh, stringResource(R.string.s112))
                 }
             }
@@ -7896,10 +7957,10 @@ private fun StorageScreen(
     // 想看新数字重新进这个页面即可。
     LaunchedEffect(Unit) { refresh() }
 
-    Scaffold(topBar = {
-        TopAppBar(
-            title = { Text(stringResource(R.string.s228)) },
-            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) } }
+    AppScaffold(topBar = {
+        AppTopAppBar(
+            title = stringResource(R.string.s228),
+            navigationIcon = { AppIconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) } }
         )
     }) { padding ->
         Column(
@@ -8135,7 +8196,7 @@ private fun StorageRow(
         Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
         // 清理按钮贴着名称放，比挪到最右侧更容易和「清哪一项」对上
         if (onClear != null) {
-            IconButton(onClick = onClear, modifier = Modifier.size(32.dp)) {
+            AppIconButton(onClick = onClear, modifier = Modifier.size(32.dp)) {
                 Icon(
                     Icons.Default.Delete,
                     stringResource(R.string.storage_clear_action, label),
@@ -8234,10 +8295,10 @@ private fun SecuritySettingsScreen(
     onSelectMode: (String) -> Unit,
     onBack: () -> Unit
 ) {
-    Scaffold(topBar = {
-        TopAppBar(
-            title = { Text(stringResource(R.string.s240)) },
-            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) } }
+    AppScaffold(topBar = {
+        AppTopAppBar(
+            title = stringResource(R.string.s240),
+            navigationIcon = { AppIconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) } }
         )
     }) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding)) {
@@ -8784,7 +8845,7 @@ private fun SelectionScreen(
     actions: @Composable RowScope.() -> Unit = {},
     content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit
 ) {
-    Scaffold(topBar = { TopAppBar(title = { Text(title) }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) } }, actions = actions) }) { padding -> LazyColumn(Modifier.fillMaxSize().padding(padding), content = content) }
+    AppScaffold(topBar = { AppTopAppBar(title = title, navigationIcon = { AppIconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) } }, actions = actions) }) { padding -> LazyColumn(Modifier.fillMaxSize().padding(padding), content = content) }
 }
 
 @Composable
@@ -8853,7 +8914,7 @@ private fun LanguageSheet(
         Triple(AppLocale.EN, stringResource(R.string.settings_language_en), Icons.Rounded.Language)
     )
 
-    ModalBottomSheet(
+    AppBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         // 只圆角上两角：面板从底边升起、底边贴屏幕，底部不需要圆角
@@ -9020,7 +9081,7 @@ private fun AdvancedSettingsScreen(onDebug: () -> Unit, onBack: () -> Unit) {
                 showLinkDiagnostics = false
             }
         }
-        ModalBottomSheet(
+        AppBottomSheet(
             onDismissRequest = { showLinkDiagnostics = false },
             sheetState = sheetState,
             shape = appSheetShape(),
@@ -9226,11 +9287,11 @@ private fun NetworkDiagnosticsScreen(onBack: () -> Unit) {
     // 进页自动跑一次：用户点进来就是想知道现在通不通
     LaunchedEffect(Unit) { start() }
 
-    Scaffold(
+    AppScaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.netdiag_title)) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) } },
+            AppTopAppBar(
+                title = stringResource(R.string.netdiag_title),
+                navigationIcon = { AppIconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) } },
                 actions = {
                     if (!running) {
                         TextButton(onClick = { start() }) { Text(stringResource(R.string.netdiag_rerun)) }
@@ -9430,9 +9491,13 @@ private fun ThemeSettingCard(
                 Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = if (coui) FontWeight.Medium else FontWeight.SemiBold)
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 2)
             }
+            Spacer(Modifier.width(8.dp))
             Box {
-                TextButton(onClick = { expanded = true }) {
-                    Text(currentLabel, maxLines = 1)
+                TextButton(
+                    onClick = { expanded = true },
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    Text(currentLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Spacer(Modifier.width(2.dp))
                     Icon(Icons.Default.ExpandMore, null, modifier = Modifier.size(18.dp))
                 }
@@ -9884,7 +9949,7 @@ private fun AboutScreen(
         }
     }
 
-    Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.s282)) }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) } }) }) { padding ->
+    AppScaffold(topBar = { AppTopAppBar(title = stringResource(R.string.s282), navigationIcon = { AppIconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) } }) }) { padding ->
         // 条目较多，在窄屏/横屏/大字体下会超出一屏，必须可滚动，否则底部内容点不到
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(horizontal = 16.dp, vertical = 12.dp),
@@ -10061,7 +10126,7 @@ private fun AboutScreen(
                 dismissContributors()
             }
         }
-        ModalBottomSheet(
+        AppBottomSheet(
             onDismissRequest = dismissContributors,
             sheetState = sheetState,
             shape = appSheetShape(),
@@ -10170,7 +10235,7 @@ private fun ChoicePromptSheet(
             onResult(result)
         }
     }
-    ModalBottomSheet(
+    AppBottomSheet(
         onDismissRequest = { finish(null) },
         sheetState = sheetState,
         shape = appSheetShape(),
@@ -10277,7 +10342,7 @@ private fun AlertPromptSheet(
             onResult(ok, text)
         }
     }
-    ModalBottomSheet(
+    AppBottomSheet(
         onDismissRequest = { finish(false, null) },
         sheetState = sheetState,
         shape = appSheetShape(),
@@ -10375,7 +10440,7 @@ private fun SponsorSheet(
             onDismiss()
         }
     }
-    ModalBottomSheet(
+    AppBottomSheet(
         onDismissRequest = dismiss,
         sheetState = sheetState,
         shape = appSheetShape(),
@@ -10553,7 +10618,7 @@ private fun UpdateSettingsSheet(
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(
+    AppBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = appSheetShape(),
@@ -10745,7 +10810,7 @@ private fun SponsorDialog(onDismiss: () -> Unit) {
             onDismiss()
         }
     }
-    ModalBottomSheet(
+    AppBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = appSheetShape(),
@@ -10933,7 +10998,7 @@ private fun UpdateBetaIntroDialog(release: ReleaseInfo, onDismiss: () -> Unit) {
     }
     // 预发布常常没上传 assets 直链，退到该版本的 tag 页面，至少让用户能自己点开
     val target = release.downloadUrl.ifBlank { "https://github.com/BaiXiaoTao520/Browsia/releases/tag/v${release.version}" }
-    ModalBottomSheet(
+    AppBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = appSheetShape(),
@@ -11029,7 +11094,7 @@ private fun UpdateIntroDialog(
     }
     // 改为底部面板：与语言选择保持一致，四角圆角、带拖拽小横条、
     // 高度按内容自适应（更新日志限高、内部可滚动），不再弹一个满屏对话框。
-    ModalBottomSheet(
+    AppBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         // 只圆角上两角，底边贴屏幕不加圆角

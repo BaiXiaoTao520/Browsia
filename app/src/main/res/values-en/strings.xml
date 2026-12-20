@@ -910,6 +910,6 @@
     <string name="theme_mode_title">Appearance</string>
     <string name="theme_style_title">Theme style</string>
     <string name="theme_style_desc">Switch the app\'s overall interface style; takes effect immediately</string>
-    <string name="theme_style_md3">Material Design 3 (Default)</string>
-    <string name="theme_style_coui">COUI (ColorOS 17)</string>
+    <string name="theme_style_md3">Material Design 3</string>
+    <string name="theme_style_coui">COUI</string>
 </resources>

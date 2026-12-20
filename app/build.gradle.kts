@@ -54,8 +54,8 @@ android {
         applicationId = "com.zex.zexbrowse"
         minSdk = 30
         targetSdk = 37
-        versionCode = 127
-        versionName = "14.0.5"
+        versionCode = 128
+        versionName = "15.0.5"
         ndk { abiFilters += "arm64-v8a" }
 
         // GeckoView 内核主版本号（如 "160.0"），供 UA 生成与兜底使用
@@ -111,10 +111,10 @@ kotlin {
 configurations.configureEach {
     resolutionStrategy {
         force(
-            "org.jetbrains.kotlin:kotlin-stdlib:2.2.10",
-            "org.jetbrains.kotlin:kotlin-stdlib-common:2.2.10",
-            "org.jetbrains.kotlin:kotlin-stdlib-jdk7:2.2.10",
-            "org.jetbrains.kotlin:kotlin-stdlib-jdk8:2.2.10",
+            "org.jetbrains.kotlin:kotlin-stdlib:2.4.10",
+            "org.jetbrains.kotlin:kotlin-stdlib-common:2.4.10",
+            "org.jetbrains.kotlin:kotlin-stdlib-jdk7:2.4.10",
+            "org.jetbrains.kotlin:kotlin-stdlib-jdk8:2.4.10",
             "org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2",
             "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.10.2",
             "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2"
@@ -138,6 +138,8 @@ dependencies {
     // 它在 1.5.0-beta02 才加入。该版本属于 beta，但 API 已定稿，且项目原本就已在用 1.5.0-beta01。
     implementation("androidx.compose.material3:material3:1.5.0")
     implementation("androidx.compose.material:material-icons-extended")
+    implementation("io.github.suqi8.coui.kmp:coui-ui-android:2.3.0")
+    implementation("io.github.suqi8.coui.kmp:coui-preference-android:2.3.0")
     implementation("androidx.datastore:datastore-preferences:1.1.2")
     implementation("androidx.room:room-runtime:2.7.0")
     implementation("androidx.room:room-ktx:2.7.0")

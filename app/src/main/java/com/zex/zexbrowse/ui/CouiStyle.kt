@@ -13,19 +13,33 @@ package com.zex.zexbrowse.ui
 
 import android.util.LruCache
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.progressSemantics
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -34,8 +48,13 @@ import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.material3.WavyProgressIndicatorDefaults
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -44,18 +63,22 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
@@ -66,6 +89,16 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.suqi8.coui.kmp.basic.Card as CouiCard
+import io.github.suqi8.coui.kmp.basic.CardListGroup as CouiCardListGroup
+import io.github.suqi8.coui.kmp.basic.IconButton as CouiIconButton
+import io.github.suqi8.coui.kmp.basic.Scaffold as CouiScaffold
+import io.github.suqi8.coui.kmp.basic.SmallTopAppBar as CouiSmallTopAppBar
+import io.github.suqi8.coui.kmp.overlay.OverlayBottomSheet as CouiOverlayBottomSheet
+import io.github.suqi8.coui.kmp.preference.ArrowPreference as CouiArrowPreference
+import io.github.suqi8.coui.kmp.theme.ColorSchemeMode as CouiColorSchemeMode
+import io.github.suqi8.coui.kmp.theme.COUITheme as CouiTheme
+import io.github.suqi8.coui.kmp.theme.ThemeController as CouiThemeController
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -532,4 +565,141 @@ internal fun AppSwitch(
     ) {
         Box(Modifier.offset(x = offset).size(18.dp).clip(CircleShape).background(thumb))
     }
+}
+
+/**
+ * 图标按钮：MD3 直接使用 Material IconButton；COUI 使用圆形按钮 + 弹簧缩放回弹。
+ */
+@Composable
+fun AppIconButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable () -> Unit
+) {
+    if (LocalCouiStyle.current) {
+        CouiIconButton(onClick = onClick, modifier = modifier, enabled = enabled, content = content)
+    } else {
+        IconButton(onClick = onClick, modifier = modifier, enabled = enabled, content = content)
+    }
+}
+
+/** COUI 主题包装：仅在 COUI 风格下提供官方 COUITheme 作用域。 */
+@Composable
+fun CouiThemeScope(enabled: Boolean, dark: Boolean, content: @Composable () -> Unit) {
+    if (enabled) {
+        val controller = remember(dark) {
+            CouiThemeController(if (dark) CouiColorSchemeMode.Dark else CouiColorSchemeMode.Light)
+        }
+        CouiTheme(controller = controller, content = content)
+    } else {
+        content()
+    }
+}
+
+/**
+ * 底部面板：MD3 使用 Material ModalBottomSheet，COUI 使用官方 OverlayBottomSheet。
+ * 参数签名与 ModalBottomSheet 对齐，便于现有调用点无痛切换。
+ */
+@Composable
+fun AppBottomSheet(
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    sheetState: androidx.compose.material3.SheetState? = null,
+    shape: Shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
+    scrimColor: Color = Color.Black.copy(alpha = 0.32f),
+    dragHandle: (@Composable () -> Unit)? = null,
+    sheetGesturesEnabled: Boolean = true,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val resolvedState = sheetState ?: androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    if (LocalCouiStyle.current) {
+        CouiOverlayBottomSheet(
+            show = true,
+            modifier = modifier,
+            onDismissRequest = onDismissRequest,
+            backgroundColor = containerColor,
+            showDragHandle = dragHandle != null,
+            allowDismiss = sheetGesturesEnabled,
+            content = {
+                Column(Modifier.fillMaxWidth(), content = content)
+            }
+        )
+    } else {
+        androidx.compose.material3.ModalBottomSheet(
+            onDismissRequest = onDismissRequest,
+            modifier = modifier,
+            sheetState = resolvedState,
+            shape = shape,
+            containerColor = containerColor,
+            scrimColor = scrimColor,
+            dragHandle = dragHandle,
+            sheetGesturesEnabled = sheetGesturesEnabled,
+            content = content
+        )
+    }
+}
+
+/** 页面脚手架：MD3 使用 Material Scaffold，COUI 使用官方 COUI Scaffold。 */
+@Composable
+fun AppScaffold(
+    topBar: @Composable () -> Unit = {},
+    bottomBar: @Composable () -> Unit = {},
+    contentWindowInsets: WindowInsets = WindowInsets.systemBars,
+    floatingActionButton: @Composable () -> Unit = {},
+    content: @Composable (PaddingValues) -> Unit
+) {
+    if (LocalCouiStyle.current) {
+        CouiScaffold(
+            topBar = topBar,
+            bottomBar = bottomBar,
+            contentWindowInsets = contentWindowInsets,
+            floatingActionButton = floatingActionButton,
+            content = content
+        )
+    } else {
+        androidx.compose.material3.Scaffold(
+            topBar = topBar,
+            bottomBar = bottomBar,
+            contentWindowInsets = contentWindowInsets,
+            floatingActionButton = floatingActionButton,
+            content = content
+        )
+    }
+}
+
+/**
+ * 顶栏：MD3 使用 Material TopAppBar；COUI 使用官方 SmallTopAppBar 与毛玻璃光晕底。
+ */
+@Composable
+fun AppTopAppBar(
+    title: String,
+    navigationIcon: @Composable () -> Unit = {},
+    actions: @Composable RowScope.() -> Unit = {}
+) {
+    if (!LocalCouiStyle.current) {
+        TopAppBar(title = { Text(title) }, navigationIcon = navigationIcon, actions = actions)
+        return
+    }
+    val scheme = MaterialTheme.colorScheme
+    CouiSmallTopAppBar(
+        title = title,
+        navigationIcon = navigationIcon,
+        actions = actions,
+        color = Color.Transparent,
+        glow = {
+            Box(
+                Modifier.matchParentSize().background(
+                    Brush.verticalGradient(
+                        listOf(
+                            scheme.background.copy(alpha = 0.98f),
+                            scheme.background.copy(alpha = 0.92f),
+                            scheme.background.copy(alpha = 0.82f)
+                        )
+                    )
+                )
+            )
+        }
+    )
 }
