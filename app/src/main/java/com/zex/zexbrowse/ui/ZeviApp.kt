@@ -205,10 +205,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -259,6 +259,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -1426,7 +1427,9 @@ fun ZeviApp(incomingUrl: String? = null, incomingUrlSeq: Long = 0L, onIncomingUr
     LaunchedEffect(settings.adBlockEnabled) {
         browserViewModel.applyAdBlock(settings.adBlockEnabled)
     }
-    val colorScheme = resolveColorScheme(settings, useDarkTheme, context)
+    val baseColorScheme = resolveColorScheme(settings, useDarkTheme, context)
+    val couiStyle = settings.themeStyle.equals("coui", ignoreCase = true)
+    val colorScheme = if (couiStyle) couiColorScheme(useDarkTheme, baseColorScheme) else baseColorScheme
 
     // 无痕浏览态：无痕首页整页深紫，无痕标签浏览页也属于无痕环境。
     // 状态栏与工具栏必须跟着变，否则用户只能从地址栏一圈紫光分辨，太弱。
@@ -1474,16 +1477,21 @@ fun ZeviApp(incomingUrl: String? = null, incomingUrlSeq: Long = 0L, onIncomingUr
 
     MaterialExpressiveTheme(
         colorScheme = colorScheme,
-        shapes = Shapes(
+        shapes = if (couiStyle) couiShapes() else Shapes(
             extraSmall = RoundedCornerShape(8.dp),
             small = RoundedCornerShape(12.dp),
             medium = RoundedCornerShape(14.dp),
             large = RoundedCornerShape(20.dp),
             extraLarge = RoundedCornerShape(26.dp)
-        )
+        ),
+        typography = if (couiStyle) couiTypography() else Typography()
     ) {
-        CompositionLocalProvider(LocalVibrantTheme provides isVibrantTheme(settings.colorTheme)) {
-        Surface {
+        CompositionLocalProvider(
+            LocalVibrantTheme provides isVibrantTheme(settings.colorTheme),
+            LocalCouiStyle provides couiStyle,
+            LocalAppDark provides useDarkTheme
+        ) {
+        Surface(color = MaterialTheme.colorScheme.background) {
             Box(Modifier.fillMaxSize()) {
                 // 页面跳转动效：前进时新页从右滑入、旧页向左滑出；后退时相反。
                 key(browserExitReset) {
@@ -1775,6 +1783,7 @@ private fun PageContent(
             setMode = { scope.launch { settingsStore.mode(it) } },
             setHardwareAcceleration = { scope.launch { settingsStore.hardwareAcceleration(it) } },
             setColorTheme = { scope.launch { settingsStore.colorTheme(it) } },
+            setThemeStyle = { scope.launch { settingsStore.themeStyle(it) } },
             setCustomColor = { scope.launch { settingsStore.customColor(it) } },
             setRootSilentInstall = { scope.launch { settingsStore.rootSilentInstall(it) } },
             setAutoDeleteInstalledPackage = { scope.launch { settingsStore.autoDeleteInstalledPackage(it) } },
@@ -2041,7 +2050,7 @@ private fun HomeHeader(onMenu: () -> Unit) {
     ) {
         Column(Modifier.weight(1f)) {
             Text(
-                "Zevi",
+                "Browsia",
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
@@ -2084,9 +2093,10 @@ private fun HomeMenuSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        dragHandle = { BottomSheetDefaults.DragHandle() }
+        shape = appSheetShape(),
+        scrimColor = appSheetScrimColor(),
+        containerColor = appSheetContainerColor(),
+        dragHandle = { AppSheetDragHandle() }
     ) {
         Column(
             Modifier.fillMaxWidth()
@@ -2935,7 +2945,7 @@ private fun RecommendationCategoryCard(
     // 缤纷色彩下每个分类拿不同颜色
     val (catBg, catFg) = cardIconColors(LocalVibrantTheme.current, iconIndex)
     val scheme = MaterialTheme.colorScheme
-    val cardBrush = Brush.linearGradient(listOf(scheme.surfaceContainerLow, scheme.surfaceContainerHigh, scheme.primary.copy(alpha = 0.10f)))
+    val cardBrush = expressiveCardBrush()
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
@@ -3095,7 +3105,7 @@ private fun RecommendationCard(app: RecommendedApp, iconIndex: Int = 0, onClick:
     // 缤纷色彩下每个推荐条目拿不同颜色
     val (appBg, appFg) = cardIconColors(LocalVibrantTheme.current, iconIndex)
     val scheme = MaterialTheme.colorScheme
-    val cardBrush = Brush.linearGradient(listOf(scheme.surfaceContainerLow, scheme.surfaceContainerHigh, scheme.primary.copy(alpha = 0.10f)))
+    val cardBrush = expressiveCardBrush()
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
@@ -3163,9 +3173,10 @@ private fun RecommendationInfoDialog(
             onDismiss()
         },
         sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        dragHandle = { BottomSheetDefaults.DragHandle() }
+        shape = appSheetShape(),
+        scrimColor = appSheetScrimColor(),
+        containerColor = appSheetContainerColor(),
+        dragHandle = { AppSheetDragHandle() }
     ) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
@@ -3264,9 +3275,10 @@ private fun BrowserNoticeDialog(
             onDismiss()
         },
         sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        dragHandle = { BottomSheetDefaults.DragHandle() }
+        shape = appSheetShape(),
+        scrimColor = appSheetScrimColor(),
+        containerColor = appSheetContainerColor(),
+        dragHandle = { AppSheetDragHandle() }
     ) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp),
@@ -3376,9 +3388,10 @@ private fun RecommendationDownloadDialog(
             onDismiss()
         },
         sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        dragHandle = { BottomSheetDefaults.DragHandle() }
+        shape = appSheetShape(),
+        scrimColor = appSheetScrimColor(),
+        containerColor = appSheetContainerColor(),
+        dragHandle = { AppSheetDragHandle() }
     ) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp),
@@ -3408,7 +3421,7 @@ private fun RecommendationDownloadDialog(
                             Text(stringResource(R.string.s075, progress), style = MaterialTheme.typography.bodyMedium)
                         } else {
                             // 连接中：不确定态波浪条，无限滚动
-                            LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth(), amplitude = 0.5f, wavelength = 24.dp)
+                            AppLoadingBar(modifier = Modifier.fillMaxWidth())
                             Text(stringResource(R.string.s076), style = MaterialTheme.typography.bodyMedium)
                         }
                     }
@@ -3899,7 +3912,7 @@ private fun BookmarkCard(site: QuickSite, onOpen: (String) -> Unit, onEdit: (Qui
     // 缤纷色彩下每个书签的徽标取不同颜色
     val (badgeBg, badgeFg) = cardIconColors(vibrant, colorIndex)
     val scheme = MaterialTheme.colorScheme
-    val cardBrush = Brush.linearGradient(listOf(scheme.surfaceContainerLow, scheme.surfaceContainerHigh, scheme.primary.copy(alpha = 0.08f)))
+    val cardBrush = expressiveCardBrush()
     Box(modifier) {
         Card(
             modifier = Modifier.fillMaxWidth().height(72.dp),
@@ -4236,9 +4249,10 @@ private fun BrowserToolboxSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        dragHandle = { BottomSheetDefaults.DragHandle() }
+        shape = appSheetShape(),
+        scrimColor = appSheetScrimColor(),
+        containerColor = appSheetContainerColor(),
+        dragHandle = { AppSheetDragHandle() }
     ) {
         Column(
             Modifier.fillMaxWidth()
@@ -4324,9 +4338,10 @@ private fun LinkMenuSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        dragHandle = { BottomSheetDefaults.DragHandle() }
+        shape = appSheetShape(),
+        scrimColor = appSheetScrimColor(),
+        containerColor = appSheetContainerColor(),
+        dragHandle = { AppSheetDragHandle() }
     ) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp),
@@ -4377,9 +4392,10 @@ private fun SelectionMenuSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        dragHandle = { BottomSheetDefaults.DragHandle() }
+        shape = appSheetShape(),
+        scrimColor = appSheetScrimColor(),
+        containerColor = appSheetContainerColor(),
+        dragHandle = { AppSheetDragHandle() }
     ) {
         Column(
             Modifier.fillMaxWidth()
@@ -5178,9 +5194,10 @@ private fun DownloadLogSheet(item: DownloadEntity, onDismiss: () -> Unit) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        dragHandle = { BottomSheetDefaults.DragHandle() }
+        shape = appSheetShape(),
+        scrimColor = appSheetScrimColor(),
+        containerColor = appSheetContainerColor(),
+        dragHandle = { AppSheetDragHandle() }
     ) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp),
@@ -5236,7 +5253,7 @@ private fun DownloadLogSheet(item: DownloadEntity, onDismiss: () -> Unit) {
 
 /** 组装一条下载失败的诊断文本：包含文件名、来源、状态与错误信息 */
 private fun buildDownloadLog(context: Context, item: DownloadEntity): String = buildString {
-    appendLine("Zevi ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+    appendLine("Browsia ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
     appendLine("Android ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT})")
     appendLine()
     appendLine(context.getString(R.string.dl_log_file, item.fileName))
@@ -5320,7 +5337,11 @@ private fun InstallProgressSheet(viewModel: BrowserViewModel) {
                 skipPartiallyExpanded = true,
                 confirmValueChange = { it != SheetValue.Hidden }
             ),
-            sheetGesturesEnabled = false
+            sheetGesturesEnabled = false,
+            shape = appSheetShape(),
+            containerColor = appSheetContainerColor(),
+            scrimColor = appSheetScrimColor(),
+            dragHandle = { AppSheetDragHandle() }
         ) {
             Column(
                 Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 28.dp),
@@ -5352,7 +5373,7 @@ private fun InstallProgressSheet(viewModel: BrowserViewModel) {
                         modifier = Modifier.padding(12.dp)
                     )
                 }
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                if (LocalCouiStyle.current) AppLoadingBar(modifier = Modifier.fillMaxWidth()) else LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 TextButton(
                     onClick = { viewModel.finishInstalling(attempt) },
                     modifier = Modifier.align(Alignment.End)
@@ -5571,9 +5592,10 @@ private fun InstallConfirmSheet(name: String, onConfirm: () -> Unit, onDismiss: 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        dragHandle = { BottomSheetDefaults.DragHandle() }
+        shape = appSheetShape(),
+        scrimColor = appSheetScrimColor(),
+        containerColor = appSheetContainerColor(),
+        dragHandle = { AppSheetDragHandle() }
     ) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp),
@@ -5975,6 +5997,7 @@ private fun SettingsScreen(
         SettingSearchItem(stringResource(R.string.s165), SearchGroup.GENERAL, listOf("主题", "浅色", "深色", "夜间", "跟随系统", "亮色", "暗色", "theme", "light", "dark", "night", "system"), onGeneralSettings),
         SettingSearchItem(stringResource(R.string.s173), SearchGroup.LANGUAGE, listOf("语言", "language", "中文", "英文", "繁体", "简体", "chinese", "english"), onLanguage),
         SettingSearchItem(stringResource(R.string.color_theme_section), SearchGroup.GENERAL, listOf("颜色", "主题", "配色", "取色", "动态", "莫奈", "Monet", "自定义颜色", "主题色", "color", "theme", "palette", "monet"), onGeneralSettings),
+        SettingSearchItem(stringResource(R.string.theme_style_title), SearchGroup.GENERAL, listOf("主题风格", "风格", "md3", "material design", "coui", "coloros", "style"), onGeneralSettings),
         SettingSearchItem(stringResource(R.string.s184), SearchGroup.GENERAL, listOf("硬件加速", "渲染", "性能", "GPU", "卡顿", "流畅", "掉帧", "加速", "hardware", "acceleration", "render", "performance", "lag", "smooth"), onGeneralSettings),
         SettingSearchItem(stringResource(R.string.s117), SearchGroup.GENERAL, listOf("下载", "记录", "下载记录", "文件", "进度", "download", "record", "file", "progress"), onGeneralSettings),
         SettingSearchItem(stringResource(R.string.s194), SearchGroup.GENERAL, listOf("路径", "保存位置", "存储", "目录", "下载位置", "下载路径", "path", "folder", "storage", "directory"), onGeneralSettings),
@@ -6109,7 +6132,7 @@ private fun SettingsScreen(
                         .onFocusChanged { searchFocused = it.isFocused },
                     placeholder = { Text(stringResource(R.string.s302), style = MaterialTheme.typography.bodyMedium) },
                     singleLine = true,
-                    shape = RoundedCornerShape(18.dp),
+                    shape = if (LocalCouiStyle.current) CouiCapsuleShape else RoundedCornerShape(18.dp),
                     leadingIcon = { Icon(Icons.Default.Search, stringResource(R.string.s214)) },
                     trailingIcon = {
                         if (searchQuery.isNotEmpty()) {
@@ -6197,42 +6220,56 @@ private fun SettingsEntry(title: String, subtitle: String, icon: androidx.compos
         cardIconColors(LocalVibrantTheme.current, colorIndex)
     }
     val scheme = MaterialTheme.colorScheme
+    val coui = LocalCouiStyle.current
     val cardContent = if (accent) scheme.onErrorContainer else scheme.onSurface
-    val cardBrush = if (accent) {
-        Brush.linearGradient(listOf(scheme.errorContainer, scheme.errorContainer.copy(alpha = 0.78f)))
-    } else {
-        Brush.linearGradient(listOf(scheme.surfaceContainerLow, scheme.surfaceContainerHigh, scheme.primary.copy(alpha = 0.12f)))
-    }
+    val cardBrush = expressiveCardBrush(accent = accent)
+    val outerHorizontal = if (coui && horizontalPadding != 0.dp) 16.dp else horizontalPadding
     Card(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = horizontalPadding, vertical = 4.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = outerHorizontal, vertical = 4.dp),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = Color.Transparent, contentColor = cardContent)
     ) {
         Row(
-            Modifier.fillMaxWidth().background(cardBrush).padding(horizontal = 14.dp, vertical = 10.dp),
+            Modifier.fillMaxWidth().background(cardBrush)
+                .heightIn(min = if (coui) 48.dp else 0.dp)
+                .padding(horizontal = if (coui) 16.dp else 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
-                modifier = Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(
-                    Brush.linearGradient(listOf(iconBg, iconBg.copy(alpha = 0.62f)))
-                ),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(icon, null, tint = iconFg, modifier = Modifier.size(20.dp))
+            if (coui) {
+                Icon(icon, null, tint = cardContent, modifier = Modifier.size(24.dp))
+                Spacer(Modifier.width(16.dp))
+            } else {
+                Box(
+                    modifier = Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(
+                        Brush.linearGradient(listOf(iconBg, iconBg.copy(alpha = 0.62f)))
+                    ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(icon, null, tint = iconFg, modifier = Modifier.size(20.dp))
+                }
+                Spacer(Modifier.width(12.dp))
             }
-            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = cardContent.copy(alpha = 0.72f), maxLines = 2)
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = if (coui) FontWeight.Medium else FontWeight.SemiBold)
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (coui && !accent) scheme.onSurfaceVariant else cardContent.copy(alpha = 0.72f),
+                    maxLines = 2
+                )
             }
             Spacer(Modifier.width(6.dp))
-            Box(
-                modifier = Modifier.size(24.dp).clip(CircleShape).background(scheme.surfaceContainerHighest.copy(alpha = 0.5f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Default.KeyboardArrowRight, null, tint = cardContent.copy(alpha = 0.72f), modifier = Modifier.size(15.dp))
+            if (coui) {
+                Icon(Icons.Default.KeyboardArrowRight, null, tint = cardContent.copy(alpha = 0.5f), modifier = Modifier.size(20.dp))
+            } else {
+                Box(
+                    modifier = Modifier.size(24.dp).clip(CircleShape).background(scheme.surfaceContainerHighest.copy(alpha = 0.5f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Default.KeyboardArrowRight, null, tint = cardContent.copy(alpha = 0.72f), modifier = Modifier.size(15.dp))
+                }
             }
         }
     }
@@ -6255,46 +6292,57 @@ private fun SettingsEntryWithPainter(
     enabled: Boolean = true
 ) {
     val scheme = MaterialTheme.colorScheme
+    val coui = LocalCouiStyle.current
     val iconBg = scheme.surfaceContainerHighest
     val iconFg = scheme.onSurface
-    val cardBrush = Brush.linearGradient(
-        listOf(scheme.surfaceContainerLow, scheme.surfaceContainerHigh, scheme.primary.copy(alpha = 0.12f))
-    )
+    val cardBrush = expressiveCardBrush()
+    val outerHorizontal = if (coui && horizontalPadding != 0.dp) 16.dp else horizontalPadding
     Card(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = horizontalPadding, vertical = 4.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = outerHorizontal, vertical = 4.dp),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = Color.Transparent)
     ) {
         Row(
-            Modifier.fillMaxWidth().background(cardBrush).padding(horizontal = 14.dp, vertical = 10.dp),
+            Modifier.fillMaxWidth().background(cardBrush)
+                .heightIn(min = if (coui) 48.dp else 0.dp)
+                .padding(horizontal = if (coui) 16.dp else 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
-                modifier = Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(
-                    Brush.linearGradient(listOf(iconBg, iconBg.copy(alpha = 0.62f)))
-                ),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    painterResource(painterRes),
-                    null,
-                    tint = iconFg,
-                    modifier = Modifier.size(20.dp)
-                )
+            if (coui) {
+                Icon(painterResource(painterRes), null, tint = iconFg, modifier = Modifier.size(24.dp))
+                Spacer(Modifier.width(16.dp))
+            } else {
+                Box(
+                    modifier = Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(
+                        Brush.linearGradient(listOf(iconBg, iconBg.copy(alpha = 0.62f)))
+                    ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painterResource(painterRes),
+                        null,
+                        tint = iconFg,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
             }
-            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = if (coui) FontWeight.Medium else FontWeight.SemiBold)
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 2)
             }
             Spacer(Modifier.width(6.dp))
-            Box(
-                modifier = Modifier.size(24.dp).clip(CircleShape).background(scheme.surfaceContainerHighest.copy(alpha = 0.5f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Default.KeyboardArrowRight, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(15.dp))
+            if (coui) {
+                Icon(Icons.Default.KeyboardArrowRight, null, tint = scheme.onSurface.copy(alpha = 0.5f), modifier = Modifier.size(20.dp))
+            } else {
+                Box(
+                    modifier = Modifier.size(24.dp).clip(CircleShape).background(scheme.surfaceContainerHighest.copy(alpha = 0.5f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Default.KeyboardArrowRight, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(15.dp))
+                }
             }
         }
     }
@@ -6393,9 +6441,10 @@ private fun AppDialog(
     ModalBottomSheet(
         onDismissRequest = dismiss,
         sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        dragHandle = { BottomSheetDefaults.DragHandle() }
+        shape = appSheetShape(),
+        scrimColor = appSheetScrimColor(),
+        containerColor = appSheetContainerColor(),
+        dragHandle = { AppSheetDragHandle() }
     ) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp),
@@ -6491,9 +6540,10 @@ private fun ConfirmSheet(
     ModalBottomSheet(
         onDismissRequest = dismiss,
         sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        dragHandle = { BottomSheetDefaults.DragHandle() }
+        shape = appSheetShape(),
+        scrimColor = appSheetScrimColor(),
+        containerColor = appSheetContainerColor(),
+        dragHandle = { AppSheetDragHandle() }
     ) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp),
@@ -6604,9 +6654,10 @@ private fun FormSheet(
     ModalBottomSheet(
         onDismissRequest = dismiss,
         sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        dragHandle = { BottomSheetDefaults.DragHandle() }
+        shape = appSheetShape(),
+        scrimColor = appSheetScrimColor(),
+        containerColor = appSheetContainerColor(),
+        dragHandle = { AppSheetDragHandle() }
     ) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp),
@@ -7002,7 +7053,7 @@ private fun UserAgentScreen(settings: BrowserSettings, onSelect: (String) -> Uni
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        Switch(checked = settings.simplifiedUserAgent, onCheckedChange = onSimplified)
+                        AppSwitch(checked = settings.simplifiedUserAgent, onCheckedChange = onSimplified)
                     }
                 }
             }
@@ -7273,6 +7324,7 @@ private fun GeneralSettingsScreen(
     setMode: (String) -> Unit,
     setHardwareAcceleration: (Boolean) -> Unit,
     setColorTheme: (String) -> Unit,
+    setThemeStyle: (String) -> Unit,
     setCustomColor: (String) -> Unit,
     setRootSilentInstall: (Boolean) -> Unit,
     setAutoDeleteInstalledPackage: (Boolean) -> Unit,
@@ -7287,23 +7339,42 @@ private fun GeneralSettingsScreen(
     var checkingRoot by remember { mutableStateOf(false) }
     SelectionScreen(stringResource(R.string.s166), onBack) {
         item { SectionHeader(stringResource(R.string.s341)) }
-        item { ThemeSelector(settings.darkMode, setMode) }
         item {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-                Text(stringResource(R.string.color_theme_section), style = MaterialTheme.typography.titleMedium)
-                Text(
-                    stringResource(R.string.color_theme_section_desc),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(8.dp))
-                ColorThemeGrid(
-                    current = settings.colorTheme,
-                    customHex = settings.customColor,
-                    onPick = { setColorTheme(it.name.lowercase()) },
-                    onEditCustom = { showCustomColor = true }
-                )
-            }
+            ThemeSettingCard(
+                title = stringResource(R.string.theme_mode_title),
+                subtitle = stringResource(R.string.s391),
+                icon = Icons.Rounded.DarkMode,
+                current = settings.darkMode,
+                options = listOf(
+                    "system" to stringResource(R.string.theme_follow_system),
+                    "light" to stringResource(R.string.theme_light),
+                    "dark" to stringResource(R.string.theme_dark)
+                ),
+                onSelect = setMode,
+                colorIndex = 0
+            )
+        }
+        item {
+            ThemeSettingCard(
+                title = stringResource(R.string.theme_style_title),
+                subtitle = stringResource(R.string.theme_style_desc),
+                icon = Icons.Rounded.Tune,
+                current = settings.themeStyle,
+                options = listOf(
+                    "md3" to stringResource(R.string.theme_style_md3),
+                    "coui" to stringResource(R.string.theme_style_coui)
+                ),
+                onSelect = setThemeStyle,
+                colorIndex = 1
+            )
+        }
+        item {
+            ColorThemeCard(
+                settings = settings,
+                onPick = { setColorTheme(it.name.lowercase()) },
+                onEditCustom = { showCustomColor = true },
+                colorIndex = 2
+            )
         }
         item { SectionHeader(stringResource(R.string.s_performance)) }
         item { SwitchRow(stringResource(R.string.s184), stringResource(R.string.s343), settings.hardwareAcceleration, setHardwareAcceleration, leading = Icons.Rounded.Speed) }
@@ -7398,9 +7469,10 @@ private fun RootInstallConfirmSheet(onConfirm: () -> Unit, onDismiss: () -> Unit
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        dragHandle = { BottomSheetDefaults.DragHandle() }
+        shape = appSheetShape(),
+        scrimColor = appSheetScrimColor(),
+        containerColor = appSheetContainerColor(),
+        dragHandle = { AppSheetDragHandle() }
     ) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp),
@@ -7500,9 +7572,10 @@ private fun DarkReaderConfirmSheet(onConfirm: () -> Unit, onDismiss: () -> Unit)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        dragHandle = { BottomSheetDefaults.DragHandle() }
+        shape = appSheetShape(),
+        scrimColor = appSheetScrimColor(),
+        containerColor = appSheetContainerColor(),
+        dragHandle = { AppSheetDragHandle() }
     ) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp),
@@ -7620,6 +7693,16 @@ private fun SectionHeader(title: String) {
 @Composable
 private fun expressiveCardBrush(selected: Boolean = false, accent: Boolean = false): Brush {
     val scheme = MaterialTheme.colorScheme
+    if (LocalCouiStyle.current) {
+        // COUI 卡片：官方浅色为纯白卡片，深色为 0x1AFFFFFF 叠在黑色页底上
+        val color = when {
+            accent -> scheme.errorContainer
+            selected -> scheme.primary.copy(alpha = 0.14f)
+            LocalAppDark.current -> Color(0x1AFFFFFF)
+            else -> Color.White
+        }
+        return SolidColor(color)
+    }
     return when {
         accent -> Brush.linearGradient(listOf(scheme.errorContainer, scheme.errorContainer.copy(alpha = 0.78f)))
         selected -> Brush.linearGradient(listOf(scheme.primaryContainer, scheme.primaryContainer.copy(alpha = 0.78f)))
@@ -7867,10 +7950,14 @@ private fun StorageScreen(
                             }
                         }
                         Spacer(Modifier.height(18.dp))
-                        LinearProgressIndicator(
-                            progress = { progressAnim.value.coerceIn(0f, 1f) },
-                            modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape)
-                        )
+                        if (LocalCouiStyle.current) {
+                            AppProgressBar(progress = progressAnim.value, modifier = Modifier.fillMaxWidth())
+                        } else {
+                            LinearProgressIndicator(
+                                progress = { progressAnim.value.coerceIn(0f, 1f) },
+                                modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape)
+                            )
+                        }
                         Spacer(Modifier.height(10.dp))
                         Text(
                             "${(progressAnim.value * 100).toInt()}%",
@@ -7918,10 +8005,14 @@ private fun StorageScreen(
                         )
                         if (current.deviceTotal > 0L) {
                             Spacer(Modifier.height(12.dp))
-                            LinearProgressIndicator(
-                                progress = { (current.appUsed.toFloat() / current.deviceTotal).coerceIn(0f, 1f) },
-                                modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape)
-                            )
+                            if (LocalCouiStyle.current) {
+                                AppProgressBar(progress = current.appUsed.toFloat() / current.deviceTotal, modifier = Modifier.fillMaxWidth())
+                            } else {
+                                LinearProgressIndicator(
+                                    progress = { (current.appUsed.toFloat() / current.deviceTotal).coerceIn(0f, 1f) },
+                                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape)
+                                )
+                            }
                             Spacer(Modifier.height(10.dp))
                             Text(
                                 stringResource(
@@ -8225,7 +8316,7 @@ private fun AdBlockScreen(
                             style = MaterialTheme.typography.titleMedium
                         )
                         Spacer(Modifier.weight(1f))
-                        Switch(checked = enabled, onCheckedChange = setAdBlock)
+                        AppSwitch(checked = enabled, onCheckedChange = setAdBlock)
                     }
                     Spacer(Modifier.height(18.dp))
                     // 大号计数：允许换行，窄屏或大字体下仍能读到完整数值
@@ -8766,10 +8857,11 @@ private fun LanguageSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         // 只圆角上两角：面板从底边升起、底边贴屏幕，底部不需要圆角
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = appSheetShape(),
+        scrimColor = appSheetScrimColor(),
+        containerColor = appSheetContainerColor(),
         // 拖拽手柄（小横条）：告诉用户面板可以下拉关闭
-        dragHandle = { BottomSheetDefaults.DragHandle() }
+        dragHandle = { AppSheetDragHandle() }
     ) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp),
@@ -8931,9 +9023,10 @@ private fun AdvancedSettingsScreen(onDebug: () -> Unit, onBack: () -> Unit) {
         ModalBottomSheet(
             onDismissRequest = { showLinkDiagnostics = false },
             sheetState = sheetState,
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            dragHandle = { BottomSheetDefaults.DragHandle() }
+            shape = appSheetShape(),
+            scrimColor = appSheetScrimColor(),
+            containerColor = appSheetContainerColor(),
+            dragHandle = { AppSheetDragHandle() }
         ) {
             Column(
                 Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp),
@@ -9294,26 +9387,124 @@ private fun DebugSectionHeader(text: String) {
 }
 
 @Composable
-private fun ThemeSelector(mode: String, setMode: (String) -> Unit) {
-    val labels = linkedMapOf(
-        "system" to stringResource(R.string.theme_follow_system),
-        "light" to stringResource(R.string.theme_light),
-        "dark" to stringResource(R.string.theme_dark)
-    )
+private fun ThemeSettingCard(
+    title: String,
+    subtitle: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    current: String,
+    options: List<Pair<String, String>>,
+    onSelect: (String) -> Unit,
+    colorIndex: Int = 0
+) {
     var expanded by remember { mutableStateOf(false) }
-    ListItem(
-        headlineContent = { Text(stringResource(R.string.s165)) },
-        supportingContent = { Text(stringResource(R.string.s391)) },
-        leadingContent = { Icon(Icons.Rounded.Palette, null) },
-        trailingContent = {
+    val scheme = MaterialTheme.colorScheme
+    val coui = LocalCouiStyle.current
+    val (iconBg, iconFg) = cardIconColors(LocalVibrantTheme.current, colorIndex)
+    val currentLabel = options.firstOrNull { it.first == current }?.second ?: options.firstOrNull()?.second.orEmpty()
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = if (coui) 16.dp else 10.dp, vertical = 4.dp),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent)
+    ) {
+        Row(
+            Modifier.fillMaxWidth().background(expressiveCardBrush())
+                .heightIn(min = if (coui) 48.dp else 0.dp)
+                .padding(horizontal = if (coui) 16.dp else 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (coui) {
+                Icon(icon, null, tint = scheme.onSurface, modifier = Modifier.size(24.dp))
+                Spacer(Modifier.width(16.dp))
+            } else {
+                Box(
+                    modifier = Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(
+                        Brush.linearGradient(listOf(iconBg, iconBg.copy(alpha = 0.62f)))
+                    ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(icon, null, tint = iconFg, modifier = Modifier.size(20.dp))
+                }
+                Spacer(Modifier.width(12.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = if (coui) FontWeight.Medium else FontWeight.SemiBold)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 2)
+            }
             Box {
-                TextButton(onClick = { expanded = true }) { Text(labels[mode] ?: stringResource(R.string.theme_follow_system)) }
+                TextButton(onClick = { expanded = true }) {
+                    Text(currentLabel, maxLines = 1)
+                    Spacer(Modifier.width(2.dp))
+                    Icon(Icons.Default.ExpandMore, null, modifier = Modifier.size(18.dp))
+                }
                 DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                    labels.forEach { (value, label) -> DropdownMenuItem(text = { Text(label) }, onClick = { setMode(value); expanded = false }) }
+                    options.forEach { (optionValue, label) ->
+                        val trailing: (@Composable () -> Unit)? = if (optionValue == current) {
+                            { Icon(Icons.Default.Check, null, tint = scheme.primary, modifier = Modifier.size(18.dp)) }
+                        } else null
+                        DropdownMenuItem(
+                            text = { Text(label) },
+                            trailingIcon = trailing,
+                            onClick = { onSelect(optionValue); expanded = false }
+                        )
+                    }
                 }
             }
         }
-    )
+    }
+}
+
+@Composable
+private fun ColorThemeCard(
+    settings: BrowserSettings,
+    onPick: (ColorTheme) -> Unit,
+    onEditCustom: () -> Unit,
+    colorIndex: Int = 0
+) {
+    val scheme = MaterialTheme.colorScheme
+    val coui = LocalCouiStyle.current
+    val (iconBg, iconFg) = cardIconColors(LocalVibrantTheme.current, colorIndex)
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = if (coui) 16.dp else 10.dp, vertical = 4.dp),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent)
+    ) {
+        Column(
+            Modifier.fillMaxWidth().background(expressiveCardBrush())
+                .padding(horizontal = if (coui) 16.dp else 14.dp, vertical = 10.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (coui) {
+                    Icon(Icons.Rounded.Palette, null, tint = scheme.onSurface, modifier = Modifier.size(24.dp))
+                    Spacer(Modifier.width(16.dp))
+                } else {
+                    Box(
+                        modifier = Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(
+                            Brush.linearGradient(listOf(iconBg, iconBg.copy(alpha = 0.62f)))
+                        ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Rounded.Palette, null, tint = iconFg, modifier = Modifier.size(20.dp))
+                    }
+                    Spacer(Modifier.width(12.dp))
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.color_theme_section), style = MaterialTheme.typography.titleSmall, fontWeight = if (coui) FontWeight.Medium else FontWeight.SemiBold)
+                    Text(
+                        stringResource(R.string.color_theme_section_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            ColorThemeGrid(
+                current = settings.colorTheme,
+                customHex = settings.customColor,
+                onPick = onPick,
+                onEditCustom = onEditCustom
+            )
+        }
+    }
 }
 
 @Composable
@@ -9369,25 +9560,33 @@ private fun SettingsInfoCard(
 ) {
     val (iconBg, iconFg) = cardIconColors(LocalVibrantTheme.current, colorIndex)
     val scheme = MaterialTheme.colorScheme
-    val cardBrush = Brush.linearGradient(listOf(scheme.surfaceContainerLow, scheme.surfaceContainerHigh, scheme.primary.copy(alpha = 0.10f)))
+    val coui = LocalCouiStyle.current
+    val cardBrush = expressiveCardBrush()
     Card(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 3.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = if (coui) 16.dp else 10.dp, vertical = 3.dp),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = Color.Transparent)
     ) {
         Row(
-            Modifier.fillMaxWidth().background(cardBrush).padding(horizontal = 12.dp, vertical = 10.dp),
+            Modifier.fillMaxWidth().background(cardBrush)
+                .heightIn(min = if (coui) 48.dp else 0.dp)
+                .padding(horizontal = if (coui) 16.dp else 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
-                modifier = Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(
-                    Brush.linearGradient(listOf(iconBg, iconBg.copy(alpha = 0.62f)))
-                ),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(icon, null, tint = iconFg, modifier = Modifier.size(18.dp))
+            if (coui) {
+                Icon(icon, null, tint = scheme.onSurface, modifier = Modifier.size(24.dp))
+                Spacer(Modifier.width(16.dp))
+            } else {
+                Box(
+                    modifier = Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(
+                        Brush.linearGradient(listOf(iconBg, iconBg.copy(alpha = 0.62f)))
+                    ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(icon, null, tint = iconFg, modifier = Modifier.size(18.dp))
+                }
+                Spacer(Modifier.width(12.dp))
             }
-            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleSmall)
                 Spacer(Modifier.height(2.dp))
@@ -9417,28 +9616,36 @@ private fun SettingsNavCard(
 ) {
     val (iconBg, iconFg) = cardIconColors(LocalVibrantTheme.current, colorIndex)
     val scheme = MaterialTheme.colorScheme
-    val cardBrush = Brush.linearGradient(listOf(scheme.surfaceContainerLow, scheme.surfaceContainerHigh, scheme.primary.copy(alpha = 0.10f)))
+    val coui = LocalCouiStyle.current
+    val cardBrush = expressiveCardBrush()
     Card(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 3.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = if (coui) 16.dp else 10.dp, vertical = 3.dp),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = Color.Transparent)
     ) {
         Row(
-            Modifier.fillMaxWidth().background(cardBrush).padding(horizontal = 12.dp, vertical = 10.dp),
+            Modifier.fillMaxWidth().background(cardBrush)
+                .heightIn(min = if (coui) 48.dp else 0.dp)
+                .padding(horizontal = if (coui) 16.dp else 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
-                modifier = Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(
-                    Brush.linearGradient(listOf(iconBg, iconBg.copy(alpha = 0.62f)))
-                ),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(icon, null, tint = iconFg, modifier = Modifier.size(18.dp))
+            if (coui) {
+                Icon(icon, null, tint = scheme.onSurface, modifier = Modifier.size(24.dp))
+                Spacer(Modifier.width(16.dp))
+            } else {
+                Box(
+                    modifier = Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(
+                        Brush.linearGradient(listOf(iconBg, iconBg.copy(alpha = 0.62f)))
+                    ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(icon, null, tint = iconFg, modifier = Modifier.size(18.dp))
+                }
+                Spacer(Modifier.width(12.dp))
             }
-            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = if (coui) FontWeight.Medium else FontWeight.SemiBold)
                 Spacer(Modifier.height(2.dp))
                 Text(
                     subtitle,
@@ -9448,11 +9655,15 @@ private fun SettingsNavCard(
                 )
             }
             Spacer(Modifier.width(6.dp))
-            Box(
-                modifier = Modifier.size(24.dp).clip(CircleShape).background(scheme.surfaceContainerHighest.copy(alpha = 0.5f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Default.KeyboardArrowRight, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
+            if (coui) {
+                Icon(Icons.Default.KeyboardArrowRight, null, tint = scheme.onSurface.copy(alpha = 0.5f), modifier = Modifier.size(20.dp))
+            } else {
+                Box(
+                    modifier = Modifier.size(24.dp).clip(CircleShape).background(scheme.surfaceContainerHighest.copy(alpha = 0.5f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Default.KeyboardArrowRight, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
+                }
             }
         }
     }
@@ -9464,29 +9675,37 @@ private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onCheck
     // 不再用裸 ListItem（在卡片页面里显得扁平且分隔不清）
     val (iconBg, iconFg) = cardIconColors(LocalVibrantTheme.current, title.hashCode())
     val scheme = MaterialTheme.colorScheme
-    val cardBrush = Brush.linearGradient(listOf(scheme.surfaceContainerLow, scheme.surfaceContainerHigh, scheme.primary.copy(alpha = 0.10f)))
+    val coui = LocalCouiStyle.current
+    val cardBrush = expressiveCardBrush()
     Card(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 3.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = if (coui) 16.dp else 10.dp, vertical = 3.dp),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = Color.Transparent)
     ) {
         Row(
-            Modifier.fillMaxWidth().background(cardBrush).padding(horizontal = 14.dp, vertical = 10.dp),
+            Modifier.fillMaxWidth().background(cardBrush)
+                .heightIn(min = if (coui) 48.dp else 0.dp)
+                .padding(horizontal = if (coui) 16.dp else 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (leading != null) {
-                Box(
-                    modifier = Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(
-                        Brush.linearGradient(listOf(iconBg, iconBg.copy(alpha = 0.62f)))
-                    ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(leading, null, tint = iconFg, modifier = Modifier.size(18.dp))
+                if (coui) {
+                    Icon(leading, null, tint = scheme.onSurface, modifier = Modifier.size(24.dp))
+                    Spacer(Modifier.width(16.dp))
+                } else {
+                    Box(
+                        modifier = Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(
+                            Brush.linearGradient(listOf(iconBg, iconBg.copy(alpha = 0.62f)))
+                        ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(leading, null, tint = iconFg, modifier = Modifier.size(18.dp))
+                    }
+                    Spacer(Modifier.width(12.dp))
                 }
-                Spacer(Modifier.width(12.dp))
             }
             Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleSmall)
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = if (coui) FontWeight.Medium else FontWeight.Normal)
                 Spacer(Modifier.height(2.dp))
                 Text(
                     subtitle,
@@ -9495,7 +9714,7 @@ private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onCheck
                 )
             }
             Spacer(Modifier.width(8.dp))
-            Switch(checked = checked, onCheckedChange = onCheckedChange)
+            AppSwitch(checked = checked, onCheckedChange = onCheckedChange)
         }
     }
 }
@@ -9588,6 +9807,10 @@ private fun WavyProgressBar(
     strokeWidth: Dp = 4.dp,
     wavelength: Dp = 30.dp
 ) {
+    if (LocalCouiStyle.current) {
+        AppProgressBar(progress = progress, modifier = modifier, color = color)
+        return
+    }
     val animated by animateFloatAsState(
         targetValue = progress,
         animationSpec = WavyProgressIndicatorDefaults.ProgressAnimationSpec,
@@ -9686,7 +9909,7 @@ private fun AboutScreen(
                         )
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
-                            Text("Zevi", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            Text("Browsia", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                             Text(
                                 stringResource(R.string.s401, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
                                 style = MaterialTheme.typography.bodySmall,
@@ -9728,7 +9951,7 @@ private fun AboutScreen(
                 // 不把仓库地址当作副标题：地址对用户没有意义，只告诉他点进去能做什么
                 subtitle = stringResource(R.string.about_github_sub),
                 painterRes = R.drawable.ic_github,
-                onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/BaiXiaoTao520/Zevi"))) },
+                onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/BaiXiaoTao520/Browsia"))) },
                 horizontalPadding = 0.dp,
                 colorIndex = 0
             )
@@ -9841,9 +10064,10 @@ private fun AboutScreen(
         ModalBottomSheet(
             onDismissRequest = dismissContributors,
             sheetState = sheetState,
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            dragHandle = { BottomSheetDefaults.DragHandle() }
+            shape = appSheetShape(),
+            scrimColor = appSheetScrimColor(),
+            containerColor = appSheetContainerColor(),
+            dragHandle = { AppSheetDragHandle() }
         ) {
             Column(
                 Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp),
@@ -9949,9 +10173,10 @@ private fun ChoicePromptSheet(
     ModalBottomSheet(
         onDismissRequest = { finish(null) },
         sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        dragHandle = { BottomSheetDefaults.DragHandle() }
+        shape = appSheetShape(),
+        scrimColor = appSheetScrimColor(),
+        containerColor = appSheetContainerColor(),
+        dragHandle = { AppSheetDragHandle() }
     ) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp),
@@ -10055,9 +10280,10 @@ private fun AlertPromptSheet(
     ModalBottomSheet(
         onDismissRequest = { finish(false, null) },
         sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        dragHandle = { BottomSheetDefaults.DragHandle() }
+        shape = appSheetShape(),
+        scrimColor = appSheetScrimColor(),
+        containerColor = appSheetContainerColor(),
+        dragHandle = { AppSheetDragHandle() }
     ) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp),
@@ -10152,9 +10378,10 @@ private fun SponsorSheet(
     ModalBottomSheet(
         onDismissRequest = dismiss,
         sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        dragHandle = { BottomSheetDefaults.DragHandle() }
+        shape = appSheetShape(),
+        scrimColor = appSheetScrimColor(),
+        containerColor = appSheetContainerColor(),
+        dragHandle = { AppSheetDragHandle() }
     ) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp),
@@ -10329,9 +10556,10 @@ private fun UpdateSettingsSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        dragHandle = { BottomSheetDefaults.DragHandle() }
+        shape = appSheetShape(),
+        scrimColor = appSheetScrimColor(),
+        containerColor = appSheetContainerColor(),
+        dragHandle = { AppSheetDragHandle() }
     ) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp),
@@ -10377,7 +10605,7 @@ private fun UpdateSettingsSheet(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Switch(checked = autoCheck, onCheckedChange = null)
+                    AppSwitch(checked = autoCheck, onCheckedChange = null)
                 }
             }
             // 更新通道：收起时只显示当前选择，点开才列出两个选项。
@@ -10520,9 +10748,10 @@ private fun SponsorDialog(onDismiss: () -> Unit) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        dragHandle = { BottomSheetDefaults.DragHandle() }
+        shape = appSheetShape(),
+        scrimColor = appSheetScrimColor(),
+        containerColor = appSheetContainerColor(),
+        dragHandle = { AppSheetDragHandle() }
     ) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp),
@@ -10703,13 +10932,14 @@ private fun UpdateBetaIntroDialog(release: ReleaseInfo, onDismiss: () -> Unit) {
         }
     }
     // 预发布常常没上传 assets 直链，退到该版本的 tag 页面，至少让用户能自己点开
-    val target = release.downloadUrl.ifBlank { "https://github.com/BaiXiaoTao520/Zevi/releases/tag/v${release.version}" }
+    val target = release.downloadUrl.ifBlank { "https://github.com/BaiXiaoTao520/Browsia/releases/tag/v${release.version}" }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        dragHandle = { BottomSheetDefaults.DragHandle() }
+        shape = appSheetShape(),
+        scrimColor = appSheetScrimColor(),
+        containerColor = appSheetContainerColor(),
+        dragHandle = { AppSheetDragHandle() }
     ) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp),
@@ -10803,9 +11033,10 @@ private fun UpdateIntroDialog(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         // 只圆角上两角，底边贴屏幕不加圆角
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        dragHandle = { BottomSheetDefaults.DragHandle() }
+        shape = appSheetShape(),
+        scrimColor = appSheetScrimColor(),
+        containerColor = appSheetContainerColor(),
+        dragHandle = { AppSheetDragHandle() }
     ) {
         Column(
             // 整块可滚动，确保小屏幕上渠道和按钮仍可访问；日志保留独立滚动。
@@ -10937,7 +11168,7 @@ private fun UpgradeScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val fileName = "Zevi-${release.version}.apk"
+    val fileName = "Browsia-${release.version}.apk"
     val effectiveUrl = release.downloadUrl
     val manager = remember(context) { DownloadManager(context) }
 
@@ -11029,7 +11260,7 @@ private fun UpgradeScreen(
         if (rootSilentInstall) {
             phase = UpgradePhase.INSTALLING
             scope.launch {
-                installLocalApkWithRoot(context, file, "Zevi-${release.version}")
+                installLocalApkWithRoot(context, file, "Browsia-${release.version}")
                 exit(null)
             }
         } else {
@@ -11160,10 +11391,8 @@ private fun UpgradeScreen(
                 }
                 Spacer(Modifier.height(24.dp))
                 if (phase == UpgradePhase.INSTALLING || (phase == UpgradePhase.CONNECTING && progress.downloadedBytes == 0L)) {
-                    LinearWavyProgressIndicator(
+                    AppLoadingBar(
                         modifier = Modifier.fillMaxWidth(),
-                        amplitude = 0.5f,
-                        wavelength = 24.dp,
                         color = Color.White,
                         trackColor = Color.White.copy(alpha = 0.2f)
                     )

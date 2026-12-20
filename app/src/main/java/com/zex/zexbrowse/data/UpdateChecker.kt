@@ -192,9 +192,9 @@ class UpdateChecker(
     private suspend fun githubLatestViaApi(includePrerelease: Boolean): ReleaseInfo? = withContext(Dispatchers.IO) {
         runCatching {
             val url = if (includePrerelease) {
-                "https://api.github.com/repos/BaiXiaoTao520/Zevi/releases?per_page=20"
+                "https://api.github.com/repos/BaiXiaoTao520/Browsia/releases?per_page=20"
             } else {
-                "https://api.github.com/repos/BaiXiaoTao520/Zevi/releases/latest"
+                "https://api.github.com/repos/BaiXiaoTao520/Browsia/releases/latest"
             }
             val request = Request.Builder()
                 .url(url)
@@ -234,10 +234,10 @@ class UpdateChecker(
         return ReleaseInfo(
             version = tag,
             notes = json.optString("body"),
-            // 两条通道都用「Zevi-版本号-arm64-v8a.apk」命名，
+            // 两条通道都用「Browsia-版本号-arm64-v8a.apk」命名，
             // latest/download 那条固定路径已不再指向正式包，只能按版本号拼确切地址
             downloadUrl = direct.ifBlank {
-                "https://github.com/BaiXiaoTao520/Zevi/releases/download/v$tag/Zevi-$tag-arm64-v8a.apk"
+                "https://github.com/BaiXiaoTao520/Browsia/releases/download/v$tag/Browsia-$tag-arm64-v8a.apk"
             }
         )
     }
@@ -251,7 +251,7 @@ class UpdateChecker(
     private suspend fun githubLatestViaAtom(includePrerelease: Boolean): ReleaseInfo? = withContext(Dispatchers.IO) {
         runCatching {
             val request = Request.Builder()
-                .url("https://github.com/BaiXiaoTao520/Zevi/releases.atom")
+                .url("https://github.com/BaiXiaoTao520/Browsia/releases.atom")
                 .header("Accept", "application/atom+xml")
                 .build()
 
@@ -283,16 +283,16 @@ class UpdateChecker(
             notes = atomTextToPlain(content),
             // Atom does not list assets. The API can provide a confirmed APK URL for the same release.
             downloadUrl = if (prerelease) {
-                Regex("""<link\b[^>]*\bhref="(https://github\.com/BaiXiaoTao520/Zevi/releases/tag/[^"]+)"""", RegexOption.IGNORE_CASE)
+                Regex("""<link\b[^>]*\bhref="(https://github\.com/BaiXiaoTao520/Browsia/releases/tag/[^"]+)"""", RegexOption.IGNORE_CASE)
                     .find(entry)?.groupValues?.get(1) ?: githubReleasePage(title)
             } else {
                 // 与 API 路径保持一致的版本化地址；latest/download 已不再指向正式包
-                "https://github.com/BaiXiaoTao520/Zevi/releases/download/v$version/Zevi-$version-arm64-v8a.apk"
+                "https://github.com/BaiXiaoTao520/Browsia/releases/download/v$version/Browsia-$version-arm64-v8a.apk"
             }
         )
     }
 
-    private fun githubReleasePage(tag: String) = "https://github.com/BaiXiaoTao520/Zevi/releases/tag/$tag"
+    private fun githubReleasePage(tag: String) = "https://github.com/BaiXiaoTao520/Browsia/releases/tag/$tag"
 
     /**
      * 把 Atom 的正文还原成纯文本。
@@ -323,7 +323,7 @@ class UpdateChecker(
     }
 
     suspend fun contributors(): List<Contributor> = withContext(Dispatchers.IO) {
-        val request = Request.Builder().url("https://api.github.com/repos/BaiXiaoTao520/Zevi/contributors").build()
+        val request = Request.Builder().url("https://api.github.com/repos/BaiXiaoTao520/Browsia/contributors").build()
         client.newCall(request).execute().use { response ->
             check(response.isSuccessful) { "HTTP ${response.code}" }
             val body = response.body ?: error("empty body")

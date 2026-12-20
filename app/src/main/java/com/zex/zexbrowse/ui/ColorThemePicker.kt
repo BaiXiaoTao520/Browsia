@@ -78,7 +78,10 @@ internal val LocalVibrantTheme = androidx.compose.runtime.staticCompositionLocal
  */
 @Composable
 internal fun cardIconColors(vibrant: Boolean, index: Int): Pair<Color, Color> =
-    if (vibrant) {
+    if (LocalCouiStyle.current) {
+        // COUI 列表以中性图标为主，不使用 Material 彩色图标底板
+        MaterialTheme.colorScheme.surfaceContainerHighest to MaterialTheme.colorScheme.onSurface
+    } else if (vibrant) {
         val background = vibrantColorAt(index)
         val foreground = if (background.luminance() > 0.179f) Color.Black else Color.White
         background to foreground

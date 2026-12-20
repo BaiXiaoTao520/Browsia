@@ -86,7 +86,7 @@ fun CrashScreen(log: String, onExit: () -> Unit) {
                 Button(
                     onClick = {
                         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        clipboard.setPrimaryClip(ClipData.newPlainText("Zevi crash", log))
+                        clipboard.setPrimaryClip(ClipData.newPlainText("Browsia crash", log))
                         Toast.makeText(context, context.getString(R.string.crash_screen_copied), Toast.LENGTH_SHORT).show()
                     },
                     modifier = Modifier.fillMaxWidth()
@@ -110,7 +110,7 @@ fun CrashScreen(log: String, onExit: () -> Unit) {
 }
 
 private fun openCrashFeedback(context: Context) {
-    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/BaiXiaoTao520/Zevi/issues"))
+    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/BaiXiaoTao520/Browsia/issues"))
         .addCategory(Intent.CATEGORY_BROWSABLE)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     val opened = context.packageManager.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)

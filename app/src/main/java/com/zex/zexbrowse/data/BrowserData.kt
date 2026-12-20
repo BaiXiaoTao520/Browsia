@@ -228,6 +228,8 @@ data class BrowserSettings(
     val language: String = "system",
     /** 颜色主题：dynamic / olive / velvet / mist / glacier / dusk / titanium / forest / custom */
     val colorTheme: String = "dynamic",
+    /** 主题风格：md3（Material Design 3）/ coui（COUI，ColorOS 17 风格） */
+    val themeStyle: String = "md3",
     /** 自定义颜色主题的主色，格式 #AARRGGBB 或 #RRGGBB */
     val customColor: String = ""
 )
@@ -305,6 +307,7 @@ class SettingsStore(private val context: Context) {
     private val adBlockEnabledKey = booleanPreferencesKey("ad_block_enabled")
     private val languageKey = stringPreferencesKey("language")
     private val colorThemeKey = stringPreferencesKey("color_theme")
+    private val themeStyleKey = stringPreferencesKey("theme_style")
     private val customColorKey = stringPreferencesKey("custom_color")
 
     val settings = context.dataStore.data.catch { emit(safeFallbackPreferences()) }.map { preferences ->
@@ -356,6 +359,7 @@ class SettingsStore(private val context: Context) {
             adBlockEnabled = preferences[adBlockEnabledKey] ?: true,
             language = preferences[languageKey] ?: "system",
             colorTheme = preferences[colorThemeKey] ?: "dynamic",
+            themeStyle = preferences[themeStyleKey] ?: "md3",
             customColor = preferences[customColorKey] ?: ""
         )
     }
@@ -401,6 +405,7 @@ class SettingsStore(private val context: Context) {
     suspend fun adBlock(value: Boolean) = update { it[adBlockEnabledKey] = value }
     suspend fun language(value: String) = update { it[languageKey] = value }
     suspend fun colorTheme(value: String) = update { it[colorThemeKey] = value }
+    suspend fun themeStyle(value: String) = update { it[themeStyleKey] = value }
     suspend fun customColor(value: String) = update { it[customColorKey] = value }
 
     /** 记录一次搜索：去重后置顶，仅保留最近 10 条 */

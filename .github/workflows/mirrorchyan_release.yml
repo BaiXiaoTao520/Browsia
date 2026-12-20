@@ -24,7 +24,7 @@ jobs:
           - os: android
             arch: ''
     steps:
-      # 资产名带版本号（Zevi-<版本>-arm64-v8a.apk），不能再写死 app-release.apk。
+      # 资产名带版本号（Browsia-<版本>-arm64-v8a.apk），不能再写死 app-release.apk。
       # 直接读该 release 里实际的 .apk 资产名：既保证版本号跟随真实发布，
       # 也不会因为命名规则调整而指向一个不存在的文件。
       - name: 解析资产文件名
@@ -45,7 +45,7 @@ jobs:
           if [ -z "$ASSET" ]; then
             # 兜底：按当前命名规则拼，至少让日志里能看出预期名字
             VERSION="${TAG#v}"
-            ASSET="Zevi-$VERSION-arm64-v8a.apk"
+            ASSET="Browsia-$VERSION-arm64-v8a.apk"
             echo "警告：release 里没有 .apk 资产，按命名规则推断为 $ASSET"
           fi
 
@@ -64,6 +64,6 @@ jobs:
           arch: ${{ matrix.arch }}
 
           owner: BaiXiaoTao520
-          repo: Zevi
+          repo: Browsia
           github_token: ${{ secrets.GITHUB_TOKEN }}
           upload_token: ${{ secrets.MirrorChyanUploadToken }}
