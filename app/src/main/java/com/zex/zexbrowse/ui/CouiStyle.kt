@@ -51,6 +51,7 @@ import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LocalContentColor
@@ -81,6 +82,8 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
@@ -110,6 +113,26 @@ import io.github.suqi8.coui.kmp.blur.couiMaterialBlur
 import io.github.suqi8.coui.kmp.blur.couiViewBlur
 import io.github.suqi8.coui.kmp.blur.layerBackdrop
 import io.github.suqi8.coui.kmp.blur.rememberLayerBackdrop
+import io.github.suqi8.coui.kmp.icon.COUIIcons
+import io.github.suqi8.coui.kmp.icon.extended.Add
+import io.github.suqi8.coui.kmp.icon.extended.Back
+import io.github.suqi8.coui.kmp.icon.extended.ChevronForward
+import io.github.suqi8.coui.kmp.icon.extended.Close
+import io.github.suqi8.coui.kmp.icon.extended.Delete
+import io.github.suqi8.coui.kmp.icon.extended.Download
+import io.github.suqi8.coui.kmp.icon.extended.Edit
+import io.github.suqi8.coui.kmp.icon.extended.ExpandMore
+import io.github.suqi8.coui.kmp.icon.extended.Favorites
+import io.github.suqi8.coui.kmp.icon.extended.Home
+import io.github.suqi8.coui.kmp.icon.extended.Info
+import io.github.suqi8.coui.kmp.icon.extended.Lock
+import io.github.suqi8.coui.kmp.icon.extended.More
+import io.github.suqi8.coui.kmp.icon.extended.Ok
+import io.github.suqi8.coui.kmp.icon.extended.Recent
+import io.github.suqi8.coui.kmp.icon.extended.Refresh
+import io.github.suqi8.coui.kmp.icon.extended.Search
+import io.github.suqi8.coui.kmp.icon.extended.Settings
+import io.github.suqi8.coui.kmp.icon.extended.Share
 import io.github.suqi8.coui.kmp.basic.CircularProgressIndicator as CouiCircularProgressIndicator
 import io.github.suqi8.coui.kmp.basic.IconButton as CouiIconButton
 import io.github.suqi8.coui.kmp.basic.LinearProgressIndicator as CouiLinearProgressIndicator
@@ -615,6 +638,54 @@ internal fun AppSwitch(
     }
 }
 
+private fun couiIconFor(vector: ImageVector): ImageVector? {
+    val name = vector.name
+    return when {
+        name.contains("MoreVert") || name.contains("More") -> COUIIcons.More
+        name.contains("ArrowBack") || name.contains("Back") -> COUIIcons.Back
+        name.contains("ArrowForward") || name.contains("KeyboardArrowRight") || name.contains("ChevronRight") -> COUIIcons.ChevronForward
+        name.contains("ExpandMore") || name.contains("KeyboardArrowDown") -> COUIIcons.ExpandMore
+        name.contains("Add") -> COUIIcons.Add
+        name.contains("Close") || name.contains("Clear") -> COUIIcons.Close
+        name.contains("Delete") -> COUIIcons.Delete
+        name.contains("Edit") -> COUIIcons.Edit
+        name.contains("Search") -> COUIIcons.Search
+        name.contains("Settings") -> COUIIcons.Settings
+        name.contains("Home") -> COUIIcons.Home
+        name.contains("History") -> COUIIcons.Recent
+        name.contains("Info") -> COUIIcons.Info
+        name.contains("Share") -> COUIIcons.Share
+        name.contains("Download") -> COUIIcons.Download
+        name.contains("Refresh") -> COUIIcons.Refresh
+        name.contains("Check") -> COUIIcons.Ok
+        name.contains("Lock") -> COUIIcons.Lock
+        name.contains("Bookmark") || name.contains("Star") || name.contains("Favorite") -> COUIIcons.Favorites
+        else -> null
+    }
+}
+
+/** 图标：COUI 模式优先映射为 ColorOS 17 官方 COUIIcons，MD3 保持原图标。 */
+@Composable
+fun AppIcon(
+    imageVector: ImageVector,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+    tint: Color = LocalContentColor.current
+) {
+    val resolved = if (LocalCouiStyle.current) couiIconFor(imageVector) ?: imageVector else imageVector
+    Icon(resolved, contentDescription, modifier, tint)
+}
+
+@Composable
+fun AppIcon(
+    painter: Painter,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+    tint: Color = LocalContentColor.current
+) {
+    Icon(painter, contentDescription, modifier, tint)
+}
+
 /**
  * 图标按钮：MD3 直接使用 Material IconButton；COUI 使用圆形按钮 + 弹簧缩放回弹。
  */
@@ -626,24 +697,12 @@ fun AppIconButton(
     content: @Composable () -> Unit
 ) {
     if (LocalCouiStyle.current) {
-        val interaction = remember { MutableInteractionSource() }
-        Box(
-            modifier = modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                .shadow(2.dp, CircleShape, clip = false)
-                .pressable(interactionSource = interaction, indication = SinkFeedback())
-                .clip(CircleShape)
-                .background(CouiTheme.colorScheme.surface, CircleShape)
-                .clickable(
-                    interactionSource = interaction,
-                    indication = LocalIndication.current,
-                    enabled = enabled,
-                    role = Role.Button,
-                    onClick = onClick
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            content()
-        }
+        CouiIconButton(
+            onClick = onClick,
+            modifier = modifier,
+            enabled = enabled,
+            content = content
+        )
     } else {
         IconButton(onClick = onClick, modifier = modifier, enabled = enabled, content = content)
     }
