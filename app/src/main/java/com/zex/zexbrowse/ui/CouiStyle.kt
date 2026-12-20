@@ -27,7 +27,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.height
@@ -49,6 +52,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.material3.WavyProgressIndicatorDefaults
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -83,6 +87,15 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.suqi8.coui.kmp.basic.Card as CouiCard
+import io.github.suqi8.coui.kmp.basic.CardListGroup as CouiCardListGroup
+import io.github.suqi8.coui.kmp.basic.IconButton as CouiIconButton
+import io.github.suqi8.coui.kmp.basic.Scaffold as CouiScaffold
+import io.github.suqi8.coui.kmp.basic.SmallTopAppBar as CouiSmallTopAppBar
+import io.github.suqi8.coui.kmp.preference.ArrowPreference as CouiArrowPreference
+import io.github.suqi8.coui.kmp.theme.ColorSchemeMode as CouiColorSchemeMode
+import io.github.suqi8.coui.kmp.theme.COUITheme as CouiTheme
+import io.github.suqi8.coui.kmp.theme.ThemeController as CouiThemeController
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -561,89 +574,82 @@ fun AppIconButton(
     enabled: Boolean = true,
     content: @Composable () -> Unit
 ) {
-    if (!LocalCouiStyle.current) {
+    if (LocalCouiStyle.current) {
+        CouiIconButton(onClick = onClick, modifier = modifier, enabled = enabled, content = content)
+    } else {
         IconButton(onClick = onClick, modifier = modifier, enabled = enabled, content = content)
-        return
     }
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.84f else 1f,
-        animationSpec = spring(dampingRatio = 0.32f, stiffness = Spring.StiffnessMediumLow),
-        label = "couiIconPress"
-    )
-    Box(
-        modifier = modifier.defaultMinSize(minWidth = 40.dp, minHeight = 40.dp)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .clip(CircleShape)
-            .background(if (pressed) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f) else Color.Transparent)
-            .clickable(
-                interactionSource = interaction,
-                indication = null,
-                enabled = enabled,
-                role = Role.Button,
-                onClick = onClick
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface, content = content)
+}
+
+/** COUI 主题包装：仅在 COUI 风格下提供官方 COUITheme 作用域。 */
+@Composable
+fun CouiThemeScope(enabled: Boolean, dark: Boolean, content: @Composable () -> Unit) {
+    if (enabled) {
+        val controller = remember(dark) {
+            CouiThemeController(if (dark) CouiColorSchemeMode.Dark else CouiColorSchemeMode.Light)
+        }
+        CouiTheme(controller = controller, content = content)
+    } else {
+        content()
+    }
+}
+
+/** 页面脚手架：MD3 使用 Material Scaffold，COUI 使用官方 COUI Scaffold。 */
+@Composable
+fun AppScaffold(
+    topBar: @Composable () -> Unit = {},
+    bottomBar: @Composable () -> Unit = {},
+    contentWindowInsets: WindowInsets = WindowInsets.systemBars,
+    content: @Composable (PaddingValues) -> Unit
+) {
+    if (LocalCouiStyle.current) {
+        CouiScaffold(
+            topBar = topBar,
+            bottomBar = bottomBar,
+            contentWindowInsets = contentWindowInsets,
+            content = content
+        )
+    } else {
+        androidx.compose.material3.Scaffold(
+            topBar = topBar,
+            bottomBar = bottomBar,
+            contentWindowInsets = contentWindowInsets,
+            content = content
+        )
     }
 }
 
 /**
- * 顶栏：MD3 使用 Material TopAppBar；COUI 使用 52dp 高度、半透明毛玻璃渐变底与圆形回弹图标按钮。
+ * 顶栏：MD3 使用 Material TopAppBar；COUI 使用官方 SmallTopAppBar 与毛玻璃光晕底。
  */
 @Composable
 fun AppTopAppBar(
-    title: @Composable () -> Unit,
+    title: String,
     navigationIcon: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {}
 ) {
     if (!LocalCouiStyle.current) {
-        TopAppBar(title = title, navigationIcon = navigationIcon, actions = actions)
+        TopAppBar(title = { Text(title) }, navigationIcon = navigationIcon, actions = actions)
         return
     }
     val scheme = MaterialTheme.colorScheme
-    Box(
-        Modifier.fillMaxWidth().background(
-            Brush.verticalGradient(
-                listOf(
-                    scheme.background.copy(alpha = 0.98f),
-                    scheme.background.copy(alpha = 0.92f),
-                    scheme.background.copy(alpha = 0.82f)
-                )
-            )
-        )
-    ) {
-        // 毛玻璃效果：柔和主题色光晕叠加在状态栏与顶栏下方
-        Box(
-            Modifier.matchParentSize().blur(24.dp).background(
-                Brush.horizontalGradient(
-                    listOf(
-                        scheme.primary.copy(alpha = 0.12f),
-                        Color.Transparent,
-                        scheme.tertiary.copy(alpha = 0.10f)
+    CouiSmallTopAppBar(
+        title = title,
+        navigationIcon = navigationIcon,
+        actions = actions,
+        color = Color.Transparent,
+        glow = {
+            Box(
+                Modifier.matchParentSize().background(
+                    Brush.verticalGradient(
+                        listOf(
+                            scheme.background.copy(alpha = 0.98f),
+                            scheme.background.copy(alpha = 0.92f),
+                            scheme.background.copy(alpha = 0.82f)
+                        )
                     )
                 )
             )
-        )
-        Row(
-            Modifier.fillMaxWidth().statusBarsPadding().height(52.dp).padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            navigationIcon()
-            Box(
-                Modifier.weight(1f).padding(horizontal = 4.dp),
-                contentAlignment = Alignment.CenterStart
-            ) {
-                CompositionLocalProvider(LocalTextStyle provides MaterialTheme.typography.titleLarge) {
-                    title()
-                }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, content = actions)
         }
-    }
+    )
 }

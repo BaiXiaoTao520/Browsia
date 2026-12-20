@@ -8,6 +8,9 @@
 
 package com.zex.zexbrowse.ui
 
+import io.github.suqi8.coui.kmp.basic.Card as CouiCard
+import io.github.suqi8.coui.kmp.basic.CardListGroup as CouiCardListGroup
+import io.github.suqi8.coui.kmp.preference.ArrowPreference as CouiArrowPreference
 import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
@@ -1491,6 +1494,7 @@ fun BrowsiaApp(incomingUrl: String? = null, incomingUrlSeq: Long = 0L, onIncomin
             LocalCouiStyle provides couiStyle,
             LocalAppDark provides useDarkTheme
         ) {
+        CouiThemeScope(enabled = couiStyle, dark = useDarkTheme) {
         Surface(color = MaterialTheme.colorScheme.background) {
             Box(Modifier.fillMaxSize()) {
                 // 页面跳转动效：前进时新页从右滑入、旧页向左滑出；后退时相反。
@@ -1636,6 +1640,7 @@ fun BrowsiaApp(incomingUrl: String? = null, incomingUrlSeq: Long = 0L, onIncomin
                     dismissButton = { _ -> TextButton(onClick = { finishMic(false, true) }) { Text(stringResource(R.string.s048)) } }
                 )
             }
+        }
         }
         }
     }
@@ -2582,10 +2587,10 @@ private fun AppRecommendationsScreen(
     // 重新进入会重建并回到展开状态，避免上次的收起状态粘住。
     var noticeExpanded by remember { mutableStateOf(true) }
 
-    Scaffold(
+    AppScaffold(
         topBar = {
             AppTopAppBar(
-                title = { Text(stringResource(R.string.s062)) },
+                title = stringResource(R.string.s062),
                 navigationIcon = { AppIconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) } }
             )
         }
@@ -2704,10 +2709,10 @@ private fun RecommendCategoryScreen(
     val meta = recommendCategoryMeta.firstOrNull { it.category == category }
     val apps = remember(category) { appsInCategory(category) }
 
-    Scaffold(
+    AppScaffold(
         topBar = {
             AppTopAppBar(
-                title = { Text(stringResource(meta?.titleRes ?: R.string.s062)) },
+                title = stringResource(meta?.titleRes ?: R.string.s062),
                 navigationIcon = { AppIconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) } }
             )
         }
@@ -3981,9 +3986,9 @@ private fun BookmarksScreen(settings: BrowserSettings, setQuickSites: (String) -
     var showAddDialog by remember { mutableStateOf(false) }
     var editingBookmark by remember { mutableStateOf<QuickSite?>(null) }
 
-    Scaffold(topBar = {
+    AppScaffold(topBar = {
         AppTopAppBar(
-            title = { Text(stringResource(R.string.s098)) },
+            title = stringResource(R.string.s098),
             navigationIcon = { AppIconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) } },
             actions = {
                 AppIconButton(onClick = { showAddDialog = true }) { Icon(Icons.Default.Add, stringResource(R.string.s099)) }
@@ -4607,7 +4612,7 @@ private fun BrowserScreen(
         }
     }
 
-    Scaffold(
+    AppScaffold(
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
         topBar = {
             Column(Modifier.fillMaxWidth()) {
@@ -4955,10 +4960,10 @@ private fun TabOverview(viewModel: BrowserViewModel, incognitoOnly: Boolean, inc
     // 新建标签弹窗：跟浏览器页一致，让用户自己选普通还是无痕
     var showNewTabDialog by remember { mutableStateOf(false) }
     val displayedTabs = tabs.filter { it.incognito == incognitoOnly }
-    Scaffold(
+    AppScaffold(
         topBar = {
             AppTopAppBar(
-                title = { Text(stringResource(R.string.s132)) },
+                title = stringResource(R.string.s132),
                 navigationIcon = { AppIconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) } },
                 actions = {
                     // 只有「筛选与进入时的上下文一致」才给操作入口：
@@ -5103,7 +5108,7 @@ private fun DownloadsScreen(
     val selectionMode = selectedIds.isNotEmpty()
     // 系统返回键优先退出选择模式，而不是直接关掉整个下载页
     BackHandler(enabled = selectionMode) { selectedIds = emptySet() }
-    Scaffold(topBar = { AppTopAppBar(title = { Text(if (!selectionMode) stringResource(R.string.s117) else stringResource(R.string.s137, selectedIds.size)) }, navigationIcon = { AppIconButton(onClick = { if (selectionMode) selectedIds = emptySet() else onBack() }) { Icon(if (selectionMode) Icons.Default.Close else Icons.Default.ArrowBack, stringResource(if (selectionMode) R.string.s071 else R.string.s063)) } }, actions = { if (selectionMode) AppIconButton(onClick = { deleteTargets = selectedIds; showDeleteConfirmation = true }) { Icon(Icons.Default.Delete, stringResource(R.string.s138)) } }) }) { padding ->
+    AppScaffold(topBar = { AppTopAppBar(title = if (!selectionMode) stringResource(R.string.s117) else stringResource(R.string.s137, selectedIds.size), navigationIcon = { AppIconButton(onClick = { if (selectionMode) selectedIds = emptySet() else onBack() }) { Icon(if (selectionMode) Icons.Default.Close else Icons.Default.ArrowBack, stringResource(if (selectionMode) R.string.s071 else R.string.s063)) } }, actions = { if (selectionMode) AppIconButton(onClick = { deleteTargets = selectedIds; showDeleteConfirmation = true }) { Icon(Icons.Default.Delete, stringResource(R.string.s138)) } }) }) { padding ->
         if (downloads.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { Text(stringResource(R.string.s139)) }
         } else {
@@ -5298,7 +5303,7 @@ private fun HistoryScreen(viewModel: BrowserViewModel, hasSearchHistory: Boolean
     val context = LocalContext.current
     val history by viewModel.history.collectAsState(initial = emptyList())
     var showClearConfirmation by remember { mutableStateOf(false) }
-    Scaffold(topBar = { AppTopAppBar(title = { Text(stringResource(R.string.s058)) }, navigationIcon = { AppIconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) } }, actions = { if (history.isNotEmpty() || hasSearchHistory) TextButton(onClick = { showClearConfirmation = true }) { Text(stringResource(R.string.s146)) } }) }) { padding ->
+    AppScaffold(topBar = { AppTopAppBar(title = stringResource(R.string.s058), navigationIcon = { AppIconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) } }, actions = { if (history.isNotEmpty() || hasSearchHistory) TextButton(onClick = { showClearConfirmation = true }) { Text(stringResource(R.string.s146)) } }) }) { padding ->
         if (history.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { Text(stringResource(R.string.s147)) }
         } else {
@@ -6107,7 +6112,7 @@ private fun SettingsScreen(
                 inputYRange = if (searchBottom > searchTop) searchTop..searchBottom else null
             )
     ) {
-    Scaffold(topBar = { AppTopAppBar(title = { Text(stringResource(R.string.s059)) }, navigationIcon = { AppIconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) } }) }) { padding ->
+    AppScaffold(topBar = { AppTopAppBar(title = stringResource(R.string.s059), navigationIcon = { AppIconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) } }) }) { padding ->
       Box(
           Modifier.fillMaxSize().padding(padding)
       ) {
@@ -6236,53 +6241,24 @@ private data class CouiSettingsRowData(
 @Composable
 private fun CouiSettingsGroup(rows: List<CouiSettingsRowData>) {
     val scheme = MaterialTheme.colorScheme
-    Card(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = Color.Transparent)
+    CouiCard(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
     ) {
-        Column(Modifier.fillMaxWidth().background(expressiveCardBrush())) {
-            rows.forEachIndexed { index, row ->
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = 52.dp)
-                        .clickable(onClick = row.onClick)
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        row.icon,
-                        null,
-                        tint = if (row.accent) scheme.error else scheme.onSurface,
-                        modifier = Modifier.size(24.dp)
-                    )
-                    Spacer(Modifier.width(16.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            row.title,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Medium,
-                            color = if (row.accent) scheme.error else scheme.onSurface
-                        )
-                        Text(
-                            row.subtitle,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = scheme.onSurfaceVariant,
-                            maxLines = 2
-                        )
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    Icon(
-                        Icons.Default.KeyboardArrowRight,
-                        null,
-                        tint = scheme.onSurfaceVariant.copy(alpha = 0.6f),
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-                if (index < rows.lastIndex) {
-                    Box(
-                        Modifier.fillMaxWidth().padding(start = 56.dp, end = 16.dp)
-                            .height(1.dp)
-                            .background(scheme.outlineVariant.copy(alpha = 0.6f))
+        CouiCardListGroup {
+            rows.forEach { row ->
+                item {
+                    CouiArrowPreference(
+                        title = row.title,
+                        summary = row.subtitle,
+                        onClick = row.onClick,
+                        startAction = {
+                            Icon(
+                                row.icon,
+                                null,
+                                tint = if (row.accent) scheme.error else scheme.onSurface,
+                                modifier = Modifier.padding(end = 12.dp)
+                            )
+                        }
                     )
                 }
             }
@@ -6831,7 +6807,7 @@ private fun DownloadDirectoryScreen(settings: BrowserSettings, onSave: (String, 
             externalPath = uri.path?.substringAfterLast(":")?.let { "/storage/emulated/0/$it/" } ?: ""
         }
     }
-    Scaffold(topBar = { AppTopAppBar(title = { Text(stringResource(R.string.s194)) }, navigationIcon = { AppIconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) } }, actions = {
+    AppScaffold(topBar = { AppTopAppBar(title = stringResource(R.string.s194), navigationIcon = { AppIconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) } }, actions = {
         if (!useExternal || externalUri.isNotBlank()) {
             TextButton(onClick = { onSave(if (useExternal) "external" else "internal", externalUri, externalPath) }) { Text(stringResource(R.string.s127)) }
         }
@@ -7245,9 +7221,9 @@ private fun CustomUserAgentScreen(
     var showAddDialog by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<CustomUserAgent?>(null) }
 
-    Scaffold(topBar = {
+    AppScaffold(topBar = {
         AppTopAppBar(
-            title = { Text(stringResource(R.string.s329)) },
+            title = stringResource(R.string.s329),
             navigationIcon = { AppIconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) } },
             actions = { AppIconButton(onClick = { showAddDialog = true }) { Icon(Icons.Default.Add, stringResource(R.string.s061)) } }
         )
@@ -7735,9 +7711,9 @@ private fun DarkReaderConfirmSheet(onConfirm: () -> Unit, onDismiss: () -> Unit)
 private fun DarkReaderPageScreen(viewModel: BrowserViewModel, onBack: () -> Unit) {
     val session by viewModel.darkReaderSession.collectAsState()
     val current = session
-    Scaffold(topBar = {
+    AppScaffold(topBar = {
         AppTopAppBar(
-            title = { Text(stringResource(R.string.toolbox_darkreader)) },
+            title = stringResource(R.string.toolbox_darkreader),
             navigationIcon = {
                 AppIconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) }
             },
@@ -7981,9 +7957,9 @@ private fun StorageScreen(
     // 想看新数字重新进这个页面即可。
     LaunchedEffect(Unit) { refresh() }
 
-    Scaffold(topBar = {
+    AppScaffold(topBar = {
         AppTopAppBar(
-            title = { Text(stringResource(R.string.s228)) },
+            title = stringResource(R.string.s228),
             navigationIcon = { AppIconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) } }
         )
     }) { padding ->
@@ -8319,9 +8295,9 @@ private fun SecuritySettingsScreen(
     onSelectMode: (String) -> Unit,
     onBack: () -> Unit
 ) {
-    Scaffold(topBar = {
+    AppScaffold(topBar = {
         AppTopAppBar(
-            title = { Text(stringResource(R.string.s240)) },
+            title = stringResource(R.string.s240),
             navigationIcon = { AppIconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) } }
         )
     }) { padding ->
@@ -8869,7 +8845,7 @@ private fun SelectionScreen(
     actions: @Composable RowScope.() -> Unit = {},
     content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit
 ) {
-    Scaffold(topBar = { AppTopAppBar(title = { Text(title) }, navigationIcon = { AppIconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) } }, actions = actions) }) { padding -> LazyColumn(Modifier.fillMaxSize().padding(padding), content = content) }
+    AppScaffold(topBar = { AppTopAppBar(title = title, navigationIcon = { AppIconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) } }, actions = actions) }) { padding -> LazyColumn(Modifier.fillMaxSize().padding(padding), content = content) }
 }
 
 @Composable
@@ -9311,10 +9287,10 @@ private fun NetworkDiagnosticsScreen(onBack: () -> Unit) {
     // 进页自动跑一次：用户点进来就是想知道现在通不通
     LaunchedEffect(Unit) { start() }
 
-    Scaffold(
+    AppScaffold(
         topBar = {
             AppTopAppBar(
-                title = { Text(stringResource(R.string.netdiag_title)) },
+                title = stringResource(R.string.netdiag_title),
                 navigationIcon = { AppIconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) } },
                 actions = {
                     if (!running) {
@@ -9973,7 +9949,7 @@ private fun AboutScreen(
         }
     }
 
-    Scaffold(topBar = { AppTopAppBar(title = { Text(stringResource(R.string.s282)) }, navigationIcon = { AppIconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) } }) }) { padding ->
+    AppScaffold(topBar = { AppTopAppBar(title = stringResource(R.string.s282), navigationIcon = { AppIconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) } }) }) { padding ->
         // 条目较多，在窄屏/横屏/大字体下会超出一屏，必须可滚动，否则底部内容点不到
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(horizontal = 16.dp, vertical = 12.dp),
