@@ -27,6 +27,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -92,6 +94,7 @@ import io.github.suqi8.coui.kmp.basic.CardListGroup as CouiCardListGroup
 import io.github.suqi8.coui.kmp.basic.IconButton as CouiIconButton
 import io.github.suqi8.coui.kmp.basic.Scaffold as CouiScaffold
 import io.github.suqi8.coui.kmp.basic.SmallTopAppBar as CouiSmallTopAppBar
+import io.github.suqi8.coui.kmp.overlay.OverlayBottomSheet as CouiOverlayBottomSheet
 import io.github.suqi8.coui.kmp.preference.ArrowPreference as CouiArrowPreference
 import io.github.suqi8.coui.kmp.theme.ColorSchemeMode as CouiColorSchemeMode
 import io.github.suqi8.coui.kmp.theme.COUITheme as CouiTheme
@@ -591,6 +594,50 @@ fun CouiThemeScope(enabled: Boolean, dark: Boolean, content: @Composable () -> U
         CouiTheme(controller = controller, content = content)
     } else {
         content()
+    }
+}
+
+/**
+ * 底部面板：MD3 使用 Material ModalBottomSheet，COUI 使用官方 OverlayBottomSheet。
+ * 参数签名与 ModalBottomSheet 对齐，便于现有调用点无痛切换。
+ */
+@Composable
+fun AppBottomSheet(
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    sheetState: androidx.compose.material3.SheetState? = null,
+    shape: Shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
+    scrimColor: Color = Color.Black.copy(alpha = 0.32f),
+    dragHandle: (@Composable () -> Unit)? = null,
+    sheetGesturesEnabled: Boolean = true,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val resolvedState = sheetState ?: androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    if (LocalCouiStyle.current) {
+        CouiOverlayBottomSheet(
+            show = true,
+            modifier = modifier,
+            onDismissRequest = onDismissRequest,
+            backgroundColor = containerColor,
+            showDragHandle = dragHandle != null,
+            allowDismiss = sheetGesturesEnabled,
+            content = {
+                Column(Modifier.fillMaxWidth(), content = content)
+            }
+        )
+    } else {
+        androidx.compose.material3.ModalBottomSheet(
+            onDismissRequest = onDismissRequest,
+            modifier = modifier,
+            sheetState = resolvedState,
+            shape = shape,
+            containerColor = containerColor,
+            scrimColor = scrimColor,
+            dragHandle = dragHandle,
+            sheetGesturesEnabled = sheetGesturesEnabled,
+            content = content
+        )
     }
 }
 

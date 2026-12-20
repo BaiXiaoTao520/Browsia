@@ -2090,12 +2090,12 @@ private fun HomeMenuSheet(
     val scope = rememberCoroutineScope()
     val run: (() -> Unit) -> Unit = { action ->
         scope.launch {
-            sheetState.hide()
+            runCatching { sheetState.hide() }
             onDismiss()
             action()
         }
     }
-    ModalBottomSheet(
+    AppBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = appSheetShape(),
@@ -3172,7 +3172,7 @@ private fun RecommendationInfoDialog(
             }
         }
     }
-    ModalBottomSheet(
+    AppBottomSheet(
         onDismissRequest = {
             isDismissing = true
             onDismiss()
@@ -3274,7 +3274,7 @@ private fun BrowserNoticeDialog(
             }
         }
     }
-    ModalBottomSheet(
+    AppBottomSheet(
         onDismissRequest = {
             isDismissing = true
             onDismiss()
@@ -3387,7 +3387,7 @@ private fun RecommendationDownloadDialog(
             }
         }
     }
-    ModalBottomSheet(
+    AppBottomSheet(
         onDismissRequest = {
             isDismissing = true
             onDismiss()
@@ -4251,7 +4251,7 @@ private fun BrowserToolboxSheet(
             action()
         }
     }
-    ModalBottomSheet(
+    AppBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = appSheetShape(),
@@ -4340,7 +4340,7 @@ private fun LinkMenuSheet(
             action()
         }
     }
-    ModalBottomSheet(
+    AppBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = appSheetShape(),
@@ -4394,7 +4394,7 @@ private fun SelectionMenuSheet(
             onAction(action)
         }
     }
-    ModalBottomSheet(
+    AppBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = appSheetShape(),
@@ -5196,7 +5196,7 @@ private fun DownloadLogSheet(item: DownloadEntity, onDismiss: () -> Unit) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val configuration = LocalConfiguration.current
     val logText = remember(item, context, configuration) { buildDownloadLog(context, item) }
-    ModalBottomSheet(
+    AppBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = appSheetShape(),
@@ -5335,7 +5335,7 @@ private fun InstallProgressSheet(viewModel: BrowserViewModel) {
     // 安装进行中的面板：安装器是异步的，这里用不确定态进度条表示「正在进行」
     val installing by viewModel.installing.collectAsState()
     installing?.let { attempt ->
-        ModalBottomSheet(
+        AppBottomSheet(
             // 安装进行中不让误触关闭：点外部、下滑都不收起，只留「取消」按钮
             onDismissRequest = {},
             sheetState = rememberModalBottomSheetState(
@@ -5594,7 +5594,7 @@ private fun InstallConfirmSheet(name: String, onConfirm: () -> Unit, onDismiss: 
     val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
-    ModalBottomSheet(
+    AppBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = appSheetShape(),
@@ -5652,7 +5652,7 @@ private fun InstallConfirmSheet(name: String, onConfirm: () -> Unit, onDismiss: 
                     onClick = {
                         scope.launch {
                             try {
-                                sheetState.hide()
+                                runCatching { sheetState.hide() }
                             } catch (cancelled: CancellationException) {
                                 throw cancelled
                             } catch (failure: Exception) {
@@ -6499,7 +6499,7 @@ private fun AppDialog(
     }
     val iconContainer = if (destructive) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer
     val iconTint = if (destructive) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer
-    ModalBottomSheet(
+    AppBottomSheet(
         onDismissRequest = dismiss,
         sheetState = sheetState,
         shape = appSheetShape(),
@@ -6598,7 +6598,7 @@ private fun ConfirmSheet(
     val accent = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
     val accentContainer = if (destructive) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer
     val onAccentContainer = if (destructive) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer
-    ModalBottomSheet(
+    AppBottomSheet(
         onDismissRequest = dismiss,
         sheetState = sheetState,
         shape = appSheetShape(),
@@ -6712,7 +6712,7 @@ private fun FormSheet(
             onDismiss()
         }
     }
-    ModalBottomSheet(
+    AppBottomSheet(
         onDismissRequest = dismiss,
         sheetState = sheetState,
         shape = appSheetShape(),
@@ -7527,7 +7527,7 @@ private fun RootInstallConfirmSheet(onConfirm: () -> Unit, onDismiss: () -> Unit
             remaining -= 1
         }
     }
-    ModalBottomSheet(
+    AppBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = appSheetShape(),
@@ -7630,7 +7630,7 @@ private fun DarkReaderConfirmSheet(onConfirm: () -> Unit, onDismiss: () -> Unit)
             remaining -= 1
         }
     }
-    ModalBottomSheet(
+    AppBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = appSheetShape(),
@@ -8914,7 +8914,7 @@ private fun LanguageSheet(
         Triple(AppLocale.EN, stringResource(R.string.settings_language_en), Icons.Rounded.Language)
     )
 
-    ModalBottomSheet(
+    AppBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         // 只圆角上两角：面板从底边升起、底边贴屏幕，底部不需要圆角
@@ -9081,7 +9081,7 @@ private fun AdvancedSettingsScreen(onDebug: () -> Unit, onBack: () -> Unit) {
                 showLinkDiagnostics = false
             }
         }
-        ModalBottomSheet(
+        AppBottomSheet(
             onDismissRequest = { showLinkDiagnostics = false },
             sheetState = sheetState,
             shape = appSheetShape(),
@@ -10126,7 +10126,7 @@ private fun AboutScreen(
                 dismissContributors()
             }
         }
-        ModalBottomSheet(
+        AppBottomSheet(
             onDismissRequest = dismissContributors,
             sheetState = sheetState,
             shape = appSheetShape(),
@@ -10235,7 +10235,7 @@ private fun ChoicePromptSheet(
             onResult(result)
         }
     }
-    ModalBottomSheet(
+    AppBottomSheet(
         onDismissRequest = { finish(null) },
         sheetState = sheetState,
         shape = appSheetShape(),
@@ -10342,7 +10342,7 @@ private fun AlertPromptSheet(
             onResult(ok, text)
         }
     }
-    ModalBottomSheet(
+    AppBottomSheet(
         onDismissRequest = { finish(false, null) },
         sheetState = sheetState,
         shape = appSheetShape(),
@@ -10440,7 +10440,7 @@ private fun SponsorSheet(
             onDismiss()
         }
     }
-    ModalBottomSheet(
+    AppBottomSheet(
         onDismissRequest = dismiss,
         sheetState = sheetState,
         shape = appSheetShape(),
@@ -10618,7 +10618,7 @@ private fun UpdateSettingsSheet(
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(
+    AppBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = appSheetShape(),
@@ -10810,7 +10810,7 @@ private fun SponsorDialog(onDismiss: () -> Unit) {
             onDismiss()
         }
     }
-    ModalBottomSheet(
+    AppBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = appSheetShape(),
@@ -10998,7 +10998,7 @@ private fun UpdateBetaIntroDialog(release: ReleaseInfo, onDismiss: () -> Unit) {
     }
     // 预发布常常没上传 assets 直链，退到该版本的 tag 页面，至少让用户能自己点开
     val target = release.downloadUrl.ifBlank { "https://github.com/BaiXiaoTao520/Browsia/releases/tag/v${release.version}" }
-    ModalBottomSheet(
+    AppBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = appSheetShape(),
@@ -11094,7 +11094,7 @@ private fun UpdateIntroDialog(
     }
     // 改为底部面板：与语言选择保持一致，四角圆角、带拖拽小横条、
     // 高度按内容自适应（更新日志限高、内部可滚动），不再弹一个满屏对话框。
-    ModalBottomSheet(
+    AppBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         // 只圆角上两角，底边贴屏幕不加圆角
