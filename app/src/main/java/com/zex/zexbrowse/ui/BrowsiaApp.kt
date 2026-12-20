@@ -567,45 +567,24 @@ private fun IncognitoHomeScreen(
             Spacer(Modifier.height(32.dp))
 
             // 搜索入口：在无痕环境下直接搜，结果落在无痕标签里
-            OutlinedTextField(
+            AppSearchField(
                 value = query,
                 onValueChange = { query = it },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                onSearch = { if (query.isNotBlank()) onSearch(query.trim()) },
+                modifier = Modifier.fillMaxWidth()
                     .onGloballyPositioned { coords ->
                         val pos = coords.positionInRoot()
                         searchTopPx = pos.y
                         searchBottomPx = pos.y + coords.size.height
-                        // 聚焦时用于滚动定位，仍需一个整数偏移
                         searchTop = pos.y.toInt()
                     }
                     .onFocusChanged { focus ->
                         searchFocused = focus.isFocused
-                        // 聚焦时主动把输入框滚到可视区：键盘弹出后页面高度会缩，
-                        // 不滚上去的话输入框会被压在键盘下方。
-                        // 仅在已测量出位置时滚动，避免首帧 searchTop=0 把页面跳回顶部
                         if (focus.isFocused && searchTop > 0) {
                             scope.launch { scrollState.animateScrollTo(searchTop) }
                         }
                     },
-                placeholder = {
-                    Text(stringResource(R.string.incognito_search_hint), color = Color(0xFFA896C8))
-                },
-                singleLine = true,
-                shape = RoundedCornerShape(28.dp),
-                leadingIcon = { AppIcon(Icons.Default.Search, null, tint = Color(0xFFB49BE8)) },
-                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = androidx.compose.foundation.text.KeyboardActions(
-                    onSearch = { if (query.isNotBlank()) onSearch(query.trim()) }
-                ),
-                colors = OutlinedTextFieldDefaults.colors(
-                    unfocusedBorderColor = Color(0xFF5B4A80),
-                    focusedBorderColor = Color(0xFFB49BE8),
-                    unfocusedContainerColor = Color(0xFF352550),
-                    focusedContainerColor = Color(0xFF352550),
-                    cursorColor = Color(0xFFD6C4FF),
-                    focusedTextColor = Color.White,
-                    unfocusedTextColor = Color.White
-                )
+                label = stringResource(R.string.incognito_search_hint)
             )
 
             Spacer(Modifier.height(20.dp))
@@ -2386,20 +2365,35 @@ private fun HomeScreen(settings: BrowserSettings, searchHistory: List<String>, o
 
             // 搜索框：毛玻璃卡片样式（半透明底 + 描边 + 聚焦发光环）。
             // 点击输入框之外的任意位置会先清掉焦点，光晕随之熄灭。
-            AddressInput(
-                value = query,
-                onValueChange = { query = it },
-                onSubmit = { onOpen(query) },
-                searchHistory = searchHistory,
-                onRemoveHistory = onRemoveSearchHistory,
-                onSearchFocusChange = { searchFocused = it },
-                modifier = Modifier.padding(top = 18.dp)
-                    .onGloballyPositioned { coords ->
-                        val pos = coords.positionInRoot()
-                        searchTop = pos.y
-                        searchBottom = pos.y + coords.size.height
-                    }
-            )
+            if (LocalCouiStyle.current) {
+                AppSearchField(
+                    value = query,
+                    onValueChange = { query = it },
+                    onSearch = { if (query.isNotBlank()) onOpen(query) },
+                    label = stringResource(R.string.s091),
+                    modifier = Modifier.padding(top = 18.dp)
+                        .onGloballyPositioned { coords ->
+                            val pos = coords.positionInRoot()
+                            searchTop = pos.y
+                            searchBottom = pos.y + coords.size.height
+                        }
+                )
+            } else {
+                AddressInput(
+                    value = query,
+                    onValueChange = { query = it },
+                    onSubmit = { onOpen(query) },
+                    searchHistory = searchHistory,
+                    onRemoveHistory = onRemoveSearchHistory,
+                    onSearchFocusChange = { searchFocused = it },
+                    modifier = Modifier.padding(top = 18.dp)
+                        .onGloballyPositioned { coords ->
+                            val pos = coords.positionInRoot()
+                            searchTop = pos.y
+                            searchBottom = pos.y + coords.size.height
+                        }
+                )
+            }
 
             Spacer(Modifier.height(20.dp))
             AppRecommendationEntry(vibrant = vibrant, onClick = onAppRecommendations)
@@ -6194,19 +6188,13 @@ private fun SettingsScreen(
                             searchBottom = pos.y + coords.size.height
                         }
                 ) {
-                AppTextField(
+                AppSearchField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
+                    onSearch = {},
                     modifier = Modifier.fillMaxWidth()
                         .onFocusChanged { searchFocused = it.isFocused },
-                    label = stringResource(R.string.s302),
-                    singleLine = true,
-                    leadingIcon = { AppIcon(Icons.Default.Search, stringResource(R.string.s214)) },
-                    trailingIcon = {
-                        if (searchQuery.isNotEmpty()) {
-                            AppIconButton(onClick = { searchQuery = "" }) { AppIcon(appCloseIcon(), stringResource(R.string.s092)) }
-                        }
-                    }
+                    label = stringResource(R.string.s302)
                 )
                 }
             }
