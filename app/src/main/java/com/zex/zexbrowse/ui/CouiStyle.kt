@@ -49,6 +49,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Button as MaterialButton
@@ -99,8 +100,10 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.text.font.FontWeight
@@ -109,9 +112,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.suqi8.coui.kmp.basic.COUIScrollBehavior
+import io.github.suqi8.coui.kmp.basic.ScrollBehavior
 import io.github.suqi8.coui.kmp.basic.Card as CouiCard
 import io.github.suqi8.coui.kmp.basic.CardListGroup as CouiCardListGroup
 import io.github.suqi8.coui.kmp.blur.Backdrop
+import io.github.suqi8.coui.kmp.blur.LayerBackdrop
 import io.github.suqi8.coui.kmp.blur.MaterialBlendMode
 import io.github.suqi8.coui.kmp.blur.MaterialBlurStyle
 import io.github.suqi8.coui.kmp.blur.TopAppBarGlow
@@ -193,7 +199,10 @@ internal val LocalCouiStyle = staticCompositionLocalOf { false }
 internal val LocalAppDark = staticCompositionLocalOf { false }
 
 /** COUI 页面录制层：供顶栏材质模糊、弹窗与底部面板共享背景源。 */
-internal val LocalCouiBackdrop = staticCompositionLocalOf<Backdrop?> { null }
+internal val LocalCouiBackdrop = staticCompositionLocalOf<LayerBackdrop?> { null }
+
+/** 当前 COUI 页面的滚动行为：顶栏光晕与折叠随列表滚动联动。 */
+internal val LocalCouiScrollBehavior = staticCompositionLocalOf<ScrollBehavior?> { null }
 
 private class CouiBackdropProvider(private val backdrop: Backdrop) : MaterialBackdropProvider {
     override fun materialBackdrop(spec: MaterialBackdropSpec, shape: Shape): Modifier =
@@ -790,6 +799,8 @@ fun AppOutlinedButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    border: BorderStroke? = null,
+    colors: MaterialButtonColors = MaterialButtonDefaults.outlinedButtonColors(),
     content: @Composable RowScope.() -> Unit
 ) {
     if (LocalCouiStyle.current) {
@@ -797,11 +808,23 @@ fun AppOutlinedButton(
             onClick = onClick,
             modifier = modifier,
             enabled = enabled,
-            colors = CouiButtonDefaults.buttonColors(),
+            colors = CouiButtonDefaults.buttonColors(
+                color = colors.containerColor,
+                disabledColor = colors.disabledContainerColor,
+                contentColor = colors.contentColor,
+                disabledContentColor = colors.disabledContentColor
+            ),
             content = content
         )
     } else {
-        MaterialOutlinedButton(onClick = onClick, modifier = modifier, enabled = enabled, content = content)
+        MaterialOutlinedButton(
+            onClick = onClick,
+            modifier = modifier,
+            enabled = enabled,
+            border = border ?: MaterialButtonDefaults.outlinedButtonBorder(enabled),
+            colors = colors,
+            content = content
+        )
     }
 }
 
@@ -811,6 +834,7 @@ fun AppTextButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
     content: @Composable RowScope.() -> Unit
 ) {
     if (LocalCouiStyle.current) {
@@ -819,7 +843,7 @@ fun AppTextButton(
             modifier = modifier,
             enabled = enabled,
             minWidth = 0.dp,
-            insideMargin = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+            insideMargin = contentPadding,
             colors = CouiButtonDefaults.buttonColors(
                 color = Color.Transparent,
                 disabledColor = Color.Transparent,
@@ -829,7 +853,13 @@ fun AppTextButton(
             content = content
         )
     } else {
-        MaterialTextButton(onClick = onClick, modifier = modifier, enabled = enabled, content = content)
+        MaterialTextButton(
+            onClick = onClick,
+            modifier = modifier,
+            enabled = enabled,
+            contentPadding = contentPadding,
+            content = content
+        )
     }
 }
 
@@ -932,13 +962,13 @@ fun AppBottomSheet(
 ) {
     val resolvedState = sheetState ?: androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
     if (LocalCouiStyle.current) {
-        CouiOverlayDialog(
+        CouiOverlayBottomSheet(
             show = true,
             onDismissRequest = onDismissRequest,
-            customContent = {
+            showDragHandle = dragHandle != null,
+            content = {
                 Column(Modifier.fillMaxWidth(), content = content)
-            },
-            content = {}
+            }
         )
     } else {
         androidx.compose.material3.ModalBottomSheet(
@@ -965,24 +995,42 @@ fun AppScaffold(
     content: @Composable (PaddingValues) -> Unit
 ) {
     if (LocalCouiStyle.current) {
-        val backdrop = rememberLayerBackdrop(backgroundColor = CouiTheme.colorScheme.backgroundWithCard)
-        val blurProvider = remember(backdrop) { CouiBlurProvider(backdrop) }
-        val backdropProvider = remember(backdrop) { CouiBackdropProvider(backdrop) }
+        val backdrop = rememberPageBackdropCompat()
+        val blurProvider = remember(backdrop) { backdrop?.let { CouiBlurProvider(it) } }
+        val backdropProvider = remember(backdrop) { backdrop?.let { CouiBackdropProvider(it) } }
+        val scrollBehavior = COUIScrollBehavior()
         CompositionLocalProvider(
+            LocalCouiScrollBehavior provides scrollBehavior,
             LocalCouiBackdrop provides backdrop,
             LocalPopupMaterialBlur provides blurProvider,
-            LocalPanelMaterialBlur provides blurProvider,
-            LocalMaterialBackdrop provides backdropProvider
+            LocalPanelMaterialBlur provides blurProvider
         ) {
             CouiScaffold(
                 topBar = {
-                    CompositionLocalProvider(LocalCouiBackdrop provides backdrop) { topBar() }
+                    CompositionLocalProvider(
+                        LocalCouiScrollBehavior provides scrollBehavior,
+                        LocalCouiBackdrop provides backdrop
+                    ) { topBar() }
                 },
-                bottomBar = bottomBar,
+                bottomBar = {
+                    CompositionLocalProvider(
+                        LocalCouiBackdrop provides backdrop,
+                        LocalMaterialBackdrop provides backdropProvider
+                    ) { bottomBar() }
+                },
                 contentWindowInsets = contentWindowInsets,
-                floatingActionButton = floatingActionButton,
+                floatingActionButton = {
+                    CompositionLocalProvider(
+                        LocalCouiBackdrop provides backdrop,
+                        LocalMaterialBackdrop provides backdropProvider
+                    ) { floatingActionButton() }
+                },
                 content = { padding ->
-                    Box(Modifier.fillMaxSize().layerBackdrop(backdrop)) { content(padding) }
+                    Box(
+                        Modifier.fillMaxSize()
+                            .nestedScroll(scrollBehavior.nestedScrollConnection)
+                            .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)
+                    ) { content(padding) }
                 }
             )
         }
@@ -1011,12 +1059,13 @@ fun AppTopAppBar(
         return
     }
     val backdrop = LocalCouiBackdrop.current
+    val scrollBehavior = LocalCouiScrollBehavior.current
     val dark = LocalAppDark.current
     val glow: (@Composable BoxScope.() -> Unit)? = if (backdrop != null) {
         {
             TopAppBarGlow(
                 backdrop = backdrop,
-                scrollOffsetPx = { 1000f },
+                scrollOffsetPx = { scrollBehavior?.state?.glowScrollOffsetPx ?: 0f },
                 isDark = dark,
                 baseColor = CouiTheme.colorScheme.backgroundWithCard,
                 enabled = true
@@ -1028,6 +1077,7 @@ fun AppTopAppBar(
         navigationIcon = navigationIcon,
         actions = actions,
         color = if (glow != null) Color.Transparent else CouiTheme.colorScheme.backgroundWithCard,
+        scrollBehavior = scrollBehavior,
         showDivider = false,
         glow = glow
     )
@@ -1037,20 +1087,29 @@ fun AppTopAppBar(
 @Composable
 fun CouiRootScaffold(enabled: Boolean, content: @Composable () -> Unit) {
     if (enabled) {
-        val backdrop = rememberLayerBackdrop(backgroundColor = CouiTheme.colorScheme.backgroundWithCard)
-        val blurProvider = remember(backdrop) { CouiBlurProvider(backdrop) }
-        val backdropProvider = remember(backdrop) { CouiBackdropProvider(backdrop) }
+        val backdrop = rememberPageBackdropCompat()
+        val blurProvider = remember(backdrop) { backdrop?.let { CouiBlurProvider(it) } }
         CompositionLocalProvider(
             LocalCouiBackdrop provides backdrop,
             LocalPopupMaterialBlur provides blurProvider,
-            LocalPanelMaterialBlur provides blurProvider,
-            LocalMaterialBackdrop provides backdropProvider
+            LocalPanelMaterialBlur provides blurProvider
         ) {
             CouiScaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0)) {
-                Box(Modifier.fillMaxSize().layerBackdrop(backdrop)) { content() }
+                Box(
+                    Modifier.fillMaxSize()
+                        .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)
+                ) { content() }
             }
         }
     } else {
         content()
     }
+}
+
+/** 仅在运行时着色器可用时录制页面背景；否则返回 null，保留 COUI 的不透明回退。 */
+@Composable
+private fun rememberPageBackdropCompat(): LayerBackdrop? {
+    val supported = remember { isRuntimeShaderSupported() }
+    if (!supported) return null
+    return rememberLayerBackdrop(backgroundColor = CouiTheme.colorScheme.backgroundWithCard)
 }

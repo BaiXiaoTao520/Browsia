@@ -27,6 +27,20 @@ import io.github.suqi8.coui.kmp.layout.DialogButtonBarAction as CouiDialogButton
 import io.github.suqi8.coui.kmp.basic.Card as CouiCard
 import io.github.suqi8.coui.kmp.basic.CardListGroup as CouiCardListGroup
 import io.github.suqi8.coui.kmp.preference.ArrowPreference as CouiArrowPreference
+import io.github.suqi8.coui.kmp.basic.TopAppBar as CouiTopAppBar
+import io.github.suqi8.coui.kmp.basic.TopAppBarSearchBar as CouiTopAppBarSearchBar
+import io.github.suqi8.coui.kmp.basic.rememberTopAppBarSearchState
+import io.github.suqi8.coui.kmp.basic.topAppBarSearchContent
+import io.github.suqi8.coui.kmp.basic.topAppBarSearchResults
+import io.github.suqi8.coui.kmp.basic.EmptyState as CouiEmptyState
+import io.github.suqi8.coui.kmp.basic.VerticalScrollBar as CouiVerticalScrollBar
+import io.github.suqi8.coui.kmp.basic.rememberScrollBarAdapter
+import io.github.suqi8.coui.kmp.blur.TopAppBarGlow
+import io.github.suqi8.coui.kmp.interfaces.ExperimentalScrollBarApi
+import io.github.suqi8.coui.kmp.theme.COUITheme as CouiTheme
+import io.github.suqi8.coui.kmp.utils.overScrollVertical
+import io.github.suqi8.coui.kmp.utils.rememberCOUIFlingBehavior
+import io.github.suqi8.coui.kmp.utils.scrollEndHaptic
 import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
@@ -76,6 +90,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -99,6 +114,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -267,6 +283,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
@@ -3286,7 +3303,7 @@ private fun RecommendationInfoDialog(
                     Text(stringResource(R.string.s071))
                 }
                 AppButton(onClick = {
-                    if (isDismissing) return@Button
+                    if (isDismissing) return@AppButton
                     onDownload()
                 }, modifier = Modifier.weight(1f)) {
                     AppIcon(if (app.isApk) Icons.Default.Download else Icons.Default.Language, null, modifier = Modifier.size(18.dp))
@@ -3366,7 +3383,7 @@ private fun BrowserNoticeDialog(
                     Text(stringResource(R.string.s071))
                 }
                 AppButton(onClick = {
-                    if (isDismissing) return@Button
+                    if (isDismissing) return@AppButton
                     onOpen()
                 }, modifier = Modifier.weight(1f)) {
                     AppIcon(Icons.Default.Language, null, modifier = Modifier.size(18.dp))
@@ -3490,7 +3507,7 @@ private fun RecommendationDownloadDialog(
                         Text(stringResource(R.string.btn_close))
                     }
                     AppButton(onClick = {
-                        if (isDismissing) return@Button
+                        if (isDismissing) return@AppButton
                         onInstall()
                     }, modifier = Modifier.weight(1f)) {
                         AppIcon(Icons.Default.OpenInNew, null, modifier = Modifier.size(18.dp))
@@ -3499,14 +3516,14 @@ private fun RecommendationDownloadDialog(
                     }
                 } else {
                     AppOutlinedButton(onClick = {
-                        if (isDismissing) return@OutlinedButton
+                        if (isDismissing) return@AppOutlinedButton
                         isDismissing = true
                         onCancel()
                     }, modifier = Modifier.weight(1f)) {
                         Text(stringResource(R.string.s078))
                     }
                     AppButton(onClick = {
-                        if (isDismissing) return@Button
+                        if (isDismissing) return@AppButton
                         isDismissing = true
                         onDismiss()
                     }, modifier = Modifier.weight(1f)) {
@@ -6150,10 +6167,16 @@ private fun SettingsScreen(
         }
     }
     val couiStyleActive = LocalCouiStyle.current
-    val couiRows = if (searchQuery.isBlank()) {
-        entries.map { CouiSettingsRowData(it.title, it.subtitle, it.icon, it.accent, it.onClick) }
-    } else {
-        filtered.map { CouiSettingsRowData(it.title, it.subtitle ?: stringResource(it.group.labelRes), it.group.icon, it.accent, it.onClick) }
+    if (couiStyleActive) {
+        CouiSettingsScreen(
+            searchQuery = searchQuery,
+            onSearchQueryChange = { searchQuery = it },
+            rows = entries.map { CouiSettingsRowData(it.title, it.subtitle, it.icon, it.accent, it.onClick) },
+            resultRows = filtered.map { CouiSettingsRowData(it.title, it.subtitle ?: stringResource(it.group.labelRes), it.group.icon, it.accent, it.onClick) },
+            emptyText = stringResource(R.string.s303),
+            onBack = onBack
+        )
+        return
     }
     Box(
         Modifier.fillMaxSize()
@@ -6198,20 +6221,7 @@ private fun SettingsScreen(
                 )
                 }
             }
-            if (couiStyleActive) {
-                if (searchQuery.isNotBlank() && couiRows.isEmpty()) {
-                    item {
-                        Text(
-                            stringResource(R.string.s303),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 32.dp)
-                        )
-                    }
-                } else if (couiRows.isNotEmpty()) {
-                    item { CouiSettingsGroup(couiRows) }
-                }
-            } else if (searchQuery.isBlank()) {
+            if (searchQuery.isBlank()) {
                 // 默认展示入口卡片
                 entries.forEachIndexed { index, entry ->
                     item {
@@ -6276,12 +6286,121 @@ private data class CouiSettingsRowData(
     val onClick: () -> Unit
 )
 
+/**
+ * COUI 官方设置页：TopAppBar 折叠大标题 + 与顶栏联动的 TopAppBarSearchBar。
+ * 搜索进入时页面淡出、结果列表淡入；结果与内容各自持有列表状态。
+ */
+@OptIn(ExperimentalScrollBarApi::class)
+@Composable
+private fun CouiSettingsScreen(
+    searchQuery: String,
+    onSearchQueryChange: (String) -> Unit,
+    rows: List<CouiSettingsRowData>,
+    resultRows: List<CouiSettingsRowData>,
+    emptyText: String,
+    onBack: () -> Unit
+) {
+    var searching by rememberSaveable { mutableStateOf(false) }
+    val searchState = rememberTopAppBarSearchState(active = searching)
+    val pageListState = rememberLazyListState()
+    val colors = CouiTheme.colorScheme
+    AppScaffold(
+        topBar = {
+            val backdrop = LocalCouiBackdrop.current
+            val scrollBehavior = LocalCouiScrollBehavior.current
+            val glow: (@Composable BoxScope.() -> Unit)? = if (backdrop != null) {
+                {
+                    TopAppBarGlow(
+                        backdrop = backdrop,
+                        scrollOffsetPx = { scrollBehavior?.state?.glowScrollOffsetPx ?: 0f },
+                        isDark = colors.isDark,
+                        baseColor = colors.backgroundWithCard,
+                        enabled = true
+                    )
+                }
+            } else null
+            CouiTopAppBar(
+                title = stringResource(R.string.s059),
+                color = if (glow != null) Color.Transparent else colors.backgroundWithCard,
+                scrollBehavior = scrollBehavior,
+                expandedHeight = 116.dp,
+                largeTitleFontSize = 40.sp,
+                titlePadding = 24.dp,
+                largeTitleBottomMargin = 18.dp,
+                fadeLargeTitleOnCollapse = true,
+                searchState = searchState,
+                glow = glow,
+                navigationIcon = {
+                    AppIconButton(onClick = onBack) {
+                        AppIcon(appBackIcon(), stringResource(R.string.s063))
+                    }
+                },
+                bottomContent = {
+                    CouiTopAppBarSearchBar(
+                        query = searchQuery,
+                        onQueryChange = onSearchQueryChange,
+                        expanded = searching,
+                        onExpandedChange = {
+                            searching = it
+                            if (!it) onSearchQueryChange("")
+                        },
+                        cancelText = stringResource(R.string.s071),
+                        label = stringResource(R.string.s302)
+                    )
+                }
+            )
+        }
+    ) { padding ->
+        Box(Modifier.fillMaxSize()) {
+            if (searchState.isContentVisible) {
+                LazyColumn(
+                    state = pageListState,
+                    modifier = Modifier.fillMaxSize()
+                        .scrollEndHaptic()
+                        .overScrollVertical()
+                        .topAppBarSearchContent(searchState),
+                    contentPadding = padding,
+                    flingBehavior = rememberCOUIFlingBehavior()
+                ) {
+                    item { CouiSettingsGroup(rows) }
+                }
+                CouiVerticalScrollBar(
+                    adapter = rememberScrollBarAdapter(pageListState),
+                    modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
+                    trackPadding = padding
+                )
+            }
+            if (searchState.isResultsVisible) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize()
+                        .scrollEndHaptic()
+                        .overScrollVertical()
+                        .topAppBarSearchResults(searchState),
+                    contentPadding = padding,
+                    flingBehavior = rememberCOUIFlingBehavior()
+                ) {
+                    if (resultRows.isEmpty()) {
+                        item {
+                            CouiEmptyState(
+                                title = emptyText,
+                                modifier = Modifier.fillMaxWidth().padding(top = 48.dp)
+                            )
+                        }
+                    } else {
+                        item { CouiSettingsGroup(resultRows) }
+                    }
+                }
+            }
+        }
+    }
+}
+
 /** COUI 风格设置分组：单张平滑圆角卡片 + 行间细分隔线（对应 Card + CardListGroup）。 */
 @Composable
 private fun CouiSettingsGroup(rows: List<CouiSettingsRowData>) {
-    val scheme = MaterialTheme.colorScheme
+    val scheme = CouiTheme.colorScheme
     CouiCard(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp)
     ) {
         CouiCardListGroup {
             rows.forEach { row ->
@@ -6294,7 +6413,8 @@ private fun CouiSettingsGroup(rows: List<CouiSettingsRowData>) {
                             AppIcon(
                                 row.icon,
                                 null,
-                                tint = if (row.accent) scheme.error else scheme.onSurface
+                                tint = if (row.accent) scheme.error else scheme.primary,
+                                modifier = Modifier.size(24.dp)
                             )
                         }
                     )
@@ -6309,7 +6429,7 @@ private fun CouiPreferenceCard(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
-    CouiCard(modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+    CouiCard(modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
         CouiCardListGroup {
             item { content() }
         }
@@ -6324,14 +6444,14 @@ private fun CouiPreferenceCard(
  */@Composable
 private fun SettingsEntry(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit, horizontalPadding: androidx.compose.ui.unit.Dp = 10.dp, accent: Boolean = false, colorIndex: Int = 0, enabled: Boolean = true) {
     if (LocalCouiStyle.current) {
-        val tint = if (accent) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
-        CouiPreferenceCard(Modifier.padding(vertical = 1.dp)) {
+        val tint = if (accent) CouiTheme.colorScheme.error else CouiTheme.colorScheme.primary
+        CouiPreferenceCard() {
             CouiArrowPreference(
                 title = title,
                 summary = subtitle,
                 onClick = onClick,
                 enabled = enabled,
-                startAction = { AppIcon(icon, null, tint = tint) }
+                startAction = { AppIcon(icon, null, tint = tint, modifier = Modifier.size(24.dp)) }
             )
         }
         return
@@ -6416,7 +6536,7 @@ private fun SettingsEntryWithPainter(
     enabled: Boolean = true
 ) {
     if (LocalCouiStyle.current) {
-        CouiPreferenceCard(Modifier.padding(vertical = 1.dp)) {
+        CouiPreferenceCard() {
             CouiArrowPreference(
                 title = title,
                 summary = subtitle,
@@ -7193,7 +7313,7 @@ private fun CustomSearchEngineRow(
     var menuExpanded by remember(engine) { mutableStateOf(false) }
     if (LocalCouiStyle.current) {
         Box {
-            CouiPreferenceCard(Modifier.padding(vertical = 1.dp)) {
+            CouiPreferenceCard() {
                 CouiBasicComponent(
                     title = engine.title,
                     summary = engine.url,
@@ -7552,7 +7672,7 @@ private fun CustomUserAgentRow(agent: CustomUserAgent, selected: Boolean, onSele
     var menuExpanded by remember { mutableStateOf(false) }
     if (LocalCouiStyle.current) {
         Box {
-            CouiPreferenceCard(Modifier.padding(vertical = 1.dp)) {
+            CouiPreferenceCard() {
                 CouiBasicComponent(
                     title = agent.title,
                     summary = agent.ua,
@@ -8417,7 +8537,7 @@ private fun StorageScreen(
                                 }
                             }
                         )
-                        HorizontalDivider(modifier = Modifier.padding(start = 68.dp, end = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                        if (!LocalCouiStyle.current) HorizontalDivider(modifier = Modifier.padding(start = 68.dp, end = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                         StorageRow(
                             label = stringResource(R.string.storage_downloads),
                             value = formatSize(context, current.downloads),
@@ -8431,7 +8551,7 @@ private fun StorageScreen(
                                 }
                             }
                         )
-                        HorizontalDivider(modifier = Modifier.padding(start = 68.dp, end = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                        if (!LocalCouiStyle.current) HorizontalDivider(modifier = Modifier.padding(start = 68.dp, end = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                         StorageRow(
                             label = stringResource(R.string.storage_other_data),
                             value = formatSize(context, current.appData),
@@ -8541,6 +8661,7 @@ private fun HttpsOnlyScreen(
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
+    val coui = LocalCouiStyle.current
     SelectionScreen("HTTPS-Only", onBack) {
         item {
             SwitchRow(
@@ -8551,7 +8672,7 @@ private fun HttpsOnlyScreen(
                 leading = Icons.Rounded.Lock
             )
         }
-        item { HorizontalDivider() }
+        if (!coui) item { HorizontalDivider() }
         item {
             SecurityModeOption(
                 title = stringResource(R.string.s358),
@@ -9155,7 +9276,7 @@ private fun SelectionScreen(
 @Composable
 private fun ChoiceItem(title: String, selected: Boolean, onClick: () -> Unit) {
     if (LocalCouiStyle.current) {
-        CouiPreferenceCard(Modifier.padding(vertical = 1.dp)) {
+        CouiPreferenceCard() {
             CouiBasicComponent(
                 title = title,
                 selected = selected,
@@ -9480,6 +9601,7 @@ private fun DebugScreen(
 
     var showCrashLog by remember { mutableStateOf(false) }
 
+    val coui = LocalCouiStyle.current
     SelectionScreen(stringResource(R.string.debug_title), onBack) {
         item { DebugSectionHeader(stringResource(R.string.debug_info_title)) }
         items.forEach { item ->
@@ -9532,7 +9654,7 @@ private fun DebugScreen(
             }
         }
 
-        item { HorizontalDivider() }
+        if (!coui) item { HorizontalDivider() }
         item {
             ListItem(
                 headlineContent = { Text(stringResource(R.string.debug_exit_title)) },
@@ -9776,7 +9898,7 @@ private fun ThemeSettingCard(
 ) {
     if (LocalCouiStyle.current) {
         val selectedIndex = options.indexOfFirst { it.first == current }.coerceAtLeast(0)
-        CouiPreferenceCard(Modifier.padding(vertical = 1.dp)) {
+        CouiPreferenceCard() {
             CouiOverlayDropdownPreference(
                 items = options.map { it.second },
                 selectedIndex = selectedIndex,
@@ -9970,7 +10092,7 @@ private fun SettingsInfoCard(
     colorIndex: Int = 0
 ) {
     if (LocalCouiStyle.current) {
-        CouiPreferenceCard(Modifier.padding(vertical = 1.dp)) {
+        CouiPreferenceCard() {
             CouiBasicComponent(
                 title = title,
                 summary = subtitle,
@@ -10036,7 +10158,7 @@ private fun SettingsNavCard(
     colorIndex: Int = 0
 ) {
     if (LocalCouiStyle.current) {
-        CouiPreferenceCard(Modifier.padding(vertical = 1.dp)) {
+        CouiPreferenceCard() {
             CouiArrowPreference(
                 title = title,
                 summary = subtitle,
@@ -10104,7 +10226,7 @@ private fun SettingsNavCard(
 @Composable
 private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit, leading: androidx.compose.ui.graphics.vector.ImageVector? = null) {
     if (LocalCouiStyle.current) {
-        CouiPreferenceCard(Modifier.padding(vertical = 1.dp)) {
+        CouiPreferenceCard() {
             CouiSwitchPreference(
                 checked = checked,
                 onCheckedChange = onCheckedChange,
