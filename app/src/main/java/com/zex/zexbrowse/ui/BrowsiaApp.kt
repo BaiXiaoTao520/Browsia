@@ -14,6 +14,10 @@ import io.github.suqi8.coui.kmp.icon.extended.Back
 import io.github.suqi8.coui.kmp.icon.extended.Close
 import io.github.suqi8.coui.kmp.icon.extended.Delete
 import io.github.suqi8.coui.kmp.icon.extended.More
+import io.github.suqi8.coui.kmp.basic.BasicComponent as CouiBasicComponent
+import io.github.suqi8.coui.kmp.preference.SwitchPreference as CouiSwitchPreference
+import io.github.suqi8.coui.kmp.preference.OverlayDropdownPreference as CouiOverlayDropdownPreference
+import io.github.suqi8.coui.kmp.preference.CheckboxPreference as CouiCheckboxPreference
 import io.github.suqi8.coui.kmp.basic.Card as CouiCard
 import io.github.suqi8.coui.kmp.basic.CardListGroup as CouiCardListGroup
 import io.github.suqi8.coui.kmp.preference.ArrowPreference as CouiArrowPreference
@@ -6298,6 +6302,18 @@ private fun CouiSettingsGroup(rows: List<CouiSettingsRowData>) {
     }
 }
 
+@Composable
+private fun CouiPreferenceCard(
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    CouiCard(modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+        CouiCardListGroup {
+            item { content() }
+        }
+    }
+}
+
 /**
  * 设置页合并入口项：带图标小方块背景的卡片。
  *
@@ -6305,6 +6321,19 @@ private fun CouiSettingsGroup(rows: List<CouiSettingsRowData>) {
  * 与实际卡片形状完全一致；若改用 Modifier.clickable，水波纹会溢出圆角边界。
  */@Composable
 private fun SettingsEntry(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit, horizontalPadding: androidx.compose.ui.unit.Dp = 10.dp, accent: Boolean = false, colorIndex: Int = 0, enabled: Boolean = true) {
+    if (LocalCouiStyle.current) {
+        val tint = if (accent) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+        CouiPreferenceCard(Modifier.padding(vertical = 1.dp)) {
+            CouiArrowPreference(
+                title = title,
+                summary = subtitle,
+                onClick = onClick,
+                enabled = enabled,
+                startAction = { Icon(icon, null, tint = tint) }
+            )
+        }
+        return
+    }
     // 缤纷色彩下每个入口图标取不同颜色；accent（如「设为默认浏览器」）保持红色警示色，
     // 因为它表达的是「待办/需注意」而非普通入口
     val (iconBg, iconFg) = if (accent) {
@@ -6384,6 +6413,18 @@ private fun SettingsEntryWithPainter(
     colorIndex: Int = 0,
     enabled: Boolean = true
 ) {
+    if (LocalCouiStyle.current) {
+        CouiPreferenceCard(Modifier.padding(vertical = 1.dp)) {
+            CouiArrowPreference(
+                title = title,
+                summary = subtitle,
+                onClick = onClick,
+                enabled = enabled,
+                startAction = { Icon(painterResource(painterRes), null) }
+            )
+        }
+        return
+    }
     val scheme = MaterialTheme.colorScheme
     val coui = LocalCouiStyle.current
     val iconBg = scheme.surfaceContainerHighest
@@ -6443,6 +6484,16 @@ private fun SettingsEntryWithPainter(
 
 @Composable
 private fun CheckRow(title: String, checked: Boolean, changed: (Boolean) -> Unit) {
+    if (LocalCouiStyle.current) {
+        CouiPreferenceCard {
+            CouiCheckboxPreference(
+                title = title,
+                checked = checked,
+                onCheckedChange = { changed(it) }
+            )
+        }
+        return
+    }
     Row(Modifier.fillMaxWidth().clickable { changed(!checked) }, verticalAlignment = Alignment.CenterVertically) {
         Checkbox(checked = checked, onCheckedChange = changed)
         Text(title)
@@ -6965,6 +7016,24 @@ private fun SearchEngineCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    if (LocalCouiStyle.current) {
+        CouiCard(modifier = modifier.fillMaxWidth()) {
+            CouiCardListGroup {
+                item {
+                    CouiBasicComponent(
+                        title = title,
+                        selected = selected,
+                        onClick = onClick,
+                        startAction = { Icon(painterResource(iconRes), null, tint = Color.Unspecified) },
+                        endIcon = if (selected) {
+                            { Icon(Icons.Default.Check, null) }
+                        } else null
+                    )
+                }
+            }
+        }
+        return
+    }
     val content = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
         else MaterialTheme.colorScheme.onSurface
 
@@ -7198,6 +7267,25 @@ private fun UserAgentCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    if (LocalCouiStyle.current) {
+        CouiCard(modifier = modifier.fillMaxWidth()) {
+            CouiCardListGroup {
+                item {
+                    CouiBasicComponent(
+                        title = title,
+                        summary = subtitle,
+                        selected = selected,
+                        onClick = onClick,
+                        startAction = { Icon(icon, null) },
+                        endIcon = if (selected) {
+                            { Icon(Icons.Default.Check, null) }
+                        } else null
+                    )
+                }
+            }
+        }
+        return
+    }
     val content = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
         else MaterialTheme.colorScheme.onSurface
     Card(
@@ -9489,6 +9577,20 @@ private fun ThemeSettingCard(
     onSelect: (String) -> Unit,
     colorIndex: Int = 0
 ) {
+    if (LocalCouiStyle.current) {
+        val selectedIndex = options.indexOfFirst { it.first == current }.coerceAtLeast(0)
+        CouiPreferenceCard(Modifier.padding(vertical = 1.dp)) {
+            CouiOverlayDropdownPreference(
+                items = options.map { it.second },
+                selectedIndex = selectedIndex,
+                title = title,
+                summary = subtitle,
+                startAction = { Icon(icon, null) },
+                onSelectedIndexChange = { index -> options.getOrNull(index)?.let { onSelect(it.first) } }
+            )
+        }
+        return
+    }
     var expanded by remember { mutableStateOf(false) }
     val scheme = MaterialTheme.colorScheme
     val coui = LocalCouiStyle.current
@@ -9606,6 +9708,21 @@ private fun ColorThemeCard(
 
 @Composable
 private fun UserAgentSelector(mode: String, labels: Map<String, String>, setMode: (String) -> Unit) {
+    if (LocalCouiStyle.current) {
+        val values = labels.keys.toList()
+        val items = values.map { labels[it] ?: it }
+        val selectedIndex = values.indexOf(mode).coerceAtLeast(0)
+        CouiPreferenceCard {
+            CouiOverlayDropdownPreference(
+                items = items,
+                selectedIndex = selectedIndex,
+                title = stringResource(R.string.s219),
+                summary = stringResource(R.string.s392),
+                onSelectedIndexChange = { index -> values.getOrNull(index)?.let(setMode) }
+            )
+        }
+        return
+    }
     var expanded by remember { mutableStateOf(false) }
     ListItem(
         headlineContent = { Text(stringResource(R.string.s219)) },
@@ -9655,6 +9772,16 @@ private fun SettingsInfoCard(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     colorIndex: Int = 0
 ) {
+    if (LocalCouiStyle.current) {
+        CouiPreferenceCard(Modifier.padding(vertical = 1.dp)) {
+            CouiBasicComponent(
+                title = title,
+                summary = subtitle,
+                startAction = { Icon(icon, null) }
+            )
+        }
+        return
+    }
     val (iconBg, iconFg) = cardIconColors(LocalVibrantTheme.current, colorIndex)
     val scheme = MaterialTheme.colorScheme
     val coui = LocalCouiStyle.current
@@ -9711,6 +9838,17 @@ private fun SettingsNavCard(
     onClick: () -> Unit,
     colorIndex: Int = 0
 ) {
+    if (LocalCouiStyle.current) {
+        CouiPreferenceCard(Modifier.padding(vertical = 1.dp)) {
+            CouiArrowPreference(
+                title = title,
+                summary = subtitle,
+                onClick = onClick,
+                startAction = { Icon(icon, null) }
+            )
+        }
+        return
+    }
     val (iconBg, iconFg) = cardIconColors(LocalVibrantTheme.current, colorIndex)
     val scheme = MaterialTheme.colorScheme
     val coui = LocalCouiStyle.current
@@ -9768,6 +9906,20 @@ private fun SettingsNavCard(
 
 @Composable
 private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit, leading: androidx.compose.ui.graphics.vector.ImageVector? = null) {
+    if (LocalCouiStyle.current) {
+        CouiPreferenceCard(Modifier.padding(vertical = 1.dp)) {
+            CouiSwitchPreference(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+                title = title,
+                summary = subtitle,
+                startAction = if (leading != null) {
+                    { Icon(leading, null) }
+                } else null
+            )
+        }
+        return
+    }
     // 卡片式开关行：与设置页入口卡片保持一致的圆角与留白，
     // 不再用裸 ListItem（在卡片页面里显得扁平且分隔不清）
     val (iconBg, iconFg) = cardIconColors(LocalVibrantTheme.current, title.hashCode())
