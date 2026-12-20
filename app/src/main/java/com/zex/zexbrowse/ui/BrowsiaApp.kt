@@ -1495,6 +1495,7 @@ fun BrowsiaApp(incomingUrl: String? = null, incomingUrlSeq: Long = 0L, onIncomin
             LocalAppDark provides useDarkTheme
         ) {
         CouiThemeScope(enabled = couiStyle, dark = useDarkTheme) {
+        CouiRootScaffold(enabled = couiStyle) {
         Surface(color = MaterialTheme.colorScheme.background) {
             Box(Modifier.fillMaxSize()) {
                 // 页面跳转动效：前进时新页从右滑入、旧页向左滑出；后退时相反。
@@ -1640,6 +1641,7 @@ fun BrowsiaApp(incomingUrl: String? = null, incomingUrlSeq: Long = 0L, onIncomin
                     dismissButton = { _ -> TextButton(onClick = { finishMic(false, true) }) { Text(stringResource(R.string.s048)) } }
                 )
             }
+        }
         }
         }
         }
@@ -4616,19 +4618,24 @@ private fun BrowserScreen(
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
         topBar = {
             Column(Modifier.fillMaxWidth()) {
+                val couiTopBar = LocalCouiStyle.current
+                val topBarBackground = when {
+                    incognitoActive -> IncognitoTopBarColor
+                    couiTopBar -> MaterialTheme.colorScheme.background
+                    else -> Color.Transparent
+                }
                 // 状态栏区域：无痕时用与地址栏同一档淡紫，而不是深紫黑，
                 // 否则截图里会出现「深色状态栏 + 浅紫工具栏」的断层
                 Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars)
-                    .background(if (incognitoActive) IncognitoTopBarColor else Color.Transparent))
+                    .background(topBarBackground))
                 Row(
                     Modifier.fillMaxWidth()
-                        .background(if (incognitoActive) IncognitoTopBarColor else Color.Transparent)
-                        // 右侧只留 4dp：三个点按钮自身有 12dp 内边距，
-                        // 视觉上仍与地址栏边缘对齐，同时把宽度让给搜索框
-                        .padding(start = 10.dp, end = 4.dp)
+                        .background(topBarBackground)
+                        // COUI 模式下左右留白加大、右侧按钮向内收，避免顶栏拥挤
+                        .padding(start = if (couiTopBar) 16.dp else 10.dp, end = if (couiTopBar) 16.dp else 4.dp)
                         // 底部留白：地址栏不要贴着网页/加载条，给一条呼吸缝。
                         // 固定 dp 而不是随加载状态变化，所以不会上下跳。
-                        .padding(bottom = 6.dp)
+                        .padding(top = if (couiTopBar) 6.dp else 0.dp, bottom = if (couiTopBar) 8.dp else 6.dp)
                         // 记录地址栏纵向范围，供「点空白处收起输入」判断
                         .onGloballyPositioned { coords ->
                             val pos = coords.positionInRoot()

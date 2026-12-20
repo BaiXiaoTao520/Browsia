@@ -408,7 +408,7 @@ fun couiTypography(): Typography {
     val base = Typography()
     val sans = FontFamily.SansSerif
     return base.copy(
-        headlineMedium = base.headlineMedium.copy(fontFamily = sans, fontSize = 40.sp, lineHeight = 48.sp, fontWeight = FontWeight.Bold),
+        headlineMedium = base.headlineMedium.copy(fontFamily = sans, fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.SemiBold),
         headlineSmall = base.headlineSmall.copy(fontFamily = sans, fontWeight = FontWeight.SemiBold),
         titleLarge = base.titleLarge.copy(fontFamily = sans, fontSize = 18.sp, fontWeight = FontWeight.Medium),
         titleMedium = base.titleMedium.copy(fontFamily = sans, fontSize = 16.sp, fontWeight = FontWeight.Medium),
@@ -577,10 +577,35 @@ fun AppIconButton(
     enabled: Boolean = true,
     content: @Composable () -> Unit
 ) {
-    if (LocalCouiStyle.current) {
-        CouiIconButton(onClick = onClick, modifier = modifier, enabled = enabled, content = content)
-    } else {
+    if (!LocalCouiStyle.current) {
         IconButton(onClick = onClick, modifier = modifier, enabled = enabled, content = content)
+        return
+    }
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.84f else 1f,
+        animationSpec = spring(dampingRatio = 0.32f, stiffness = Spring.StiffnessMediumLow),
+        label = "couiIconPress"
+    )
+    Box(
+        modifier = modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(CircleShape)
+            .background(if (pressed) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f) else Color.Transparent)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface, content = content)
     }
 }
 
@@ -682,24 +707,21 @@ fun AppTopAppBar(
         TopAppBar(title = { Text(title) }, navigationIcon = navigationIcon, actions = actions)
         return
     }
-    val scheme = MaterialTheme.colorScheme
     CouiSmallTopAppBar(
         title = title,
         navigationIcon = navigationIcon,
-        actions = actions,
-        color = Color.Transparent,
-        glow = {
-            Box(
-                Modifier.matchParentSize().background(
-                    Brush.verticalGradient(
-                        listOf(
-                            scheme.background.copy(alpha = 0.98f),
-                            scheme.background.copy(alpha = 0.92f),
-                            scheme.background.copy(alpha = 0.82f)
-                        )
-                    )
-                )
-            )
-        }
+        actions = actions
     )
+}
+
+/** 根级 COUI Scaffold：为全应用提供 Overlay 弹层宿主，避免首页菜单等面板无宿主不显示。 */
+@Composable
+fun CouiRootScaffold(enabled: Boolean, content: @Composable () -> Unit) {
+    if (enabled) {
+        CouiScaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0)) {
+            Box(Modifier.fillMaxSize()) { content() }
+        }
+    } else {
+        content()
+    }
 }
