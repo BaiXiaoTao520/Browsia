@@ -2351,22 +2351,24 @@ private fun HomeScreen(settings: BrowserSettings, searchHistory: List<String>, o
         val midAlpha = if (vibrant) 0.26f else 0.45f
         val lowAlpha = if (vibrant) 0.14f else 0.22f
         val tailAlpha = if (vibrant) 0.05f else 0.06f
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(
-                    // 必须用连续多段 colorStops 一路衰减到 surface，
-                    // 中途不能出现硬边：分段越密，过渡越看不出「线」
-                    Brush.verticalGradient(
-                        0.00f to topTone.copy(alpha = topAlpha),
-                        0.18f to midTone.copy(alpha = midAlpha),
-                        0.38f to lowTone.copy(alpha = lowAlpha),
-                        0.62f to androidx.compose.ui.graphics.lerp(lowTone, surfaceColor, 0.5f).copy(alpha = tailAlpha),
-                        0.82f to surfaceColor.copy(alpha = 0.35f),
-                        1.00f to surfaceColor
+        if (!LocalCouiStyle.current) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(
+                        // 必须用连续多段 colorStops 一路衰减到 surface，
+                        // 中途不能出现硬边：分段越密，过渡越看不出「线」
+                        Brush.verticalGradient(
+                            0.00f to topTone.copy(alpha = topAlpha),
+                            0.18f to midTone.copy(alpha = midAlpha),
+                            0.38f to lowTone.copy(alpha = lowAlpha),
+                            0.62f to androidx.compose.ui.graphics.lerp(lowTone, surfaceColor, 0.5f).copy(alpha = tailAlpha),
+                            0.82f to surfaceColor.copy(alpha = 0.35f),
+                            1.00f to surfaceColor
+                        )
                     )
-                )
-        )
+            )
+        }
 
         Column(
             // 内容整体可滚动：书签多、系统字体放大时底部也不会不可达
@@ -4668,7 +4670,7 @@ private fun BrowserScreen(
                     Modifier.fillMaxWidth()
                         .background(topBarBackground)
                         // COUI 模式下左右留白加大、右侧按钮向内收，避免顶栏拥挤
-                        .padding(start = if (couiTopBar) 16.dp else 10.dp, end = if (couiTopBar) 16.dp else 4.dp)
+                        .padding(start = if (couiTopBar) 8.dp else 10.dp, end = if (couiTopBar) 16.dp else 4.dp)
                         // 底部留白：地址栏不要贴着网页/加载条，给一条呼吸缝。
                         // 固定 dp 而不是随加载状态变化，所以不会上下跳。
                         .padding(top = if (couiTopBar) 6.dp else 0.dp, bottom = if (couiTopBar) 8.dp else 6.dp)

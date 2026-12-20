@@ -581,12 +581,22 @@ fun AppIconButton(
     content: @Composable () -> Unit
 ) {
     if (LocalCouiStyle.current) {
-        CouiIconButton(
-            onClick = onClick,
-            modifier = modifier,
-            enabled = enabled,
-            content = content
-        )
+        val interaction = remember { MutableInteractionSource() }
+        Box(
+            modifier = modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                .pressable(interactionSource = interaction, indication = SinkFeedback())
+                .clip(CircleShape)
+                .clickable(
+                    interactionSource = interaction,
+                    indication = LocalIndication.current,
+                    enabled = enabled,
+                    role = Role.Button,
+                    onClick = onClick
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            content()
+        }
     } else {
         IconButton(onClick = onClick, modifier = modifier, enabled = enabled, content = content)
     }
@@ -750,28 +760,11 @@ fun AppTopAppBar(
         TopAppBar(title = { Text(title) }, navigationIcon = navigationIcon, actions = actions)
         return
     }
-    val backdrop = LocalCouiBackdrop.current
-    val dark = LocalAppDark.current
-    val glow: (@Composable BoxScope.() -> Unit)? = if (backdrop != null) {
-        {
-            val effect = if (isRuntimeShaderSupported()) {
-                Modifier.couiViewBlur(
-                    backdrop = backdrop,
-                    style = ViewBlurDefaults.topBar(TopBarMaterialTier.DefaultBlur, dark),
-                    shape = RectangleShape
-                )
-            } else {
-                Modifier.background(CouiTheme.colorScheme.bar)
-            }
-            Box(Modifier.matchParentSize().then(effect))
-        }
-    } else null
     CouiSmallTopAppBar(
         title = title,
         navigationIcon = navigationIcon,
         actions = actions,
-        color = if (glow != null) Color.Transparent else CouiTheme.colorScheme.bar,
-        glow = glow
+        color = CouiTheme.colorScheme.backgroundWithCard
     )
 }
 
