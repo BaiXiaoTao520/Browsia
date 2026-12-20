@@ -86,7 +86,7 @@ fun CrashScreen(log: String, onExit: () -> Unit) {
                 Button(
                     onClick = {
                         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        clipboard.setPrimaryClip(ClipData.newPlainText("Zevi crash", log))
+                        clipboard.setPrimaryClip(ClipData.newPlainText("Browsia crash", log))
                         Toast.makeText(context, context.getString(R.string.crash_screen_copied), Toast.LENGTH_SHORT).show()
                     },
                     modifier = Modifier.fillMaxWidth()
