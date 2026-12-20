@@ -6090,6 +6090,12 @@ private fun SettingsScreen(
                 (item.title.contains(q, ignoreCase = true) || item.keywords.any { it.contains(q, ignoreCase = true) })
         }
     }
+    val couiStyleActive = LocalCouiStyle.current
+    val couiRows = if (searchQuery.isBlank()) {
+        entries.map { CouiSettingsRowData(it.title, it.subtitle, it.icon, it.accent, it.onClick) }
+    } else {
+        filtered.map { CouiSettingsRowData(it.title, it.subtitle ?: stringResource(it.group.labelRes), it.group.icon, it.accent, it.onClick) }
+    }
     Box(
         Modifier.fillMaxSize()
             // 拦截挂在页面最外层（包含状态栏区域）：
@@ -6148,7 +6154,20 @@ private fun SettingsScreen(
                 )
                 }
             }
-            if (searchQuery.isBlank()) {
+            if (couiStyleActive) {
+                if (searchQuery.isNotBlank() && couiRows.isEmpty()) {
+                    item {
+                        Text(
+                            stringResource(R.string.s303),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 32.dp)
+                        )
+                    }
+                } else if (couiRows.isNotEmpty()) {
+                    item { CouiSettingsGroup(couiRows) }
+                }
+            } else if (searchQuery.isBlank()) {
                 // 默认展示入口卡片
                 entries.forEachIndexed { index, entry ->
                     item {
@@ -6203,6 +6222,72 @@ private fun securityModeSubtitle(context: Context, settings: BrowserSettings): S
     "enhanced" -> context.getString(R.string.sub_sec_enhanced)
     "basic" -> context.getString(R.string.sub_sec_basic)
     else -> context.getString(R.string.sub_sec_standard)
+}
+
+private data class CouiSettingsRowData(
+    val title: String,
+    val subtitle: String,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val accent: Boolean,
+    val onClick: () -> Unit
+)
+
+/** COUI 风格设置分组：单张平滑圆角卡片 + 行间细分隔线（对应 Card + CardListGroup）。 */
+@Composable
+private fun CouiSettingsGroup(rows: List<CouiSettingsRowData>) {
+    val scheme = MaterialTheme.colorScheme
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent)
+    ) {
+        Column(Modifier.fillMaxWidth().background(expressiveCardBrush())) {
+            rows.forEachIndexed { index, row ->
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 52.dp)
+                        .clickable(onClick = row.onClick)
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        row.icon,
+                        null,
+                        tint = if (row.accent) scheme.error else scheme.onSurface,
+                        modifier = Modifier.size(24.dp)
+                    )
+                    Spacer(Modifier.width(16.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            row.title,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Medium,
+                            color = if (row.accent) scheme.error else scheme.onSurface
+                        )
+                        Text(
+                            row.subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = scheme.onSurfaceVariant,
+                            maxLines = 2
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Icon(
+                        Icons.Default.KeyboardArrowRight,
+                        null,
+                        tint = scheme.onSurfaceVariant.copy(alpha = 0.6f),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                if (index < rows.lastIndex) {
+                    Box(
+                        Modifier.fillMaxWidth().padding(start = 56.dp, end = 16.dp)
+                            .height(1.dp)
+                            .background(scheme.outlineVariant.copy(alpha = 0.6f))
+                    )
+                }
+            }
+        }
+    }
 }
 
 /**
