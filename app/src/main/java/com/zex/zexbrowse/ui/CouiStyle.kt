@@ -167,7 +167,6 @@ import io.github.suqi8.coui.kmp.basic.TextField as CouiTextField
 import io.github.suqi8.coui.kmp.squircle.SquircleShape
 import io.github.suqi8.coui.kmp.squircle.addSquircleRect
 import io.github.suqi8.coui.kmp.theme.COUIRoundCorner
-import io.github.suqi8.coui.kmp.overlay.OverlayBottomSheet as CouiOverlayBottomSheet
 import io.github.suqi8.coui.kmp.overlay.OverlayDialog as CouiOverlayDialog
 import io.github.suqi8.coui.kmp.preference.ArrowPreference as CouiArrowPreference
 import io.github.suqi8.coui.kmp.theme.ColorSchemeMode as CouiColorSchemeMode
@@ -986,7 +985,7 @@ fun CouiThemeScope(enabled: Boolean, dark: Boolean, seedColor: Color? = null, co
 }
 
 /**
- * 底部面板：MD3 使用 Material ModalBottomSheet，COUI 使用官方 OverlayBottomSheet。
+ * 底部面板：MD3 使用 Material ModalBottomSheet，COUI 使用官方 OverlayDialog 悬浮弹窗。
  * 参数签名与 ModalBottomSheet 对齐，便于现有调用点无痛切换。
  */
 @Composable

@@ -1,3 +1,6 @@
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
 import org.gradle.api.attributes.java.TargetJvmEnvironment
 
 plugins {
@@ -95,10 +98,31 @@ android {
     buildTypes {
         debug { applicationIdSuffix = ".debug"; versionNameSuffix = "-debug" }
         release {
-            isMinifyEnabled = false
+            // R8 压缩/混淆 + 资源收缩：去掉未使用的 Material 图标与库代码，显著减小 APK
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("release")
         }
+    }
+    packaging {
+        // 压缩打包 .so（GeckoView 的 libxul 未压缩时体积很大），APK 体积大幅下降
+        jniLibs { useLegacyPackaging = true }
+        resources {
+            excludes += setOf(
+                "META-INF/DEPENDENCIES",
+                "META-INF/LICENSE",
+                "META-INF/LICENSE.txt",
+                "META-INF/NOTICE",
+                "META-INF/NOTICE.txt",
+                "META-INF/AL2.0",
+                "META-INF/LGPL2.1"
+            )
+        }
+    }
+    androidResources {
+        // 仅保留应用实际使用的语言，去掉依赖库里的其他语言资源
+        localeFilters += listOf("en", "zh", "zh-rCN", "zh-rTW")
     }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
@@ -106,6 +130,34 @@ android {
 
 kotlin {
     compilerOptions { jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17 }
+}
+
+// bundletool 的 jar 内嵌了 .dex 资源，R8 会拒绝同时包含 DEX 与 Java 字节码的归档。
+// 构建前复制一份剔除 .dex 的 jar，再作为依赖交给编译与 R8。
+val bundletoolOriginal = configurations.detachedConfiguration(
+    dependencies.create("com.android.tools.build:bundletool:1.18.3") { isTransitive = false }
+)
+val strippedBundletoolJar = layout.buildDirectory.file("generated/bundletool/bundletool-nodex.jar")
+val stripBundletoolJar = tasks.register("stripBundletoolJar") {
+    val inputConfig = bundletoolOriginal
+    val outputFile = strippedBundletoolJar
+    inputs.files(inputConfig)
+    outputs.file(outputFile)
+    doLast {
+        val input = inputConfig.singleFile
+        val output = outputFile.get().asFile
+        output.parentFile.mkdirs()
+        ZipFile(input).use { zin ->
+            ZipOutputStream(output.outputStream()).use { zout ->
+                for (entry in zin.entries()) {
+                    if (entry.isDirectory || entry.name.endsWith(".dex", ignoreCase = true)) continue
+                    zout.putNextEntry(ZipEntry(entry.name))
+                    zin.getInputStream(entry).use { it.copyTo(zout) }
+                    zout.closeEntry()
+                }
+            }
+        }
+    }
 }
 
 configurations.configureEach {
@@ -133,7 +185,6 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("androidx.compose.ui:ui")
-    implementation("androidx.compose.ui:ui-tooling-preview")
     // material3 固定 1.5.0：1.4.x 稳定版没有 ContainedLoadingIndicator（带容器背景的形变加载指示器），
     // 它在 1.5.0-beta02 才加入。该版本属于 beta，但 API 已定稿，且项目原本就已在用 1.5.0-beta01。
     implementation("androidx.compose.material3:material3:1.5.0")
@@ -153,7 +204,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     // Use the APK Set matcher without pulling in bundletool's command line dependencies.
-    implementation("com.android.tools.build:bundletool:1.18.3") { isTransitive = false }
+    implementation(files(stripBundletoolJar))
     // Bundletool passes Guava predicates to Java streams, which requires the JRE variant.
     implementation("com.google.guava:guava:33.5.0-jre") {
         attributes {
