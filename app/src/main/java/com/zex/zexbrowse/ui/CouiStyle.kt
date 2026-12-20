@@ -13,19 +13,28 @@ package com.zex.zexbrowse.ui
 
 import android.util.LruCache
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.progressSemantics
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -34,7 +43,11 @@ import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.WavyProgressIndicatorDefaults
 import androidx.compose.material3.Shapes
@@ -44,18 +57,22 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
@@ -531,5 +548,102 @@ internal fun AppSwitch(
         contentAlignment = Alignment.CenterStart
     ) {
         Box(Modifier.offset(x = offset).size(18.dp).clip(CircleShape).background(thumb))
+    }
+}
+
+/**
+ * 图标按钮：MD3 直接使用 Material IconButton；COUI 使用圆形按钮 + 弹簧缩放回弹。
+ */
+@Composable
+fun AppIconButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable () -> Unit
+) {
+    if (!LocalCouiStyle.current) {
+        IconButton(onClick = onClick, modifier = modifier, enabled = enabled, content = content)
+        return
+    }
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.84f else 1f,
+        animationSpec = spring(dampingRatio = 0.32f, stiffness = Spring.StiffnessMediumLow),
+        label = "couiIconPress"
+    )
+    Box(
+        modifier = modifier.defaultMinSize(minWidth = 40.dp, minHeight = 40.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(CircleShape)
+            .background(if (pressed) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f) else Color.Transparent)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface, content = content)
+    }
+}
+
+/**
+ * 顶栏：MD3 使用 Material TopAppBar；COUI 使用 52dp 高度、半透明毛玻璃渐变底与圆形回弹图标按钮。
+ */
+@Composable
+fun AppTopAppBar(
+    title: @Composable () -> Unit,
+    navigationIcon: @Composable () -> Unit = {},
+    actions: @Composable RowScope.() -> Unit = {}
+) {
+    if (!LocalCouiStyle.current) {
+        TopAppBar(title = title, navigationIcon = navigationIcon, actions = actions)
+        return
+    }
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        Modifier.fillMaxWidth().background(
+            Brush.verticalGradient(
+                listOf(
+                    scheme.background.copy(alpha = 0.98f),
+                    scheme.background.copy(alpha = 0.92f),
+                    scheme.background.copy(alpha = 0.82f)
+                )
+            )
+        )
+    ) {
+        // 毛玻璃效果：柔和主题色光晕叠加在状态栏与顶栏下方
+        Box(
+            Modifier.matchParentSize().blur(24.dp).background(
+                Brush.horizontalGradient(
+                    listOf(
+                        scheme.primary.copy(alpha = 0.12f),
+                        Color.Transparent,
+                        scheme.tertiary.copy(alpha = 0.10f)
+                    )
+                )
+            )
+        )
+        Row(
+            Modifier.fillMaxWidth().statusBarsPadding().height(52.dp).padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            navigationIcon()
+            Box(
+                Modifier.weight(1f).padding(horizontal = 4.dp),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                CompositionLocalProvider(LocalTextStyle provides MaterialTheme.typography.titleLarge) {
+                    title()
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, content = actions)
+        }
     }
 }

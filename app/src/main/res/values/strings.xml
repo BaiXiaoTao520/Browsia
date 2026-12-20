@@ -910,6 +910,6 @@
     <string name="theme_mode_title">外观模式</string>
     <string name="theme_style_title">主题风格</string>
     <string name="theme_style_desc">切换应用的整体界面风格，立即生效</string>
-    <string name="theme_style_md3">Material Design 3（默认）</string>
-    <string name="theme_style_coui">COUI（ColorOS 17）</string>
+    <string name="theme_style_md3">Material Design 3</string>
+    <string name="theme_style_coui">COUI</string>
 </resources>
