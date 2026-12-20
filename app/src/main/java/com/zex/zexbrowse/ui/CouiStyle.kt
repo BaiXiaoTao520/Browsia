@@ -24,6 +24,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -229,7 +230,10 @@ private class CouiBackdropProvider(private val backdrop: Backdrop) : MaterialBac
         } else Modifier
 }
 
-private class CouiBlurProvider(private val backdrop: Backdrop) : MaterialBlurProvider {
+private class CouiBlurProvider(
+    private val backdrop: Backdrop,
+    private val fallbackColor: Color
+) : MaterialBlurProvider {
     override fun materialBlur(spec: MaterialBlurSpec, shape: Shape): Modifier? {
         if (!isRuntimeShaderSupported()) return null
         val mode = when (spec.blendMode) {
@@ -244,7 +248,10 @@ private class CouiBlurProvider(private val backdrop: Backdrop) : MaterialBlurPro
             blendColor = spec.blendColor,
             blendMode = mode
         )
-        return Modifier.couiMaterialBlur(backdrop = backdrop, style = style, shape = shape)
+        // 先铺一层不透明底色：背景录制缺失（如 WebView 等平台视图）或采样被跳过时，
+        // 面板仍保持不透明，不会把后面的页面内容透出来。
+        return Modifier.background(fallbackColor, shape)
+            .couiMaterialBlur(backdrop = backdrop, style = style, shape = shape)
     }
 }
 
@@ -776,7 +783,12 @@ fun AppButton(
     if (LocalCouiStyle.current) {
         val primary = MaterialTheme.colorScheme.primary
         val onPrimary = MaterialTheme.colorScheme.onPrimary
-        val couiColors = if (colors.containerColor == primary && colors.contentColor == onPrimary) {
+        val onSurface = MaterialTheme.colorScheme.onSurface
+        val isDefaultPrimary = colors.containerColor == primary &&
+            colors.contentColor == onPrimary &&
+            colors.disabledContainerColor == onSurface.copy(alpha = 0.12f) &&
+            colors.disabledContentColor == onSurface.copy(alpha = 0.38f)
+        val couiColors = if (isDefaultPrimary) {
             CouiButtonDefaults.buttonColorsPrimary()
         } else {
             CouiButtonDefaults.buttonColors(
@@ -827,7 +839,7 @@ fun AppOutlinedButton(
         val resolvedContent = if (enabled) couiColors.contentColor else couiColors.disabledContentColor
         CouiButton(
             onClick = onClick,
-            modifier = modifier,
+            modifier = if (border != null) modifier.border(border, CouiCapsuleShape) else modifier,
             enabled = enabled,
             colors = couiColors,
             content = {
@@ -991,13 +1003,15 @@ fun AppBottomSheet(
 ) {
     val resolvedState = sheetState ?: androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
     if (LocalCouiStyle.current) {
-        CouiOverlayBottomSheet(
+        CouiOverlayDialog(
             show = true,
             onDismissRequest = onDismissRequest,
-            showDragHandle = dragHandle != null,
-            content = {
-                Column(Modifier.fillMaxWidth(), content = content)
-            }
+            customContent = {
+                CompositionLocalProvider(LocalContentColor provides CouiTheme.colorScheme.labelPrimary) {
+                    Column(Modifier.fillMaxWidth(), content = content)
+                }
+            },
+            content = {}
         )
     } else {
         androidx.compose.material3.ModalBottomSheet(
@@ -1025,7 +1039,8 @@ fun AppScaffold(
 ) {
     if (LocalCouiStyle.current) {
         val backdrop = rememberPageBackdropCompat()
-        val blurProvider = remember(backdrop) { backdrop?.let { CouiBlurProvider(it) } }
+        val fallbackSurface = CouiTheme.colorScheme.surface
+        val blurProvider = remember(backdrop, fallbackSurface) { backdrop?.let { CouiBlurProvider(it, fallbackSurface) } }
         val backdropProvider = remember(backdrop) { backdrop?.let { CouiBackdropProvider(it) } }
         val scrollBehavior = COUIScrollBehavior()
         CompositionLocalProvider(
@@ -1117,7 +1132,8 @@ fun AppTopAppBar(
 fun CouiRootScaffold(enabled: Boolean, content: @Composable () -> Unit) {
     if (enabled) {
         val backdrop = rememberPageBackdropCompat()
-        val blurProvider = remember(backdrop) { backdrop?.let { CouiBlurProvider(it) } }
+        val fallbackSurface = CouiTheme.colorScheme.surface
+        val blurProvider = remember(backdrop, fallbackSurface) { backdrop?.let { CouiBlurProvider(it, fallbackSurface) } }
         CompositionLocalProvider(
             LocalCouiBackdrop provides backdrop,
             LocalPopupMaterialBlur provides blurProvider,
