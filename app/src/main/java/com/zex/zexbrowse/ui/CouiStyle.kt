@@ -107,12 +107,23 @@ class CouiShape(
         bottomStart: Float,
         layoutDirection: LayoutDirection
     ): Outline {
-        val r = topStart.coerceIn(0f, size.minDimension.coerceAtLeast(0f) / 2f)
-        if (r == 0f) return Outline.Rectangle(Rect(0f, 0f, size.width, size.height))
-        val sample = sampleHalfCorner(r, cornerWeight.toDouble())
+        val maxRadius = size.minDimension.coerceAtLeast(0f) / 2f
+        val isLtr = layoutDirection == LayoutDirection.Ltr
+        val topLeft = (if (isLtr) topStart else topEnd).coerceIn(0f, maxRadius)
+        val topRight = (if (isLtr) topEnd else topStart).coerceIn(0f, maxRadius)
+        val bottomRight = (if (isLtr) bottomEnd else bottomStart).coerceIn(0f, maxRadius)
+        val bottomLeft = (if (isLtr) bottomStart else bottomEnd).coerceIn(0f, maxRadius)
+        if (topLeft == 0f && topRight == 0f && bottomRight == 0f && bottomLeft == 0f) {
+            return Outline.Rectangle(Rect(0f, 0f, size.width, size.height))
+        }
+
+        val weight = cornerWeight.toDouble()
+        val topLeftSample = sampleHalfCorner(topLeft, weight)
+        val clockwiseRadii = floatArrayOf(topRight, bottomRight, bottomLeft, topLeft)
         val path = Path()
-        path.moveTo(r, 0f)
-        repeat(4) { corner ->
+        path.moveTo(topLeft, 0f)
+        clockwiseRadii.forEachIndexed { corner, r ->
+            val sample = if (r == topLeft) topLeftSample else sampleHalfCorner(r, weight)
             appendCorner(path, size, r, corner, sample)
         }
         path.close()
