@@ -80,6 +80,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -251,6 +253,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.onClick
@@ -498,7 +501,7 @@ private fun IncognitoHomeScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Spacer(Modifier.height(24.dp))
-            Icon(
+            AppIcon(
                 Icons.Rounded.VisibilityOff,
                 null,
                 modifier = Modifier.size(56.dp),
@@ -547,7 +550,7 @@ private fun IncognitoHomeScreen(
             HorizontalDivider(color = Color(0x33B49BE8))
             Spacer(Modifier.height(14.dp))
             Row(verticalAlignment = Alignment.Top) {
-                Icon(
+                AppIcon(
                     Icons.Rounded.Info,
                     null,
                     modifier = Modifier.size(16.dp),
@@ -564,50 +567,29 @@ private fun IncognitoHomeScreen(
             Spacer(Modifier.height(32.dp))
 
             // 搜索入口：在无痕环境下直接搜，结果落在无痕标签里
-            OutlinedTextField(
+            AppSearchField(
                 value = query,
                 onValueChange = { query = it },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                onSearch = { if (query.isNotBlank()) onSearch(query.trim()) },
+                modifier = Modifier.fillMaxWidth()
                     .onGloballyPositioned { coords ->
                         val pos = coords.positionInRoot()
                         searchTopPx = pos.y
                         searchBottomPx = pos.y + coords.size.height
-                        // 聚焦时用于滚动定位，仍需一个整数偏移
                         searchTop = pos.y.toInt()
                     }
                     .onFocusChanged { focus ->
                         searchFocused = focus.isFocused
-                        // 聚焦时主动把输入框滚到可视区：键盘弹出后页面高度会缩，
-                        // 不滚上去的话输入框会被压在键盘下方。
-                        // 仅在已测量出位置时滚动，避免首帧 searchTop=0 把页面跳回顶部
                         if (focus.isFocused && searchTop > 0) {
                             scope.launch { scrollState.animateScrollTo(searchTop) }
                         }
                     },
-                placeholder = {
-                    Text(stringResource(R.string.incognito_search_hint), color = Color(0xFFA896C8))
-                },
-                singleLine = true,
-                shape = RoundedCornerShape(28.dp),
-                leadingIcon = { Icon(Icons.Default.Search, null, tint = Color(0xFFB49BE8)) },
-                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = androidx.compose.foundation.text.KeyboardActions(
-                    onSearch = { if (query.isNotBlank()) onSearch(query.trim()) }
-                ),
-                colors = OutlinedTextFieldDefaults.colors(
-                    unfocusedBorderColor = Color(0xFF5B4A80),
-                    focusedBorderColor = Color(0xFFB49BE8),
-                    unfocusedContainerColor = Color(0xFF352550),
-                    focusedContainerColor = Color(0xFF352550),
-                    cursorColor = Color(0xFFD6C4FF),
-                    focusedTextColor = Color.White,
-                    unfocusedTextColor = Color.White
-                )
+                label = stringResource(R.string.incognito_search_hint)
             )
 
             Spacer(Modifier.height(20.dp))
 
-            Button(
+            AppButton(
                 onClick = onExit,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 colors = ButtonDefaults.buttonColors(
@@ -654,7 +636,7 @@ private fun ComplianceConfirmView(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // 感叹号图标：用 WarningAmber 配合橙黄，语义比 GppBad（禁止）更贴合「提醒确认」
-            Icon(
+            AppIcon(
                 Icons.Rounded.WarningAmber,
                 null,
                 modifier = Modifier.size(56.dp),
@@ -690,7 +672,7 @@ private fun ComplianceConfirmView(
                 contentColor = MaterialTheme.colorScheme.onSurface
             ) {
                 Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.Top) {
-                    Icon(
+                    AppIcon(
                         Icons.Rounded.Security,
                         null,
                         modifier = Modifier.size(18.dp),
@@ -713,13 +695,13 @@ private fun ComplianceConfirmView(
             Spacer(Modifier.height(24.dp))
             // 两个出口：默认安全项（返回首页）为主按钮，继续访问为次要按钮，
             // 避免误触；两个都做成明确可点的按钮而非容易误点的大片区域
-            Button(onClick = onBackHome, modifier = Modifier.fillMaxWidth()) {
-                Icon(appBackIcon(), null)
+            AppButton(onClick = onBackHome, modifier = Modifier.fillMaxWidth()) {
+                AppIcon(appBackIcon(), null)
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.compliance_back_home))
             }
             Spacer(Modifier.height(10.dp))
-            OutlinedButton(onClick = onContinue, modifier = Modifier.fillMaxWidth()) {
+            AppOutlinedButton(onClick = onContinue, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.compliance_continue))
             }
         }
@@ -746,7 +728,7 @@ private fun FakeSiteBlockedView(
                 .padding(horizontal = 28.dp, vertical = 40.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Icon(
+            AppIcon(
                 Icons.Rounded.GppBad,
                 null,
                 modifier = Modifier.size(56.dp),
@@ -782,8 +764,8 @@ private fun FakeSiteBlockedView(
             )
             Spacer(Modifier.height(24.dp))
             // 只给一个出口：不提供继续访问
-            Button(onClick = onBackHome, modifier = Modifier.fillMaxWidth()) {
-                Icon(appBackIcon(), null)
+            AppButton(onClick = onBackHome, modifier = Modifier.fillMaxWidth()) {
+                AppIcon(appBackIcon(), null)
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.compliance_back_home))
             }
@@ -844,7 +826,7 @@ private fun PageErrorView(
                         shape = CircleShape
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(
+                            AppIcon(
                                 icon,
                                 null,
                                 modifier = Modifier.size(38.dp),
@@ -905,7 +887,7 @@ private fun PageErrorView(
                                 Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 11.dp),
                                 verticalAlignment = Alignment.Top
                             ) {
-                                Icon(
+                                AppIcon(
                                     Icons.Rounded.Info,
                                     null,
                                     modifier = Modifier.padding(top = 1.dp).size(16.dp),
@@ -924,15 +906,15 @@ private fun PageErrorView(
                 Spacer(Modifier.height(8.dp))
             }
             Spacer(Modifier.height(12.dp))
-            Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) {
-                Icon(Icons.Default.Refresh, null, modifier = Modifier.size(18.dp))
+            AppButton(onClick = onRetry, modifier = Modifier.fillMaxWidth()) {
+                AppIcon(Icons.Default.Refresh, null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.s001))
             }
             Spacer(Modifier.height(10.dp))
             // 退出当前页：关掉这个标签并回首页，而不是只把错误页滑走留下一个空标签
-            OutlinedButton(onClick = onBackHome, modifier = Modifier.fillMaxWidth()) {
-                Icon(appBackIcon(), null, modifier = Modifier.size(18.dp))
+            AppOutlinedButton(onClick = onBackHome, modifier = Modifier.fillMaxWidth()) {
+                AppIcon(appBackIcon(), null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.compliance_back_home))
             }
@@ -1599,12 +1581,12 @@ fun BrowsiaApp(incomingUrl: String? = null, incomingUrlSeq: Long = 0L, onIncomin
                     icon = Icons.Rounded.Folder,
                     title = { Text(stringResource(R.string.s038)) },
                     text = { Text(stringResource(R.string.s039)) },
-                        confirmButton = { TextButton(onClick = {
+                        confirmButton = { AppTextButton(onClick = {
                             showFirstRunStorageHint = false
                             scope.launch { settingsStore.storageHintShown(true) }
                             externalDirPicker.launch(null)
                         }) { Text(stringResource(R.string.s040)) } },
-                    dismissButton = { dismiss -> TextButton(onClick = dismiss) { Text(stringResource(R.string.s041)) } }
+                    dismissButton = { dismiss -> AppTextButton(onClick = dismiss) { Text(stringResource(R.string.s041)) } }
                 )
             }
             // 首启引导第二弹：外部存储提示处理完（或无需提示）后询问是否设为默认浏览器
@@ -1620,12 +1602,12 @@ fun BrowsiaApp(incomingUrl: String? = null, incomingUrlSeq: Long = 0L, onIncomin
                     title = { Text(stringResource(R.string.s042)) },
                     text = { Text(stringResource(R.string.s043)) },
                     confirmButton = {
-                        Button(onClick = {
+                        AppButton(onClick = {
                             dismissDefaultBrowserPrompt()
                             requestDefaultBrowser()
                         }) { Text(stringResource(R.string.s044)) }
                     },
-                    dismissButton = { dismiss -> TextButton(onClick = dismiss) { Text(stringResource(R.string.s041)) } }
+                    dismissButton = { dismiss -> AppTextButton(onClick = dismiss) { Text(stringResource(R.string.s041)) } }
                 )
             }
             InstallProgressSheet(browserViewModel)
@@ -1652,9 +1634,9 @@ fun BrowsiaApp(incomingUrl: String? = null, incomingUrlSeq: Long = 0L, onIncomin
                     icon = Icons.Rounded.Mic,
                     title = { Text(stringResource(R.string.s045)) },
                     text = { Text(stringResource(R.string.s046, micSite)) },
-                    confirmButton = { TextButton(onClick = { finishMic(true, true) }) { Text(stringResource(R.string.s047)) } },
+                    confirmButton = { AppTextButton(onClick = { finishMic(true, true) }) { Text(stringResource(R.string.s047)) } },
                     // 拒绝会立刻回调并销毁面板，动画无从播放，保持原样
-                    dismissButton = { _ -> TextButton(onClick = { finishMic(false, true) }) { Text(stringResource(R.string.s048)) } }
+                    dismissButton = { _ -> AppTextButton(onClick = { finishMic(false, true) }) { Text(stringResource(R.string.s048)) } }
                 )
             }
         }
@@ -2104,7 +2086,7 @@ private fun HomeHeader(onMenu: () -> Unit) {
         // 顶栏只留一个竖三点：标签、历史、扩展、设置统一收进菜单，
         // 右侧不再挤四个图标，首页看起来更干净
         AppIconButton(onClick = onMenu) {
-            Icon(appMoreIcon(), stringResource(R.string.home_menu_title), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            AppIcon(appMoreIcon(), stringResource(R.string.home_menu_title), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -2194,7 +2176,7 @@ private fun HomeMenuRow(
                 shape = MaterialTheme.shapes.small
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(icon, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(20.dp))
+                    AppIcon(icon, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(20.dp))
                 }
             }
             Spacer(Modifier.width(12.dp))
@@ -2225,7 +2207,7 @@ private fun HomeMenuRow(
                     )
                 }
             }
-            Icon(
+            AppIcon(
                 Icons.Default.KeyboardArrowRight,
                 null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -2383,20 +2365,35 @@ private fun HomeScreen(settings: BrowserSettings, searchHistory: List<String>, o
 
             // 搜索框：毛玻璃卡片样式（半透明底 + 描边 + 聚焦发光环）。
             // 点击输入框之外的任意位置会先清掉焦点，光晕随之熄灭。
-            AddressInput(
-                value = query,
-                onValueChange = { query = it },
-                onSubmit = { onOpen(query) },
-                searchHistory = searchHistory,
-                onRemoveHistory = onRemoveSearchHistory,
-                onSearchFocusChange = { searchFocused = it },
-                modifier = Modifier.padding(top = 18.dp)
-                    .onGloballyPositioned { coords ->
-                        val pos = coords.positionInRoot()
-                        searchTop = pos.y
-                        searchBottom = pos.y + coords.size.height
-                    }
-            )
+            if (LocalCouiStyle.current) {
+                AppSearchField(
+                    value = query,
+                    onValueChange = { query = it },
+                    onSearch = { if (query.isNotBlank()) onOpen(query) },
+                    label = stringResource(R.string.s091),
+                    modifier = Modifier.padding(top = 18.dp)
+                        .onGloballyPositioned { coords ->
+                            val pos = coords.positionInRoot()
+                            searchTop = pos.y
+                            searchBottom = pos.y + coords.size.height
+                        }
+                )
+            } else {
+                AddressInput(
+                    value = query,
+                    onValueChange = { query = it },
+                    onSubmit = { onOpen(query) },
+                    searchHistory = searchHistory,
+                    onRemoveHistory = onRemoveSearchHistory,
+                    onSearchFocusChange = { searchFocused = it },
+                    modifier = Modifier.padding(top = 18.dp)
+                        .onGloballyPositioned { coords ->
+                            val pos = coords.positionInRoot()
+                            searchTop = pos.y
+                            searchBottom = pos.y + coords.size.height
+                        }
+                )
+            }
 
             Spacer(Modifier.height(20.dp))
             AppRecommendationEntry(vibrant = vibrant, onClick = onAppRecommendations)
@@ -2426,7 +2423,7 @@ private fun HomeScreen(settings: BrowserSettings, searchHistory: List<String>, o
                     }
                 }
                 FilledTonalButton(onClick = { showQuickSiteDialog = true }, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) {
-                    Icon(appAddIcon(), null, Modifier.size(16.dp))
+                    AppIcon(appAddIcon(), null, Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
                     Text(stringResource(R.string.s061))
                 }
@@ -2631,10 +2628,11 @@ private fun AppRecommendationsScreen(
         topBar = {
             AppTopAppBar(
                 title = stringResource(R.string.s062),
-                navigationIcon = { AppIconButton(onClick = onBack) { Icon(appBackIcon(), stringResource(R.string.s063)) } }
+                navigationIcon = { AppIconButton(onClick = onBack) { AppIcon(appBackIcon(), stringResource(R.string.s063)) } }
             )
         }
     ) { padding ->
+        val layoutDirection = LocalLayoutDirection.current
         // 三态 Crossfade：key 直接是屏幕状态本身，退出内容始终重放它自己的
         // 状态值，不会再回头读到「已经变成 READY」的变量而画成报错页
         Crossfade(
@@ -2665,7 +2663,7 @@ private fun AppRecommendationsScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(
+                        AppIcon(
                             Icons.Rounded.CloudOff,
                             null,
                             modifier = Modifier.size(44.dp),
@@ -2686,8 +2684,13 @@ private fun AppRecommendationsScreen(
                 }
                 // 就绪：分类卡片列表，点击进入各分类详情页
                 RecommendScreenState.READY -> LazyColumn(
-                    modifier = Modifier.fillMaxSize().padding(padding),
-                    contentPadding = PaddingValues(16.dp),
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        start = padding.calculateStartPadding(layoutDirection) + 16.dp,
+                        end = padding.calculateEndPadding(layoutDirection) + 16.dp,
+                        top = padding.calculateTopPadding() + 16.dp,
+                        bottom = padding.calculateBottomPadding() + 16.dp
+                    ),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     item {
@@ -2753,10 +2756,11 @@ private fun RecommendCategoryScreen(
         topBar = {
             AppTopAppBar(
                 title = stringResource(meta?.titleRes ?: R.string.s062),
-                navigationIcon = { AppIconButton(onClick = onBack) { Icon(appBackIcon(), stringResource(R.string.s063)) } }
+                navigationIcon = { AppIconButton(onClick = onBack) { AppIcon(appBackIcon(), stringResource(R.string.s063)) } }
             )
         }
     ) { padding ->
+        val layoutDirection = LocalLayoutDirection.current
         if (apps.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
                 Text(
@@ -2767,8 +2771,13 @@ private fun RecommendCategoryScreen(
             }
         } else {
             LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(padding),
-                contentPadding = PaddingValues(16.dp),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = padding.calculateStartPadding(layoutDirection) + 16.dp,
+                    end = padding.calculateEndPadding(layoutDirection) + 16.dp,
+                    top = padding.calculateTopPadding() + 16.dp,
+                    bottom = padding.calculateBottomPadding() + 16.dp
+                ),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 items(apps.size) { index ->
@@ -3007,7 +3016,7 @@ private fun RecommendationCategoryCard(
                 ),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(meta.icon, null, tint = catFg, modifier = Modifier.size(20.dp))
+                AppIcon(meta.icon, null, tint = catFg, modifier = Modifier.size(20.dp))
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
@@ -3022,7 +3031,7 @@ private fun RecommendationCategoryCard(
                 modifier = Modifier.size(24.dp).clip(CircleShape).background(scheme.surfaceContainerHighest.copy(alpha = 0.5f)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Default.KeyboardArrowRight, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
+                AppIcon(Icons.Default.KeyboardArrowRight, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
             }
         }
     }
@@ -3061,7 +3070,7 @@ private fun RecommendationServiceNotice(expanded: Boolean, onToggle: () -> Unit)
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
+                AppIcon(
                     Icons.Rounded.WarningAmber,
                     null,
                     modifier = Modifier.size(20.dp),
@@ -3087,7 +3096,7 @@ private fun RecommendationServiceNotice(expanded: Boolean, onToggle: () -> Unit)
                     animationSpec = tween(220),
                     label = "noticeArrowRotation"
                 )
-                Icon(
+                AppIcon(
                     Icons.Default.ArrowForward,
                     null,
                     modifier = Modifier
@@ -3128,7 +3137,7 @@ private fun RecommendationNetworkNotice() {
         shape = MaterialTheme.shapes.large
     ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
-            Icon(Icons.Rounded.Info, null, modifier = Modifier.size(18.dp))
+            AppIcon(Icons.Rounded.Info, null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(10.dp))
             Text(
                 stringResource(R.string.recommend_network_tip),
@@ -3168,7 +3177,7 @@ private fun RecommendationCard(app: RecommendedApp, iconIndex: Int = 0, onClick:
                 ),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(app.icon, null, tint = appFg, modifier = Modifier.size(20.dp))
+                AppIcon(app.icon, null, tint = appFg, modifier = Modifier.size(20.dp))
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
@@ -3179,7 +3188,7 @@ private fun RecommendationCard(app: RecommendedApp, iconIndex: Int = 0, onClick:
                 modifier = Modifier.size(24.dp).clip(CircleShape).background(scheme.surfaceContainerHighest.copy(alpha = 0.5f)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Default.KeyboardArrowRight, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
+                AppIcon(Icons.Default.KeyboardArrowRight, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
             }
         }
     }
@@ -3233,7 +3242,7 @@ private fun RecommendationInfoDialog(
                 val (appBg, appFg) = cardIconColors(LocalVibrantTheme.current, 0)
                 Surface(modifier = Modifier.size(40.dp), color = appBg, shape = MaterialTheme.shapes.medium) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(app.icon, null, tint = appFg, modifier = Modifier.size(22.dp))
+                        AppIcon(app.icon, null, tint = appFg, modifier = Modifier.size(22.dp))
                     }
                 }
                 Spacer(Modifier.width(12.dp))
@@ -3273,14 +3282,14 @@ private fun RecommendationInfoDialog(
                 Modifier.fillMaxWidth().padding(top = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                OutlinedButton(onClick = animateDismiss, modifier = Modifier.weight(1f)) {
+                AppOutlinedButton(onClick = animateDismiss, modifier = Modifier.weight(1f)) {
                     Text(stringResource(R.string.s071))
                 }
-                Button(onClick = {
+                AppButton(onClick = {
                     if (isDismissing) return@Button
                     onDownload()
                 }, modifier = Modifier.weight(1f)) {
-                    Icon(if (app.isApk) Icons.Default.Download else Icons.Default.Language, null, modifier = Modifier.size(18.dp))
+                    AppIcon(if (app.isApk) Icons.Default.Download else Icons.Default.Language, null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(if (app.isApk) stringResource(R.string.dl_title) else stringResource(R.string.dl_open_browser))
                 }
@@ -3353,14 +3362,14 @@ private fun BrowserNoticeDialog(
                 Modifier.fillMaxWidth().padding(top = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                OutlinedButton(onClick = animateDismiss, modifier = Modifier.weight(1f)) {
+                AppOutlinedButton(onClick = animateDismiss, modifier = Modifier.weight(1f)) {
                     Text(stringResource(R.string.s071))
                 }
-                Button(onClick = {
+                AppButton(onClick = {
                     if (isDismissing) return@Button
                     onOpen()
                 }, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Default.Language, null, modifier = Modifier.size(18.dp))
+                    AppIcon(Icons.Default.Language, null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(notice.confirmLabel))
                 }
@@ -3477,26 +3486,26 @@ private fun RecommendationDownloadDialog(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 if (finished) {
-                    OutlinedButton(onClick = animateDismiss, modifier = Modifier.weight(1f)) {
+                    AppOutlinedButton(onClick = animateDismiss, modifier = Modifier.weight(1f)) {
                         Text(stringResource(R.string.btn_close))
                     }
-                    Button(onClick = {
+                    AppButton(onClick = {
                         if (isDismissing) return@Button
                         onInstall()
                     }, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Default.OpenInNew, null, modifier = Modifier.size(18.dp))
+                        AppIcon(Icons.Default.OpenInNew, null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(stringResource(R.string.s077))
                     }
                 } else {
-                    OutlinedButton(onClick = {
+                    AppOutlinedButton(onClick = {
                         if (isDismissing) return@OutlinedButton
                         isDismissing = true
                         onCancel()
                     }, modifier = Modifier.weight(1f)) {
                         Text(stringResource(R.string.s078))
                     }
-                    Button(onClick = {
+                    AppButton(onClick = {
                         if (isDismissing) return@Button
                         isDismissing = true
                         onDismiss()
@@ -3534,14 +3543,14 @@ private fun AppRecommendationEntry(vibrant: Boolean, onClick: () -> Unit) {
                 color = entryBg,
                 shape = MaterialTheme.shapes.medium
             ) {
-                Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Apps, null, tint = entryFg) }
+                Box(contentAlignment = Alignment.Center) { AppIcon(Icons.Rounded.Apps, null, tint = entryFg) }
             }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.s062), style = MaterialTheme.typography.titleMedium)
                 Text(stringResource(R.string.s081), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Icon(Icons.Default.ArrowForward, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            AppIcon(Icons.Default.ArrowForward, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -3573,7 +3582,7 @@ private fun ShieldBadge(
     }
     // compact 时一并缩交互区：IconButton 默认最小 48dp，在 48dp 容器里会顶满甚至溢出
     AppIconButton(onClick = onClick, modifier = Modifier.size(if (compact) 36.dp else 40.dp)) {
-        Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(if (compact) 20.dp else 22.dp))
+        AppIcon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(if (compact) 20.dp else 22.dp))
     }
 }
 
@@ -3611,7 +3620,7 @@ private fun SecurityDetailDialog(
                 )
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.s087)) } }
+        confirmButton = { AppTextButton(onClick = onDismiss) { Text(stringResource(R.string.s087)) } }
     )
 }
 
@@ -3642,10 +3651,10 @@ private fun RiskySiteDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onBack) { Text(stringResource(R.string.s063)) }
+            AppTextButton(onClick = onBack) { Text(stringResource(R.string.s063)) }
         },
         dismissButton = { _ ->
-            TextButton(onClick = onProceed) { Text(stringResource(R.string.s090)) }
+            AppTextButton(onClick = onProceed) { Text(stringResource(R.string.s090)) }
         }
     )
 }
@@ -3809,7 +3818,7 @@ private fun AddressInput(
                 }
             } else {
                 // 无护盾时用放大镜占位，保持左侧图标位置稳定，避免输入前后文字左右跳动
-                { Icon(Icons.Default.Search, null, modifier = Modifier.size(if (compact) 20.dp else 24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+                { AppIcon(Icons.Default.Search, null, modifier = Modifier.size(if (compact) 20.dp else 24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
             },
             trailingIcon = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -3817,7 +3826,7 @@ private fun AddressInput(
                         // 不加 size 的 IconButton 最小交互区是 48dp，会与 48dp 容器顶满；
                         // 显式限制为 36dp，避免撑高与视觉拥挤
                         AppIconButton(onClick = { onValueChange("") }, modifier = Modifier.size(36.dp)) {
-                            Icon(appCloseIcon(), stringResource(R.string.s092), modifier = Modifier.size(18.dp))
+                            AppIcon(appCloseIcon(), stringResource(R.string.s092), modifier = Modifier.size(18.dp))
                         }
                     }
                 }
@@ -3866,7 +3875,7 @@ private fun AddressInput(
                                 .padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
+                            AppIcon(
                                 if (showSuggestions) Icons.Default.Search else Icons.Default.History,
                                 null,
                                 modifier = Modifier.size(18.dp),
@@ -3881,10 +3890,10 @@ private fun AddressInput(
                             )
                             if (!showSuggestions) {
                                 AppIconButton(onClick = { onRemoveHistory(keyword) }, modifier = Modifier.size(36.dp)) {
-                                    Icon(appCloseIcon(), stringResource(R.string.s094), modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    AppIcon(appCloseIcon(), stringResource(R.string.s094), modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             } else {
-                                Icon(Icons.Default.ArrowForward, null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                AppIcon(Icons.Default.ArrowForward, null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Spacer(Modifier.width(12.dp))
                             }
                         }
@@ -3912,7 +3921,7 @@ private fun BookmarkGrid(sites: List<QuickSite>, vibrant: Boolean, onOpen: (Stri
                     Modifier.fillMaxWidth().padding(vertical = 22.dp, horizontal = 16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Icon(
+                    AppIcon(
                         Icons.Rounded.Bookmarks,
                         null,
                         tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
@@ -4003,12 +4012,12 @@ private fun BookmarkCard(site: QuickSite, onOpen: (String) -> Unit, onEdit: (Qui
         DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.s096)) },
-                leadingIcon = { Icon(Icons.Default.Edit, null) },
+                leadingIcon = { AppIcon(Icons.Default.Edit, null) },
                 onClick = { menuExpanded = false; onEdit(site) }
             )
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.s097)) },
-                leadingIcon = { Icon(appDeleteIcon(), null) },
+                leadingIcon = { AppIcon(appDeleteIcon(), null) },
                 onClick = { menuExpanded = false; onDelete(site) }
             )
         }
@@ -4029,9 +4038,9 @@ private fun BookmarksScreen(settings: BrowserSettings, setQuickSites: (String) -
     AppScaffold(topBar = {
         AppTopAppBar(
             title = stringResource(R.string.s098),
-            navigationIcon = { AppIconButton(onClick = onBack) { Icon(appBackIcon(), stringResource(R.string.s063)) } },
+            navigationIcon = { AppIconButton(onClick = onBack) { AppIcon(appBackIcon(), stringResource(R.string.s063)) } },
             actions = {
-                AppIconButton(onClick = { showAddDialog = true }) { Icon(appAddIcon(), stringResource(R.string.s099)) }
+                AppIconButton(onClick = { showAddDialog = true }) { AppIcon(appAddIcon(), stringResource(R.string.s099)) }
             }
         )
     }) { padding ->
@@ -4040,7 +4049,7 @@ private fun BookmarksScreen(settings: BrowserSettings, setQuickSites: (String) -
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(stringResource(R.string.s100), style = MaterialTheme.typography.titleMedium)
                     Text(stringResource(R.string.s101), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Button(onClick = { showAddDialog = true }) { Text(stringResource(R.string.s099)) }
+                    AppButton(onClick = { showAddDialog = true }) { Text(stringResource(R.string.s099)) }
                 }
             }
         } else {
@@ -4106,12 +4115,12 @@ private fun BookmarkManageRow(site: QuickSite, onEdit: () -> Unit, onDelete: () 
         DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.s096)) },
-                leadingIcon = { Icon(Icons.Default.Edit, null) },
+                leadingIcon = { AppIcon(Icons.Default.Edit, null) },
                 onClick = { menuExpanded = false; onEdit() }
             )
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.s097)) },
-                leadingIcon = { Icon(appDeleteIcon(), null) },
+                leadingIcon = { AppIcon(appDeleteIcon(), null) },
                 onClick = { menuExpanded = false; onDelete() }
             )
         }
@@ -4165,7 +4174,7 @@ private fun NoTabPlaceholder(onBackHome: () -> Unit) {
         contentAlignment = Alignment.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(
+            AppIcon(
                 Icons.Default.Tab,
                 null,
                 modifier = Modifier.size(52.dp),
@@ -4178,7 +4187,7 @@ private fun NoTabPlaceholder(onBackHome: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(18.dp))
-            Button(onClick = onBackHome) { Text(stringResource(R.string.compliance_back_home)) }
+            AppButton(onClick = onBackHome) { Text(stringResource(R.string.compliance_back_home)) }
         }
     }
 }
@@ -4222,7 +4231,7 @@ private fun ToolboxCard(
                         alpha = if (enabled) 1f else 0.4f
                     )
                 } else {
-                    Icon(icon, null, modifier = Modifier.size(24.dp), tint = tint)
+                    AppIcon(icon, null, modifier = Modifier.size(24.dp), tint = tint)
                 }
                 if (badge != null) {
                     Surface(
@@ -4484,7 +4493,7 @@ private fun MenuRow(
             .padding(horizontal = 12.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, null, modifier = Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        AppIcon(icon, null, modifier = Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.width(14.dp))
         Text(label, style = MaterialTheme.typography.bodyLarge)
     }
@@ -4709,7 +4718,7 @@ private fun BrowserScreen(
                     // 工具栏全部收进这个入口：底部不再常驻一排按钮，
                     // 网页可视高度整块让出来，操作集中在一个面板里
                     AppIconButton(onClick = { showToolbox = true }) {
-                        Icon(appMoreIcon(), stringResource(R.string.toolbox_title))
+                        AppIcon(appMoreIcon(), stringResource(R.string.toolbox_title))
                     }
                 }
             }
@@ -4828,10 +4837,10 @@ private fun BrowserScreen(
             icon = appAddIcon(),
             title = { Text(stringResource(R.string.s113)) },
             text = { Text(stringResource(R.string.s122)) },
-            confirmButton = { TextButton(onClick = { viewModel.newTab(); showNewTabDialog = false; onTabs(false) }) { Text(stringResource(R.string.s123)) } },
+            confirmButton = { AppTextButton(onClick = { viewModel.newTab(); showNewTabDialog = false; onTabs(false) }) { Text(stringResource(R.string.s123)) } },
             // 无痕是第二个动作而不是「取消」，跳转本身会卸载面板，不套收起动画
             dismissButton = { _ ->
-                TextButton(onClick = {
+                AppTextButton(onClick = {
                     viewModel.newTab(incognito = true)
                     showNewTabDialog = false
                     // 不再跳标签管理，而是进入独立的无痕浏览页
@@ -4965,7 +4974,7 @@ private fun BrowserScreen(
             icon = Icons.Rounded.CheckCircle,
             title = { Text(stringResource(R.string.s126)) },
             text = { Text(hashResult!!) },
-            confirmButton = { TextButton(onClick = { hashResult = null }) { Text(stringResource(R.string.s127)) } }
+            confirmButton = { AppTextButton(onClick = { hashResult = null }) { Text(stringResource(R.string.s127)) } }
         )
     }
     // 先取出局部变量：pendingExternalAppUri 是委托属性，不能直接做智能转换
@@ -4976,8 +4985,8 @@ private fun BrowserScreen(
             icon = Icons.Default.OpenInNew,
             title = { Text(stringResource(R.string.s128)) },
             text = { Text(stringResource(R.string.s129, pendingUri)) },
-            confirmButton = { TextButton(onClick = { pendingExternalApp?.invoke(); pendingExternalAppUri = null; pendingExternalApp = null }) { Text(stringResource(R.string.s093)) } },
-            dismissButton = { dismiss -> TextButton(onClick = dismiss) { Text(stringResource(R.string.s071)) } }
+            confirmButton = { AppTextButton(onClick = { pendingExternalApp?.invoke(); pendingExternalAppUri = null; pendingExternalApp = null }) { Text(stringResource(R.string.s093)) } },
+            dismissButton = { dismiss -> AppTextButton(onClick = dismiss) { Text(stringResource(R.string.s071)) } }
         )
     }
     if (clipboardReadSite != null) {
@@ -4993,8 +5002,8 @@ private fun BrowserScreen(
             icon = Icons.Rounded.ContentPaste,
             title = { Text(stringResource(R.string.s130)) },
             text = { Text(stringResource(R.string.s131, siteHost(site))) },
-            confirmButton = { TextButton(onClick = { finishClipboard(true, true) }) { Text(stringResource(R.string.s047)) } },
-            dismissButton = { _ -> TextButton(onClick = { finishClipboard(false, true) }) { Text(stringResource(R.string.s048)) } }
+            confirmButton = { AppTextButton(onClick = { finishClipboard(true, true) }) { Text(stringResource(R.string.s047)) } },
+            dismissButton = { _ -> AppTextButton(onClick = { finishClipboard(false, true) }) { Text(stringResource(R.string.s048)) } }
         )
     }
 }
@@ -5009,14 +5018,14 @@ private fun TabOverview(viewModel: BrowserViewModel, incognitoOnly: Boolean, inc
         topBar = {
             AppTopAppBar(
                 title = stringResource(R.string.s132),
-                navigationIcon = { AppIconButton(onClick = onBack) { Icon(appBackIcon(), stringResource(R.string.s063)) } },
+                navigationIcon = { AppIconButton(onClick = onBack) { AppIcon(appBackIcon(), stringResource(R.string.s063)) } },
                 actions = {
                     // 只有「筛选与进入时的上下文一致」才给操作入口：
                     // 普通浏览下切到无痕筛选只是查看列表，不应该出现「退出无痕」，
                     // 更不应该让人在这里一键销毁无痕会话；反过来无痕浏览下切到普通
                     // 筛选同理，不在这里关普通标签。
                     if (incognitoOnly == incognitoEntry) {
-                        TextButton(onClick = {
+                        AppTextButton(onClick = {
                             if (incognitoEntry) {
                                 // 退出无痕：关闭全部无痕标签并清 Cookie/缓存，然后直接回首页
                                 // （不能只走 onBack，无痕标签已全部消失，停在标签页没有意义）
@@ -5035,7 +5044,7 @@ private fun TabOverview(viewModel: BrowserViewModel, incognitoOnly: Boolean, inc
         // 右下角新建标签：先弹窗让用户选普通还是无痕，选完直接回首页
         floatingActionButton = {
             FloatingActionButton(onClick = { showNewTabDialog = true }) {
-                Icon(appAddIcon(), stringResource(R.string.s113))
+                AppIcon(appAddIcon(), stringResource(R.string.s113))
             }
         }
     ) { padding ->
@@ -5045,7 +5054,7 @@ private fun TabOverview(viewModel: BrowserViewModel, incognitoOnly: Boolean, inc
                 .padding(top = 16.dp, bottom = 88.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            item { Row { AssistChip(onClick = { onIncognitoOnlyChange(false) }, label = { Text(stringResource(R.string.s123)) }, leadingIcon = { if (!incognitoOnly) Icon(Icons.Default.Check, null) }); Spacer(Modifier.width(8.dp)); AssistChip(onClick = { onIncognitoOnlyChange(true) }, label = { Text(stringResource(R.string.s124)) }, leadingIcon = { if (incognitoOnly) Icon(Icons.Default.Check, null) }) } }
+            item { Row { AssistChip(onClick = { onIncognitoOnlyChange(false) }, label = { Text(stringResource(R.string.s123)) }, leadingIcon = { if (!incognitoOnly) AppIcon(Icons.Default.Check, null) }); Spacer(Modifier.width(8.dp)); AssistChip(onClick = { onIncognitoOnlyChange(true) }, label = { Text(stringResource(R.string.s124)) }, leadingIcon = { if (incognitoOnly) AppIcon(Icons.Default.Check, null) }) } }
             if (displayedTabs.isEmpty()) item {
                 // 空态：给出图标与说明，而不是一行灰字，避免看起来像加载失败
                 Surface(
@@ -5057,7 +5066,7 @@ private fun TabOverview(viewModel: BrowserViewModel, incognitoOnly: Boolean, inc
                         Modifier.fillMaxWidth().padding(vertical = 28.dp, horizontal = 16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Icon(
+                        AppIcon(
                             Icons.Default.Tab,
                             null,
                             tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
@@ -5077,7 +5086,7 @@ private fun TabOverview(viewModel: BrowserViewModel, incognitoOnly: Boolean, inc
                 ElevatedCard(onClick = { onSelectTab(tab.id) }, modifier = Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Surface(Modifier.size(52.dp), color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.medium) {
-                            Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Language, null) }
+                            Box(contentAlignment = Alignment.Center) { AppIcon(Icons.Default.Language, null) }
                         }
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.fillMaxWidth(0.72f)) {
@@ -5102,7 +5111,7 @@ private fun TabOverview(viewModel: BrowserViewModel, incognitoOnly: Boolean, inc
                                 // 普通标签已关完、只剩无痕标签：停在空的普通标签页没有意义
                                 onBackToHome()
                             }
-                        }) { Icon(appCloseIcon(), stringResource(R.string.s079)) }
+                        }) { AppIcon(appCloseIcon(), stringResource(R.string.s079)) }
                     }
                 }
             }
@@ -5115,13 +5124,13 @@ private fun TabOverview(viewModel: BrowserViewModel, incognitoOnly: Boolean, inc
             title = { Text(stringResource(R.string.s113)) },
             text = { Text(stringResource(R.string.s122)) },
             confirmButton = {
-                TextButton(onClick = {
+                AppTextButton(onClick = {
                     showNewTabDialog = false
                     onNewTab(false)
                 }) { Text(stringResource(R.string.s123)) }
             },
             dismissButton = { _ ->
-                TextButton(onClick = {
+                AppTextButton(onClick = {
                     showNewTabDialog = false
                     onNewTab(true)
                 }) { Text(stringResource(R.string.s124)) }
@@ -5153,7 +5162,7 @@ private fun DownloadsScreen(
     val selectionMode = selectedIds.isNotEmpty()
     // 系统返回键优先退出选择模式，而不是直接关掉整个下载页
     BackHandler(enabled = selectionMode) { selectedIds = emptySet() }
-    AppScaffold(topBar = { AppTopAppBar(title = if (!selectionMode) stringResource(R.string.s117) else stringResource(R.string.s137, selectedIds.size), navigationIcon = { AppIconButton(onClick = { if (selectionMode) selectedIds = emptySet() else onBack() }) { Icon(if (selectionMode) appCloseIcon() else appBackIcon(), stringResource(if (selectionMode) R.string.s071 else R.string.s063)) } }, actions = { if (selectionMode) AppIconButton(onClick = { deleteTargets = selectedIds; showDeleteConfirmation = true }) { Icon(appDeleteIcon(), stringResource(R.string.s138)) } }) }) { padding ->
+    AppScaffold(topBar = { AppTopAppBar(title = if (!selectionMode) stringResource(R.string.s117) else stringResource(R.string.s137, selectedIds.size), navigationIcon = { AppIconButton(onClick = { if (selectionMode) selectedIds = emptySet() else onBack() }) { AppIcon(if (selectionMode) appCloseIcon() else appBackIcon(), stringResource(if (selectionMode) R.string.s071 else R.string.s063)) } }, actions = { if (selectionMode) AppIconButton(onClick = { deleteTargets = selectedIds; showDeleteConfirmation = true }) { AppIcon(appDeleteIcon(), stringResource(R.string.s138)) } }) }) { padding ->
         if (downloads.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { Text(stringResource(R.string.s139)) }
         } else {
@@ -5170,7 +5179,7 @@ private fun DownloadsScreen(
                 // 全选入口只在选择模式下出现：默认状态不占位置
                 if (selectionMode) {
                     item {
-                        TextButton(
+                        AppTextButton(
                             onClick = { selectedIds = if (selectedIds.size == downloads.size) emptySet() else downloads.map { it.id }.toSet() },
                             modifier = Modifier.padding(horizontal = 8.dp)
                         ) {
@@ -5225,7 +5234,7 @@ private fun DownloadsScreen(
         )
     }
 
-    if (showDeleteConfirmation) AppDialog(onDismissRequest = { showDeleteConfirmation = false; selectedIds = emptySet(); deleteTargets = emptySet() }, icon = appDeleteIcon(), destructive = true, title = { Text(stringResource(R.string.s142)) }, text = { Column { Text(stringResource(R.string.s143, deleteTargets.size)) ; CheckRow(stringResource(R.string.s144), deleteFiles) { deleteFiles = it } } }, confirmButton = { TextButton(onClick = { downloads.filter { it.id in deleteTargets }.forEach { viewModel.deleteDownload(it.id, it.targetUri, deleteFiles) }; Toast.makeText(context, context.getString(R.string.s050), Toast.LENGTH_SHORT).show(); selectedIds = emptySet(); deleteTargets = emptySet(); showDeleteConfirmation = false }) { Text(stringResource(R.string.s145)) } }, dismissButton = { dismiss -> TextButton(onClick = dismiss) { Text(stringResource(R.string.s071)) } })
+    if (showDeleteConfirmation) AppDialog(onDismissRequest = { showDeleteConfirmation = false; selectedIds = emptySet(); deleteTargets = emptySet() }, icon = appDeleteIcon(), destructive = true, title = { Text(stringResource(R.string.s142)) }, text = { Column { Text(stringResource(R.string.s143, deleteTargets.size)) ; CheckRow(stringResource(R.string.s144), deleteFiles) { deleteFiles = it } } }, confirmButton = { AppTextButton(onClick = { downloads.filter { it.id in deleteTargets }.forEach { viewModel.deleteDownload(it.id, it.targetUri, deleteFiles) }; Toast.makeText(context, context.getString(R.string.s050), Toast.LENGTH_SHORT).show(); selectedIds = emptySet(); deleteTargets = emptySet(); showDeleteConfirmation = false }) { Text(stringResource(R.string.s145)) } }, dismissButton = { dismiss -> AppTextButton(onClick = dismiss) { Text(stringResource(R.string.s071)) } })
 }
 
 /**
@@ -5260,7 +5269,7 @@ private fun DownloadLogSheet(item: DownloadEntity, onDismiss: () -> Unit) {
                     shape = MaterialTheme.shapes.medium
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(
+                        AppIcon(
                             Icons.Rounded.Article,
                             null,
                             tint = MaterialTheme.colorScheme.onErrorContainer,
@@ -5291,8 +5300,8 @@ private fun DownloadLogSheet(item: DownloadEntity, onDismiss: () -> Unit) {
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                Button(onClick = { shareDownloadLog(context, item, logText) }) {
-                    Icon(Icons.Rounded.Share, null, Modifier.size(18.dp))
+                AppButton(onClick = { shareDownloadLog(context, item, logText) }) {
+                    AppIcon(Icons.Rounded.Share, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.dl_log_share))
                 }
@@ -5348,7 +5357,7 @@ private fun HistoryScreen(viewModel: BrowserViewModel, hasSearchHistory: Boolean
     val context = LocalContext.current
     val history by viewModel.history.collectAsState(initial = emptyList())
     var showClearConfirmation by remember { mutableStateOf(false) }
-    AppScaffold(topBar = { AppTopAppBar(title = stringResource(R.string.s058), navigationIcon = { AppIconButton(onClick = onBack) { Icon(appBackIcon(), stringResource(R.string.s063)) } }, actions = { if (history.isNotEmpty() || hasSearchHistory) TextButton(onClick = { showClearConfirmation = true }) { Text(stringResource(R.string.s146)) } }) }) { padding ->
+    AppScaffold(topBar = { AppTopAppBar(title = stringResource(R.string.s058), navigationIcon = { AppIconButton(onClick = onBack) { AppIcon(appBackIcon(), stringResource(R.string.s063)) } }, actions = { if (history.isNotEmpty() || hasSearchHistory) AppTextButton(onClick = { showClearConfirmation = true }) { Text(stringResource(R.string.s146)) } }) }) { padding ->
         if (history.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { Text(stringResource(R.string.s147)) }
         } else {
@@ -5398,7 +5407,7 @@ private fun InstallProgressSheet(viewModel: BrowserViewModel) {
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
+                    AppIcon(
                         Icons.Default.Download,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
@@ -5424,7 +5433,7 @@ private fun InstallProgressSheet(viewModel: BrowserViewModel) {
                     )
                 }
                 if (LocalCouiStyle.current) AppLoadingBar(modifier = Modifier.fillMaxWidth()) else LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                TextButton(
+                AppTextButton(
                     onClick = { viewModel.finishInstalling(attempt) },
                     modifier = Modifier.align(Alignment.End)
                 ) {
@@ -5658,7 +5667,7 @@ private fun InstallConfirmSheet(name: String, onConfirm: () -> Unit, onDismiss: 
                     shape = MaterialTheme.shapes.medium
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(
+                        AppIcon(
                             Icons.Default.Download,
                             null,
                             tint = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -5682,7 +5691,7 @@ private fun InstallConfirmSheet(name: String, onConfirm: () -> Unit, onDismiss: 
                 Modifier.fillMaxWidth().padding(top = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                OutlinedButton(
+                AppOutlinedButton(
                     onClick = {
                         scope.launch {
                             runCatching { sheetState.hide() }
@@ -5693,7 +5702,7 @@ private fun InstallConfirmSheet(name: String, onConfirm: () -> Unit, onDismiss: 
                 ) {
                     Text(stringResource(R.string.s071))
                 }
-                Button(
+                AppButton(
                     onClick = {
                         scope.launch {
                             try {
@@ -5824,7 +5833,7 @@ private fun DownloadRecordCard(item: DownloadEntity, clock: State<Long>, selecte
         ) {
             // 选中标识：只在选择模式下出现，用对勾而非复选框
             if (selectionMode) {
-                Icon(
+                AppIcon(
                     if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
                     contentDescription = null,
                     tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -5916,43 +5925,43 @@ private fun DownloadRecordCard(item: DownloadEntity, clock: State<Long>, selecte
                 when {
                     running -> {
                         AppIconButton(onClick = onPause, modifier = Modifier.size(36.dp)) {
-                            Icon(Icons.Rounded.Pause, stringResource(R.string.s156), modifier = Modifier.size(20.dp))
+                            AppIcon(Icons.Rounded.Pause, stringResource(R.string.s156), modifier = Modifier.size(20.dp))
                         }
                         AppIconButton(onClick = onCancel, modifier = Modifier.size(36.dp)) {
-                            Icon(appCloseIcon(), stringResource(R.string.dl_cancel_download), modifier = Modifier.size(20.dp))
+                            AppIcon(appCloseIcon(), stringResource(R.string.dl_cancel_download), modifier = Modifier.size(20.dp))
                         }
                     }
                     paused -> {
                         AppIconButton(onClick = onResume, modifier = Modifier.size(36.dp)) {
-                            Icon(Icons.Rounded.PlayArrow, stringResource(R.string.s157), modifier = Modifier.size(20.dp))
+                            AppIcon(Icons.Rounded.PlayArrow, stringResource(R.string.s157), modifier = Modifier.size(20.dp))
                         }
                         AppIconButton(onClick = onCancel, modifier = Modifier.size(36.dp)) {
-                            Icon(appCloseIcon(), stringResource(R.string.dl_cancel_download), modifier = Modifier.size(20.dp))
+                            AppIcon(appCloseIcon(), stringResource(R.string.dl_cancel_download), modifier = Modifier.size(20.dp))
                         }
                     }
                     completed -> {
                         AppIconButton(onClick = onOpen, modifier = Modifier.size(36.dp)) {
-                            Icon(Icons.Default.OpenInNew, stringResource(R.string.s152), modifier = Modifier.size(20.dp))
+                            AppIcon(Icons.Default.OpenInNew, stringResource(R.string.s152), modifier = Modifier.size(20.dp))
                         }
                     }
                     // 已取消与失败都给重试：这两类都是「没拿到文件但可以再试一次」，
                     // 重试是用户在这种状态下最想要的动作，放在行内一键直达
                     failed || cancelled -> {
                         AppIconButton(onClick = onRetry, modifier = Modifier.size(36.dp)) {
-                            Icon(Icons.Default.Refresh, stringResource(R.string.s437), modifier = Modifier.size(20.dp))
+                            AppIcon(Icons.Default.Refresh, stringResource(R.string.s437), modifier = Modifier.size(20.dp))
                         }
                     }
                 }
             }
             Box {
                 AppIconButton(onClick = { menuExpanded = true }, modifier = Modifier.size(36.dp)) {
-                    Icon(appMoreIcon(), stringResource(R.string.s115), modifier = Modifier.size(20.dp))
+                    AppIcon(appMoreIcon(), stringResource(R.string.s115), modifier = Modifier.size(20.dp))
                 }
                 DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                     if (failed) {
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.dl_view_log)) },
-                            leadingIcon = { Icon(Icons.Rounded.Article, null) },
+                            leadingIcon = { AppIcon(Icons.Rounded.Article, null) },
                             onClick = { menuExpanded = false; onViewLog() }
                         )
                     }
@@ -5961,27 +5970,27 @@ private fun DownloadRecordCard(item: DownloadEntity, clock: State<Long>, selecte
                     if (failed || cancelled) {
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.s437)) },
-                            leadingIcon = { Icon(Icons.Default.Refresh, null) },
+                            leadingIcon = { AppIcon(Icons.Default.Refresh, null) },
                             onClick = { menuExpanded = false; onRetry() }
                         )
                     }
                     if (completed) {
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.dl_open_file)) },
-                            leadingIcon = { Icon(Icons.Default.OpenInNew, null) },
+                            leadingIcon = { AppIcon(Icons.Default.OpenInNew, null) },
                             onClick = { menuExpanded = false; onOpen() }
                         )
                         // 只有已完成的文件才能分享：下载中/暂停时磁盘上是不完整的内容，
                         // 发给别人只会得到一个打不开的残包
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.dl_share)) },
-                            leadingIcon = { Icon(Icons.Rounded.Share, null) },
+                            leadingIcon = { AppIcon(Icons.Rounded.Share, null) },
                             onClick = { menuExpanded = false; onShare() }
                         )
                     }
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.s145)) },
-                        leadingIcon = { Icon(appDeleteIcon(), null) },
+                        leadingIcon = { AppIcon(appDeleteIcon(), null) },
                         onClick = { menuExpanded = false; onDelete() }
                     )
                 }
@@ -6157,11 +6166,11 @@ private fun SettingsScreen(
                 inputYRange = if (searchBottom > searchTop) searchTop..searchBottom else null
             )
     ) {
-    AppScaffold(topBar = { AppTopAppBar(title = stringResource(R.string.s059), navigationIcon = { AppIconButton(onClick = onBack) { Icon(appBackIcon(), stringResource(R.string.s063)) } }) }) { padding ->
+    AppScaffold(topBar = { AppTopAppBar(title = stringResource(R.string.s059), navigationIcon = { AppIconButton(onClick = onBack) { AppIcon(appBackIcon(), stringResource(R.string.s063)) } }) }) { padding ->
       Box(
-          Modifier.fillMaxSize().padding(padding)
+          Modifier.fillMaxSize()
       ) {
-        LazyColumn(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
             // 设置搜索框
             item {
                 // 外层 Box 只负责留白；输入框自身不写死 height。
@@ -6179,19 +6188,13 @@ private fun SettingsScreen(
                             searchBottom = pos.y + coords.size.height
                         }
                 ) {
-                AppTextField(
+                AppSearchField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
+                    onSearch = {},
                     modifier = Modifier.fillMaxWidth()
                         .onFocusChanged { searchFocused = it.isFocused },
-                    label = stringResource(R.string.s302),
-                    singleLine = true,
-                    leadingIcon = { Icon(Icons.Default.Search, stringResource(R.string.s214)) },
-                    trailingIcon = {
-                        if (searchQuery.isNotEmpty()) {
-                            AppIconButton(onClick = { searchQuery = "" }) { Icon(appCloseIcon(), stringResource(R.string.s092)) }
-                        }
-                    }
+                    label = stringResource(R.string.s302)
                 )
                 }
             }
@@ -6288,7 +6291,7 @@ private fun CouiSettingsGroup(rows: List<CouiSettingsRowData>) {
                         summary = row.subtitle,
                         onClick = row.onClick,
                         startAction = {
-                            Icon(
+                            AppIcon(
                                 row.icon,
                                 null,
                                 tint = if (row.accent) scheme.error else scheme.onSurface
@@ -6328,7 +6331,7 @@ private fun SettingsEntry(title: String, subtitle: String, icon: androidx.compos
                 summary = subtitle,
                 onClick = onClick,
                 enabled = enabled,
-                startAction = { Icon(icon, null, tint = tint) }
+                startAction = { AppIcon(icon, null, tint = tint) }
             )
         }
         return
@@ -6359,7 +6362,7 @@ private fun SettingsEntry(title: String, subtitle: String, icon: androidx.compos
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (coui) {
-                Icon(icon, null, tint = cardContent, modifier = Modifier.size(24.dp))
+                AppIcon(icon, null, tint = cardContent, modifier = Modifier.size(24.dp))
                 Spacer(Modifier.width(16.dp))
             } else {
                 Box(
@@ -6368,7 +6371,7 @@ private fun SettingsEntry(title: String, subtitle: String, icon: androidx.compos
                     ),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(icon, null, tint = iconFg, modifier = Modifier.size(20.dp))
+                    AppIcon(icon, null, tint = iconFg, modifier = Modifier.size(20.dp))
                 }
                 Spacer(Modifier.width(12.dp))
             }
@@ -6383,13 +6386,13 @@ private fun SettingsEntry(title: String, subtitle: String, icon: androidx.compos
             }
             Spacer(Modifier.width(6.dp))
             if (coui) {
-                Icon(Icons.Default.KeyboardArrowRight, null, tint = cardContent.copy(alpha = 0.5f), modifier = Modifier.size(20.dp))
+                AppIcon(Icons.Default.KeyboardArrowRight, null, tint = cardContent.copy(alpha = 0.5f), modifier = Modifier.size(20.dp))
             } else {
                 Box(
                     modifier = Modifier.size(24.dp).clip(CircleShape).background(scheme.surfaceContainerHighest.copy(alpha = 0.5f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Default.KeyboardArrowRight, null, tint = cardContent.copy(alpha = 0.72f), modifier = Modifier.size(15.dp))
+                    AppIcon(Icons.Default.KeyboardArrowRight, null, tint = cardContent.copy(alpha = 0.72f), modifier = Modifier.size(15.dp))
                 }
             }
         }
@@ -6419,7 +6422,7 @@ private fun SettingsEntryWithPainter(
                 summary = subtitle,
                 onClick = onClick,
                 enabled = enabled,
-                startAction = { Icon(painterResource(painterRes), null) }
+                startAction = { AppIcon(painterResource(painterRes), null) }
             )
         }
         return
@@ -6444,7 +6447,7 @@ private fun SettingsEntryWithPainter(
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (coui) {
-                Icon(painterResource(painterRes), null, tint = iconFg, modifier = Modifier.size(24.dp))
+                AppIcon(painterResource(painterRes), null, tint = iconFg, modifier = Modifier.size(24.dp))
                 Spacer(Modifier.width(16.dp))
             } else {
                 Box(
@@ -6453,7 +6456,7 @@ private fun SettingsEntryWithPainter(
                     ),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
+                    AppIcon(
                         painterResource(painterRes),
                         null,
                         tint = iconFg,
@@ -6468,13 +6471,13 @@ private fun SettingsEntryWithPainter(
             }
             Spacer(Modifier.width(6.dp))
             if (coui) {
-                Icon(Icons.Default.KeyboardArrowRight, null, tint = scheme.onSurface.copy(alpha = 0.5f), modifier = Modifier.size(20.dp))
+                AppIcon(Icons.Default.KeyboardArrowRight, null, tint = scheme.onSurface.copy(alpha = 0.5f), modifier = Modifier.size(20.dp))
             } else {
                 Box(
                     modifier = Modifier.size(24.dp).clip(CircleShape).background(scheme.surfaceContainerHighest.copy(alpha = 0.5f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Default.KeyboardArrowRight, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(15.dp))
+                    AppIcon(Icons.Default.KeyboardArrowRight, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(15.dp))
                 }
             }
         }
@@ -6597,7 +6600,7 @@ private fun AppDialog(
                             shape = MaterialTheme.shapes.medium
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Icon(icon, null, tint = iconTint, modifier = Modifier.size(22.dp))
+                                AppIcon(icon, null, tint = iconTint, modifier = Modifier.size(22.dp))
                             }
                         }
                         if (title != null) {
@@ -6664,7 +6667,7 @@ private fun AppDialog(
                     shape = MaterialTheme.shapes.medium
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(icon, null, tint = iconTint, modifier = Modifier.size(22.dp))
+                        AppIcon(icon, null, tint = iconTint, modifier = Modifier.size(22.dp))
                     }
                 }
                 if (title != null) {
@@ -6776,7 +6779,7 @@ private fun ConfirmSheet(
                     shape = MaterialTheme.shapes.medium
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(
+                        AppIcon(
                             if (destructive) Icons.Rounded.WarningAmber else Icons.Rounded.Info,
                             null,
                             tint = onAccentContainer,
@@ -6806,10 +6809,10 @@ private fun ConfirmSheet(
                 Modifier.fillMaxWidth().padding(top = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                OutlinedButton(onClick = dismiss, modifier = Modifier.weight(1f)) {
+                AppOutlinedButton(onClick = dismiss, modifier = Modifier.weight(1f)) {
                     Text(dismissText)
                 }
-                Button(
+                AppButton(
                     onClick = onConfirm,
                     modifier = Modifier.weight(1f),
                     colors = if (destructive) {
@@ -6917,7 +6920,7 @@ private fun FormSheet(
                     shape = MaterialTheme.shapes.medium
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(icon, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(22.dp))
+                        AppIcon(icon, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(22.dp))
                     }
                 }
                 Spacer(Modifier.width(14.dp))
@@ -6947,10 +6950,10 @@ private fun FormSheet(
                 Modifier.fillMaxWidth().padding(top = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                OutlinedButton(onClick = dismiss, modifier = Modifier.weight(1f)) {
+                AppOutlinedButton(onClick = dismiss, modifier = Modifier.weight(1f)) {
                     Text(stringResource(R.string.s071))
                 }
-                Button(onClick = onConfirm, enabled = confirmEnabled, modifier = Modifier.weight(1f)) {
+                AppButton(onClick = onConfirm, enabled = confirmEnabled, modifier = Modifier.weight(1f)) {
                     Text(confirmText)
                 }
             }
@@ -6993,9 +6996,9 @@ private fun DownloadDirectoryScreen(settings: BrowserSettings, onSave: (String, 
             externalPath = uri.path?.substringAfterLast(":")?.let { "/storage/emulated/0/$it/" } ?: ""
         }
     }
-    AppScaffold(topBar = { AppTopAppBar(title = stringResource(R.string.s194), navigationIcon = { AppIconButton(onClick = onBack) { Icon(appBackIcon(), stringResource(R.string.s063)) } }, actions = {
+    AppScaffold(topBar = { AppTopAppBar(title = stringResource(R.string.s194), navigationIcon = { AppIconButton(onClick = onBack) { AppIcon(appBackIcon(), stringResource(R.string.s063)) } }, actions = {
         if (!useExternal || externalUri.isNotBlank()) {
-            TextButton(onClick = { onSave(if (useExternal) "external" else "internal", externalUri, externalPath) }) { Text(stringResource(R.string.s127)) }
+            AppTextButton(onClick = { onSave(if (useExternal) "external" else "internal", externalUri, externalPath) }) { Text(stringResource(R.string.s127)) }
         }
     }) }) { padding ->
         Column(
@@ -7006,7 +7009,7 @@ private fun DownloadDirectoryScreen(settings: BrowserSettings, onSave: (String, 
             Text(stringResource(R.string.s316), style = MaterialTheme.typography.bodySmall)
             ChoiceItem(stringResource(R.string.s317), useExternal) { useExternal = true }
             Text(externalPath.ifEmpty { stringResource(R.string.s318) }, style = MaterialTheme.typography.bodySmall)
-            OutlinedButton(enabled = useExternal, onClick = { treeLauncher.launch(null) }) { Text(stringResource(R.string.s319)) }
+            AppOutlinedButton(enabled = useExternal, onClick = { treeLauncher.launch(null) }) { Text(stringResource(R.string.s319)) }
             Text(stringResource(R.string.s320), style = MaterialTheme.typography.bodySmall)
         }
     }
@@ -7032,7 +7035,7 @@ private fun SearchEngineScreen(
     var editing by remember { mutableStateOf<CustomSearchEngine?>(null) }
 
     SelectionScreen(stringResource(R.string.s213), onBack, actions = {
-        AppIconButton(onClick = { showAddDialog = true }) { Icon(appAddIcon(), stringResource(R.string.s321)) }
+        AppIconButton(onClick = { showAddDialog = true }) { AppIcon(appAddIcon(), stringResource(R.string.s321)) }
     }) {
         // 内置引擎：卡片式列表。整张卡片可点，选中态用主色容器 + 勾标记，
         // 比原先的纯文字行更容易一眼看出当前用的是哪个
@@ -7127,9 +7130,9 @@ private fun SearchEngineCard(
                         title = title,
                         selected = selected,
                         onClick = onClick,
-                        startAction = { Icon(painterResource(iconRes), null, tint = Color.Unspecified) },
+                        startAction = { AppIcon(painterResource(iconRes), null, tint = Color.Unspecified) },
                         endIcon = if (selected) {
-                            { Icon(Icons.Default.Check, null) }
+                            { AppIcon(Icons.Default.Check, null) }
                         } else null
                     )
                 }
@@ -7157,7 +7160,7 @@ private fun SearchEngineCard(
                 ),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
+                AppIcon(
                     painterResource(iconRes),
                     null,
                     tint = Color.Unspecified,
@@ -7172,7 +7175,7 @@ private fun SearchEngineCard(
                 modifier = Modifier.weight(1f)
             )
             if (selected) {
-                Icon(Icons.Default.Check, stringResource(R.string.engine_selected), modifier = Modifier.size(20.dp))
+                AppIcon(Icons.Default.Check, stringResource(R.string.engine_selected), modifier = Modifier.size(20.dp))
             }
         }
     }
@@ -7197,11 +7200,11 @@ private fun CustomSearchEngineRow(
                     selected = selected,
                     onClick = onSelect,
                     startAction = if (selected) {
-                        { Icon(Icons.Default.Check, null) }
+                        { AppIcon(Icons.Default.Check, null) }
                     } else null,
                     endActions = {
                         AppIconButton(onClick = { menuExpanded = true }) {
-                            Icon(appMoreIcon(), stringResource(R.string.s115))
+                            AppIcon(appMoreIcon(), stringResource(R.string.s115))
                         }
                     }
                 )
@@ -7231,7 +7234,7 @@ private fun CustomSearchEngineRow(
         ListItem(
             headlineContent = { Text(engine.title, maxLines = 1) },
             supportingContent = { Text(engine.url, style = MaterialTheme.typography.bodySmall, maxLines = 2) },
-            leadingContent = { if (selected) Icon(Icons.Default.Check, null) },
+            leadingContent = { if (selected) AppIcon(Icons.Default.Check, null) },
             modifier = Modifier
                 .fillMaxWidth()
                 .combinedClickable(onClick = onSelect, onLongClick = { menuExpanded = true })
@@ -7239,12 +7242,12 @@ private fun CustomSearchEngineRow(
         DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.s323)) },
-                leadingIcon = { Icon(Icons.Default.Edit, null) },
+                leadingIcon = { AppIcon(Icons.Default.Edit, null) },
                 onClick = { menuExpanded = false; onEdit() }
             )
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.s145)) },
-                leadingIcon = { Icon(appDeleteIcon(), null) },
+                leadingIcon = { AppIcon(appDeleteIcon(), null) },
                 onClick = { menuExpanded = false; onDelete() }
             )
         }
@@ -7344,7 +7347,7 @@ private fun UserAgentScreen(settings: BrowserSettings, onSelect: (String) -> Uni
                             shape = MaterialTheme.shapes.medium
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Default.Computer, null, modifier = Modifier.size(20.dp))
+                                AppIcon(Icons.Default.Computer, null, modifier = Modifier.size(20.dp))
                             }
                         }
                         Spacer(Modifier.width(14.dp))
@@ -7379,7 +7382,7 @@ private fun UserAgentScreen(settings: BrowserSettings, onSelect: (String) -> Uni
                         shape = MaterialTheme.shapes.medium
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.Edit, null, modifier = Modifier.size(20.dp))
+                            AppIcon(Icons.Default.Edit, null, modifier = Modifier.size(20.dp))
                         }
                     }
                     Spacer(Modifier.width(14.dp))
@@ -7392,7 +7395,7 @@ private fun UserAgentScreen(settings: BrowserSettings, onSelect: (String) -> Uni
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Icon(Icons.Default.ArrowForward, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    AppIcon(Icons.Default.ArrowForward, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -7418,9 +7421,9 @@ private fun UserAgentCard(
                         summary = subtitle,
                         selected = selected,
                         onClick = onClick,
-                        startAction = { Icon(icon, null) },
+                        startAction = { AppIcon(icon, null) },
                         endIcon = if (selected) {
-                            { Icon(Icons.Default.Check, null) }
+                            { AppIcon(Icons.Default.Check, null) }
                         } else null
                     )
                 }
@@ -7447,7 +7450,7 @@ private fun UserAgentCard(
                 ),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(icon, null, modifier = Modifier.size(18.dp))
+                AppIcon(icon, null, modifier = Modifier.size(18.dp))
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
@@ -7464,7 +7467,7 @@ private fun UserAgentCard(
                 )
             }
             if (selected) {
-                Icon(Icons.Default.Check, stringResource(R.string.engine_selected), modifier = Modifier.size(20.dp))
+                AppIcon(Icons.Default.Check, stringResource(R.string.engine_selected), modifier = Modifier.size(20.dp))
             }
         }
     }
@@ -7486,8 +7489,8 @@ private fun CustomUserAgentScreen(
     AppScaffold(topBar = {
         AppTopAppBar(
             title = stringResource(R.string.s329),
-            navigationIcon = { AppIconButton(onClick = onBack) { Icon(appBackIcon(), stringResource(R.string.s063)) } },
-            actions = { AppIconButton(onClick = { showAddDialog = true }) { Icon(appAddIcon(), stringResource(R.string.s061)) } }
+            navigationIcon = { AppIconButton(onClick = onBack) { AppIcon(appBackIcon(), stringResource(R.string.s063)) } },
+            actions = { AppIconButton(onClick = { showAddDialog = true }) { AppIcon(appAddIcon(), stringResource(R.string.s061)) } }
         )
     }) { padding ->
         if (agents.isEmpty()) {
@@ -7495,7 +7498,7 @@ private fun CustomUserAgentScreen(
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(stringResource(R.string.s332), style = MaterialTheme.typography.titleMedium)
                     Text(stringResource(R.string.s333), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Button(onClick = { showAddDialog = true }) { Text(stringResource(R.string.s061)) }
+                    AppButton(onClick = { showAddDialog = true }) { Text(stringResource(R.string.s061)) }
                 }
             }
         } else {
@@ -7556,11 +7559,11 @@ private fun CustomUserAgentRow(agent: CustomUserAgent, selected: Boolean, onSele
                     selected = selected,
                     onClick = onSelect,
                     startAction = if (selected) {
-                        { Icon(Icons.Default.Check, null) }
+                        { AppIcon(Icons.Default.Check, null) }
                     } else null,
                     endActions = {
                         AppIconButton(onClick = { menuExpanded = true }) {
-                            Icon(appMoreIcon(), stringResource(R.string.s115))
+                            AppIcon(appMoreIcon(), stringResource(R.string.s115))
                         }
                     }
                 )
@@ -7590,7 +7593,7 @@ private fun CustomUserAgentRow(agent: CustomUserAgent, selected: Boolean, onSele
         ListItem(
             headlineContent = { Text(agent.title, maxLines = 1) },
             supportingContent = { Text(agent.ua, style = MaterialTheme.typography.bodySmall, maxLines = 2) },
-            leadingContent = { if (selected) Icon(Icons.Default.Check, null) },
+            leadingContent = { if (selected) AppIcon(Icons.Default.Check, null) },
             modifier = Modifier
                 .fillMaxWidth()
                 .combinedClickable(onClick = onSelect, onLongClick = { menuExpanded = true })
@@ -7598,12 +7601,12 @@ private fun CustomUserAgentRow(agent: CustomUserAgent, selected: Boolean, onSele
         DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.s323)) },
-                leadingIcon = { Icon(Icons.Default.Edit, null) },
+                leadingIcon = { AppIcon(Icons.Default.Edit, null) },
                 onClick = { menuExpanded = false; onEdit() }
             )
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.s145)) },
-                leadingIcon = { Icon(appDeleteIcon(), null) },
+                leadingIcon = { AppIcon(appDeleteIcon(), null) },
                 onClick = { menuExpanded = false; onDelete() }
             )
         }
@@ -7652,7 +7655,7 @@ private fun ClipboardPermissionScreen(settings: BrowserSettings, onSelect: (Stri
         // 说明文字：上下留白，避免贴到上方选项与下方按钮的边缘
         item { Text(stringResource(R.string.s339), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) }
         item { Spacer(Modifier.height(24.dp)) }
-        item { OutlinedButton(onClick = onClear, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) { Text(stringResource(R.string.s340)) } }
+        item { AppOutlinedButton(onClick = onClear, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) { Text(stringResource(R.string.s340)) } }
     }
 }
 
@@ -7847,7 +7850,7 @@ private fun RootInstallConfirmSheet(onConfirm: () -> Unit, onDismiss: () -> Unit
                     shape = MaterialTheme.shapes.small
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(
+                        AppIcon(
                             Icons.Rounded.WarningAmber,
                             null,
                             tint = MaterialTheme.colorScheme.error,
@@ -7890,10 +7893,10 @@ private fun RootInstallConfirmSheet(onConfirm: () -> Unit, onDismiss: () -> Unit
                 Modifier.fillMaxWidth().padding(top = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                OutlinedButton(onClick = animateDismiss, modifier = Modifier.weight(1f)) {
+                AppOutlinedButton(onClick = animateDismiss, modifier = Modifier.weight(1f)) {
                     Text(stringResource(R.string.root_install_cancel))
                 }
-                Button(
+                AppButton(
                     onClick = {
                         if (remaining == 0) {
                             onConfirm()
@@ -7983,10 +7986,10 @@ private fun DarkReaderConfirmSheet(onConfirm: () -> Unit, onDismiss: () -> Unit)
                 Modifier.fillMaxWidth().padding(top = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                OutlinedButton(onClick = animateDismiss, modifier = Modifier.weight(1f)) {
+                AppOutlinedButton(onClick = animateDismiss, modifier = Modifier.weight(1f)) {
                     Text(stringResource(R.string.dark_confirm_cancel))
                 }
-                Button(
+                AppButton(
                     onClick = {
                         if (remaining == 0) {
                             onConfirm()
@@ -8016,11 +8019,11 @@ private fun DarkReaderPageScreen(viewModel: BrowserViewModel, onBack: () -> Unit
         AppTopAppBar(
             title = stringResource(R.string.toolbox_darkreader),
             navigationIcon = {
-                AppIconButton(onClick = onBack) { Icon(appBackIcon(), stringResource(R.string.s063)) }
+                AppIconButton(onClick = onBack) { AppIcon(appBackIcon(), stringResource(R.string.s063)) }
             },
             actions = {
                 AppIconButton(onClick = { runCatching { current?.reload() } }) {
-                    Icon(Icons.Default.Refresh, stringResource(R.string.s112))
+                    AppIcon(Icons.Default.Refresh, stringResource(R.string.s112))
                 }
             }
         )
@@ -8156,12 +8159,12 @@ private fun CookieSettingsScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
+                AppTextButton(onClick = {
                     setClearOnExit(exitCookies || exitCache || exitHistory, exitCookies, exitCache, exitHistory)
                     showExitOptions = false
                 }) { Text(stringResource(R.string.s127)) }
             },
-            dismissButton = { dismiss -> TextButton(onClick = dismiss) { Text(stringResource(R.string.s071)) } }
+            dismissButton = { dismiss -> AppTextButton(onClick = dismiss) { Text(stringResource(R.string.s071)) } }
         )
     }
 }
@@ -8261,7 +8264,7 @@ private fun StorageScreen(
     AppScaffold(topBar = {
         AppTopAppBar(
             title = stringResource(R.string.s228),
-            navigationIcon = { AppIconButton(onClick = onBack) { Icon(appBackIcon(), stringResource(R.string.s063)) } }
+            navigationIcon = { AppIconButton(onClick = onBack) { AppIcon(appBackIcon(), stringResource(R.string.s063)) } }
         )
     }) { padding ->
         Column(
@@ -8286,7 +8289,7 @@ private fun StorageScreen(
                                 shape = MaterialTheme.shapes.medium
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Default.Storage, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                                    AppIcon(Icons.Default.Storage, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
                                 }
                             }
                             Spacer(Modifier.width(14.dp))
@@ -8343,7 +8346,7 @@ private fun StorageScreen(
                                 shape = MaterialTheme.shapes.medium
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Default.Storage, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                                    AppIcon(Icons.Default.Storage, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
                                 }
                             }
                             Spacer(Modifier.width(14.dp))
@@ -8447,11 +8450,11 @@ private fun StorageScreen(
                     modifier = Modifier.padding(horizontal = 4.dp)
                 )
                 Spacer(Modifier.height(4.dp))
-                Button(
+                AppButton(
                     onClick = { showClearConfirmation = true },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Icon(appDeleteIcon(), null, modifier = Modifier.size(18.dp))
+                    AppIcon(appDeleteIcon(), null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.storage_clear_all))
                 }
@@ -8490,7 +8493,7 @@ private fun StorageRow(
             shape = MaterialTheme.shapes.small
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Icon(icon, null, tint = content, modifier = Modifier.size(18.dp))
+                AppIcon(icon, null, tint = content, modifier = Modifier.size(18.dp))
             }
         }
         Spacer(Modifier.width(12.dp))
@@ -8498,7 +8501,7 @@ private fun StorageRow(
         // 清理按钮贴着名称放，比挪到最右侧更容易和「清哪一项」对上
         if (onClear != null) {
             AppIconButton(onClick = onClear, modifier = Modifier.size(32.dp)) {
-                Icon(
+                AppIcon(
                     appDeleteIcon(),
                     stringResource(R.string.storage_clear_action, label),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -8599,7 +8602,7 @@ private fun SecuritySettingsScreen(
     AppScaffold(topBar = {
         AppTopAppBar(
             title = stringResource(R.string.s240),
-            navigationIcon = { AppIconButton(onClick = onBack) { Icon(appBackIcon(), stringResource(R.string.s063)) } }
+            navigationIcon = { AppIconButton(onClick = onBack) { AppIcon(appBackIcon(), stringResource(R.string.s063)) } }
         )
     }) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding)) {
@@ -8667,7 +8670,7 @@ private fun AdBlockScreen(
             ) {
                 Column(Modifier.fillMaxWidth().padding(20.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
+                        AppIcon(
                             if (enabled) Icons.Rounded.GppGood else Icons.Rounded.GppBad,
                             null,
                             modifier = Modifier.size(22.dp)
@@ -8702,7 +8705,7 @@ private fun AdBlockScreen(
                         color = statsContent.copy(alpha = 0.8f)
                     )
                     if (blockedCount?.isFailure == true) {
-                        TextButton(onClick = onRetryCount) {
+                        AppTextButton(onClick = onRetryCount) {
                             Text(stringResource(R.string.s437))
                         }
                     }
@@ -8768,7 +8771,7 @@ private fun AdBlockInfoCard(
                 shape = MaterialTheme.shapes.medium
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(icon, null, modifier = Modifier.size(20.dp))
+                    AppIcon(icon, null, modifier = Modifier.size(20.dp))
                 }
             }
             Spacer(Modifier.width(14.dp))
@@ -8849,7 +8852,7 @@ private fun NotificationSettingsScreen(onBack: () -> Unit) {
                             shape = MaterialTheme.shapes.medium
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Icon(
+                                AppIcon(
                                     if (statusActive) Icons.Rounded.NotificationsActive else Icons.Rounded.Notifications,
                                     null,
                                     tint = stateColor,
@@ -8882,7 +8885,7 @@ private fun NotificationSettingsScreen(onBack: () -> Unit) {
                     if (supported) {
                         Spacer(Modifier.height(14.dp))
                         // 已开启也保留入口：用户可能想关掉，不替系统做决定
-                        Button(
+                        AppButton(
                             onClick = { PromotedNotification.openSettings(context) },
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -8960,7 +8963,7 @@ private fun SecurityModeOption(
             Modifier.fillMaxWidth().background(cardBrush).padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
+            AppIcon(
                 if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
                 contentDescription = if (selected) stringResource(R.string.s382) else null,
                 tint = when {
@@ -9114,7 +9117,7 @@ private fun MicPermissionScreen(
                         shape = MaterialTheme.shapes.medium
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Rounded.Mic, null, tint = micFg, modifier = Modifier.size(20.dp))
+                            AppIcon(Icons.Rounded.Mic, null, tint = micFg, modifier = Modifier.size(20.dp))
                         }
                     }
                     Spacer(Modifier.width(14.dp))
@@ -9127,7 +9130,7 @@ private fun MicPermissionScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    TextButton(onClick = {
+                    AppTextButton(onClick = {
                         runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                             .onFailure { Toast.makeText(context, context.getString(R.string.s388), Toast.LENGTH_SHORT).show() }
                     }) { Text(stringResource(R.string.s389)) }
@@ -9135,7 +9138,7 @@ private fun MicPermissionScreen(
             }
         }
         item { Spacer(Modifier.height(8.dp)) }
-        item { OutlinedButton(onClick = onClear, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) { Text(stringResource(R.string.s340)) } }
+        item { AppOutlinedButton(onClick = onClear, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) { Text(stringResource(R.string.s340)) } }
     }
 }
 
@@ -9146,7 +9149,7 @@ private fun SelectionScreen(
     actions: @Composable RowScope.() -> Unit = {},
     content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit
 ) {
-    AppScaffold(topBar = { AppTopAppBar(title = title, navigationIcon = { AppIconButton(onClick = onBack) { Icon(appBackIcon(), stringResource(R.string.s063)) } }, actions = actions) }) { padding -> LazyColumn(Modifier.fillMaxSize().padding(padding), content = content) }
+    AppScaffold(topBar = { AppTopAppBar(title = title, navigationIcon = { AppIconButton(onClick = onBack) { AppIcon(appBackIcon(), stringResource(R.string.s063)) } }, actions = actions) }) { padding -> LazyColumn(Modifier.fillMaxSize(), contentPadding = padding, content = content) }
 }
 
 @Composable
@@ -9158,7 +9161,7 @@ private fun ChoiceItem(title: String, selected: Boolean, onClick: () -> Unit) {
                 selected = selected,
                 onClick = onClick,
                 endIcon = if (selected) {
-                    { Icon(Icons.Default.Check, null) }
+                    { AppIcon(Icons.Default.Check, null) }
                 } else null
             )
         }
@@ -9190,7 +9193,7 @@ private fun ChoiceItem(title: String, selected: Boolean, onClick: () -> Unit) {
                     modifier = Modifier.size(22.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Default.Check, null, modifier = Modifier.size(14.dp))
+                    AppIcon(Icons.Default.Check, null, modifier = Modifier.size(14.dp))
                 }
             }
         }
@@ -9293,7 +9296,7 @@ private fun LanguageCard(
                 ),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(icon, null, modifier = Modifier.size(16.dp))
+                AppIcon(icon, null, modifier = Modifier.size(16.dp))
             }
             Spacer(Modifier.width(10.dp))
             Text(
@@ -9302,7 +9305,7 @@ private fun LanguageCard(
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 modifier = Modifier.weight(1f)
             )
-            if (selected) Icon(Icons.Default.Check, null, modifier = Modifier.size(18.dp))
+            if (selected) AppIcon(Icons.Default.Check, null, modifier = Modifier.size(18.dp))
         }
     }
 }
@@ -9335,7 +9338,7 @@ private fun AdvancedSettingsScreen(onDebug: () -> Unit, onBack: () -> Unit) {
                         shape = MaterialTheme.shapes.medium
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Rounded.BugReport, null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                            AppIcon(Icons.Rounded.BugReport, null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
                         }
                     }
                     Spacer(Modifier.width(14.dp))
@@ -9347,7 +9350,7 @@ private fun AdvancedSettingsScreen(onDebug: () -> Unit, onBack: () -> Unit) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Icon(Icons.Default.ArrowForward, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    AppIcon(Icons.Default.ArrowForward, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -9367,7 +9370,7 @@ private fun AdvancedSettingsScreen(onDebug: () -> Unit, onBack: () -> Unit) {
                         shape = MaterialTheme.shapes.medium
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.Language, null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                            AppIcon(Icons.Default.Language, null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
                         }
                     }
                     Spacer(Modifier.width(14.dp))
@@ -9379,7 +9382,7 @@ private fun AdvancedSettingsScreen(onDebug: () -> Unit, onBack: () -> Unit) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Icon(Icons.Default.ArrowForward, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    AppIcon(Icons.Default.ArrowForward, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -9427,7 +9430,7 @@ private fun AdvancedSettingsScreen(onDebug: () -> Unit, onBack: () -> Unit) {
                             .padding(14.dp)
                     )
                 }
-                OutlinedButton(onClick = animateDismiss, modifier = Modifier.fillMaxWidth()) {
+                AppOutlinedButton(onClick = animateDismiss, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.s079))
                 }
             }
@@ -9499,10 +9502,10 @@ private fun DebugScreen(
                         style = MaterialTheme.typography.bodySmall
                     )
                 },
-                leadingContent = { Icon(Icons.Rounded.BugReport, null) },
+                leadingContent = { AppIcon(Icons.Rounded.BugReport, null) },
                 trailingContent = {
                     if (crashLog != null) {
-                        TextButton(onClick = { showCrashLog = true }) { Text(stringResource(R.string.debug_crash_view)) }
+                        AppTextButton(onClick = { showCrashLog = true }) { Text(stringResource(R.string.debug_crash_view)) }
                     }
                 }
             )
@@ -9510,7 +9513,7 @@ private fun DebugScreen(
         item {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
                 if (crashLog != null) {
-                    TextButton(onClick = {
+                    AppTextButton(onClick = {
                         CrashReporter.clear(context)
                         crashLog = null
                         showCrashLog = false
@@ -9520,7 +9523,7 @@ private fun DebugScreen(
                     }
                     Spacer(Modifier.width(8.dp))
                 }
-                TextButton(onClick = {
+                AppTextButton(onClick = {
                     val text = items.joinToString("\n") { "${it.label}: ${it.value}" }
                     val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
                     clipboard.setPrimaryClip(android.content.ClipData.newPlainText("debug", text))
@@ -9534,7 +9537,7 @@ private fun DebugScreen(
             ListItem(
                 headlineContent = { Text(stringResource(R.string.debug_exit_title)) },
                 supportingContent = { Text(stringResource(R.string.debug_sub), style = MaterialTheme.typography.bodySmall) },
-                leadingContent = { Icon(Icons.Rounded.BugReport, null) },
+                leadingContent = { AppIcon(Icons.Rounded.BugReport, null) },
                 modifier = Modifier.clickable {
                     // 锁定只清内存标志：设置页入口立即消失，重新打开需再连点
                     DebugUnlock.lock()
@@ -9559,14 +9562,14 @@ private fun DebugScreen(
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
+                AppTextButton(onClick = {
                     val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
                     clipboard.setPrimaryClip(android.content.ClipData.newPlainText("crash", crashLogText))
                     Toast.makeText(context, context.getString(R.string.crash_log_copied), Toast.LENGTH_SHORT).show()
                 }) { Text(stringResource(R.string.crash_screen_copy)) }
             },
             dismissButton = { dismiss ->
-                TextButton(onClick = dismiss) { Text(stringResource(R.string.s079)) }
+                AppTextButton(onClick = dismiss) { Text(stringResource(R.string.s079)) }
             }
         )
     }
@@ -9605,10 +9608,10 @@ private fun NetworkDiagnosticsScreen(onBack: () -> Unit) {
         topBar = {
             AppTopAppBar(
                 title = stringResource(R.string.netdiag_title),
-                navigationIcon = { AppIconButton(onClick = onBack) { Icon(appBackIcon(), stringResource(R.string.s063)) } },
+                navigationIcon = { AppIconButton(onClick = onBack) { AppIcon(appBackIcon(), stringResource(R.string.s063)) } },
                 actions = {
                     if (!running) {
-                        TextButton(onClick = { start() }) { Text(stringResource(R.string.netdiag_rerun)) }
+                        AppTextButton(onClick = { start() }) { Text(stringResource(R.string.netdiag_rerun)) }
                     }
                 }
             )
@@ -9732,7 +9735,7 @@ private fun NetworkDiagnosticsRow(result: NetworkDiagnostics.CheckResult) {
         shape = MaterialTheme.shapes.large
     ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
-            Icon(icon, null, modifier = Modifier.size(22.dp), tint = tint)
+            AppIcon(icon, null, modifier = Modifier.size(22.dp), tint = tint)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(result.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
@@ -9779,7 +9782,7 @@ private fun ThemeSettingCard(
                 selectedIndex = selectedIndex,
                 title = title,
                 summary = subtitle,
-                startAction = { Icon(icon, null) },
+                startAction = { AppIcon(icon, null) },
                 onSelectedIndexChange = { index -> options.getOrNull(index)?.let { onSelect(it.first) } }
             )
         }
@@ -9802,7 +9805,7 @@ private fun ThemeSettingCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (coui) {
-                Icon(icon, null, tint = scheme.onSurface, modifier = Modifier.size(24.dp))
+                AppIcon(icon, null, tint = scheme.onSurface, modifier = Modifier.size(24.dp))
                 Spacer(Modifier.width(16.dp))
             } else {
                 Box(
@@ -9811,7 +9814,7 @@ private fun ThemeSettingCard(
                     ),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(icon, null, tint = iconFg, modifier = Modifier.size(20.dp))
+                    AppIcon(icon, null, tint = iconFg, modifier = Modifier.size(20.dp))
                 }
                 Spacer(Modifier.width(12.dp))
             }
@@ -9821,18 +9824,18 @@ private fun ThemeSettingCard(
             }
             Spacer(Modifier.width(8.dp))
             Box {
-                TextButton(
+                AppTextButton(
                     onClick = { expanded = true },
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
                 ) {
                     Text(currentLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Spacer(Modifier.width(2.dp))
-                    Icon(Icons.Default.ExpandMore, null, modifier = Modifier.size(18.dp))
+                    AppIcon(Icons.Default.ExpandMore, null, modifier = Modifier.size(18.dp))
                 }
                 DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                     options.forEach { (optionValue, label) ->
                         val trailing: (@Composable () -> Unit)? = if (optionValue == current) {
-                            { Icon(Icons.Default.Check, null, tint = scheme.primary, modifier = Modifier.size(18.dp)) }
+                            { AppIcon(Icons.Default.Check, null, tint = scheme.primary, modifier = Modifier.size(18.dp)) }
                         } else null
                         DropdownMenuItem(
                             text = { Text(label) },
@@ -9867,7 +9870,7 @@ private fun ColorThemeCard(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (coui) {
-                    Icon(Icons.Rounded.Palette, null, tint = scheme.onSurface, modifier = Modifier.size(24.dp))
+                    AppIcon(Icons.Rounded.Palette, null, tint = scheme.onSurface, modifier = Modifier.size(24.dp))
                     Spacer(Modifier.width(16.dp))
                 } else {
                     Box(
@@ -9876,7 +9879,7 @@ private fun ColorThemeCard(
                         ),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Rounded.Palette, null, tint = iconFg, modifier = Modifier.size(20.dp))
+                        AppIcon(Icons.Rounded.Palette, null, tint = iconFg, modifier = Modifier.size(20.dp))
                     }
                     Spacer(Modifier.width(12.dp))
                 }
@@ -9923,7 +9926,7 @@ private fun UserAgentSelector(mode: String, labels: Map<String, String>, setMode
         supportingContent = { Text(stringResource(R.string.s392)) },
         trailingContent = {
             Box {
-                TextButton(onClick = { expanded = true }) { Text(labels[mode] ?: stringResource(R.string.theme_follow_system)) }
+                AppTextButton(onClick = { expanded = true }) { Text(labels[mode] ?: stringResource(R.string.theme_follow_system)) }
                 DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                     labels.forEach { (value, label) -> DropdownMenuItem(text = { Text(label) }, onClick = { setMode(value); expanded = false }) }
                 }
@@ -9971,7 +9974,7 @@ private fun SettingsInfoCard(
             CouiBasicComponent(
                 title = title,
                 summary = subtitle,
-                startAction = { Icon(icon, null) }
+                startAction = { AppIcon(icon, null) }
             )
         }
         return
@@ -9992,7 +9995,7 @@ private fun SettingsInfoCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (coui) {
-                Icon(icon, null, tint = scheme.onSurface, modifier = Modifier.size(24.dp))
+                AppIcon(icon, null, tint = scheme.onSurface, modifier = Modifier.size(24.dp))
                 Spacer(Modifier.width(16.dp))
             } else {
                 Box(
@@ -10001,7 +10004,7 @@ private fun SettingsInfoCard(
                     ),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(icon, null, tint = iconFg, modifier = Modifier.size(18.dp))
+                    AppIcon(icon, null, tint = iconFg, modifier = Modifier.size(18.dp))
                 }
                 Spacer(Modifier.width(12.dp))
             }
@@ -10038,7 +10041,7 @@ private fun SettingsNavCard(
                 title = title,
                 summary = subtitle,
                 onClick = onClick,
-                startAction = { Icon(icon, null) }
+                startAction = { AppIcon(icon, null) }
             )
         }
         return
@@ -10060,7 +10063,7 @@ private fun SettingsNavCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (coui) {
-                Icon(icon, null, tint = scheme.onSurface, modifier = Modifier.size(24.dp))
+                AppIcon(icon, null, tint = scheme.onSurface, modifier = Modifier.size(24.dp))
                 Spacer(Modifier.width(16.dp))
             } else {
                 Box(
@@ -10069,7 +10072,7 @@ private fun SettingsNavCard(
                     ),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(icon, null, tint = iconFg, modifier = Modifier.size(18.dp))
+                    AppIcon(icon, null, tint = iconFg, modifier = Modifier.size(18.dp))
                 }
                 Spacer(Modifier.width(12.dp))
             }
@@ -10085,13 +10088,13 @@ private fun SettingsNavCard(
             }
             Spacer(Modifier.width(6.dp))
             if (coui) {
-                Icon(Icons.Default.KeyboardArrowRight, null, tint = scheme.onSurface.copy(alpha = 0.5f), modifier = Modifier.size(20.dp))
+                AppIcon(Icons.Default.KeyboardArrowRight, null, tint = scheme.onSurface.copy(alpha = 0.5f), modifier = Modifier.size(20.dp))
             } else {
                 Box(
                     modifier = Modifier.size(24.dp).clip(CircleShape).background(scheme.surfaceContainerHighest.copy(alpha = 0.5f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Default.KeyboardArrowRight, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
+                    AppIcon(Icons.Default.KeyboardArrowRight, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
                 }
             }
         }
@@ -10108,7 +10111,7 @@ private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onCheck
                 title = title,
                 summary = subtitle,
                 startAction = if (leading != null) {
-                    { Icon(leading, null) }
+                    { AppIcon(leading, null) }
                 } else null
             )
         }
@@ -10133,7 +10136,7 @@ private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onCheck
         ) {
             if (leading != null) {
                 if (coui) {
-                    Icon(leading, null, tint = scheme.onSurface, modifier = Modifier.size(24.dp))
+                    AppIcon(leading, null, tint = scheme.onSurface, modifier = Modifier.size(24.dp))
                     Spacer(Modifier.width(16.dp))
                 } else {
                     Box(
@@ -10142,7 +10145,7 @@ private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onCheck
                         ),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(leading, null, tint = iconFg, modifier = Modifier.size(18.dp))
+                        AppIcon(leading, null, tint = iconFg, modifier = Modifier.size(18.dp))
                     }
                     Spacer(Modifier.width(12.dp))
                 }
@@ -10214,16 +10217,16 @@ private fun DownloadDialog(url: String, onDownload: (String) -> Unit, onDismiss:
                     )
                 }
                 Spacer(Modifier.height(8.dp))
-                OutlinedButton(onClick = { copyDownloadLink(context, url); Toast.makeText(context, context.getString(R.string.toast_link_copied), Toast.LENGTH_SHORT).show() }) { Text(stringResource(R.string.s397)) }
+                AppOutlinedButton(onClick = { copyDownloadLink(context, url); Toast.makeText(context, context.getString(R.string.toast_link_copied), Toast.LENGTH_SHORT).show() }) { Text(stringResource(R.string.s397)) }
             }
         },
         confirmButton = {
             // 解析中禁用：否则会把 download.aspx 作为文件名入队，用户看到的与实际落盘不一致
-            TextButton(enabled = !resolving && DownloadTarget.isValidName(fileName), onClick = { onDownload(fileName) }) {
-                Icon(Icons.Default.Download, null); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.s069))
+            AppTextButton(enabled = !resolving && DownloadTarget.isValidName(fileName), onClick = { onDownload(fileName) }) {
+                AppIcon(Icons.Default.Download, null); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.s069))
             }
         },
-        dismissButton = { dismiss -> TextButton(onClick = dismiss) { Text(stringResource(R.string.s071)) } }
+        dismissButton = { dismiss -> AppTextButton(onClick = dismiss) { Text(stringResource(R.string.s071)) } }
     )
 }
 
@@ -10327,7 +10330,7 @@ private fun AboutScreen(
         }
     }
 
-    AppScaffold(topBar = { AppTopAppBar(title = stringResource(R.string.s282), navigationIcon = { AppIconButton(onClick = onBack) { Icon(appBackIcon(), stringResource(R.string.s063)) } }) }) { padding ->
+    AppScaffold(topBar = { AppTopAppBar(title = stringResource(R.string.s282), navigationIcon = { AppIconButton(onClick = onBack) { AppIcon(appBackIcon(), stringResource(R.string.s063)) } }) }) { padding ->
         // 条目较多，在窄屏/横屏/大字体下会超出一屏，必须可滚动，否则底部内容点不到
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(horizontal = 16.dp, vertical = 12.dp),
@@ -10547,12 +10550,12 @@ private fun AboutScreen(
                                     Text(contributor.name)
                                     Text(stringResource(R.string.s413, contributor.contributions), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
-                                Icon(Icons.Default.OpenInNew, null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                AppIcon(Icons.Default.OpenInNew, null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }
                 }
-                OutlinedButton(onClick = animateDismissContributors, modifier = Modifier.fillMaxWidth()) {
+                AppOutlinedButton(onClick = animateDismissContributors, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.s127))
                 }
             }
@@ -10586,7 +10589,7 @@ private fun AboutScreen(
             icon = Icons.Rounded.Info,
             title = { Text(stringResource(R.string.s287)) },
             text = { Text(content) },
-            confirmButton = { TextButton(onClick = { message = null }) { Text(stringResource(R.string.s127)) } }
+            confirmButton = { AppTextButton(onClick = { message = null }) { Text(stringResource(R.string.s127)) } }
         )
     }
 }
@@ -10669,7 +10672,7 @@ private fun ChoicePromptSheet(
                                 overflow = TextOverflow.Ellipsis
                             )
                             if (isPicked) {
-                                Icon(
+                                AppIcon(
                                     Icons.Rounded.CheckCircle,
                                     null,
                                     tint = MaterialTheme.colorScheme.primary,
@@ -10685,10 +10688,10 @@ private fun ChoicePromptSheet(
                     Modifier.fillMaxWidth().padding(top = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    OutlinedButton(onClick = { finish(null) }, modifier = Modifier.weight(1f)) {
+                    AppOutlinedButton(onClick = { finish(null) }, modifier = Modifier.weight(1f)) {
                         Text(stringResource(R.string.s071))
                     }
-                    Button(onClick = { finish(picked) }, modifier = Modifier.weight(1f)) {
+                    AppButton(onClick = { finish(picked) }, modifier = Modifier.weight(1f)) {
                         Text(stringResource(R.string.s127))
                     }
                 }
@@ -10739,7 +10742,7 @@ private fun AlertPromptSheet(
                     shape = MaterialTheme.shapes.medium
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(
+                        AppIcon(
                             Icons.Rounded.Info,
                             null,
                             tint = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -10778,11 +10781,11 @@ private fun AlertPromptSheet(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 if (needsConfirm) {
-                    OutlinedButton(onClick = { finish(false, null) }, modifier = Modifier.weight(1f)) {
+                    AppOutlinedButton(onClick = { finish(false, null) }, modifier = Modifier.weight(1f)) {
                         Text(stringResource(R.string.s071))
                     }
                 }
-                Button(
+                AppButton(
                     onClick = { finish(true, if (isText) input else null) },
                     modifier = Modifier.weight(1f)
                 ) {
@@ -10837,7 +10840,7 @@ private fun SponsorSheet(
                     shape = MaterialTheme.shapes.medium
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(
+                        AppIcon(
                             Icons.Rounded.Favorite,
                             null,
                             tint = MaterialTheme.colorScheme.onTertiaryContainer,
@@ -10907,14 +10910,14 @@ private fun SponsorSheet(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     // 刷新时按钮原地换成转圈，不再整块面板切回加载态，避免闪一下
-                    OutlinedButton(onClick = onRefresh, modifier = Modifier.weight(1f)) {
+                    AppOutlinedButton(onClick = onRefresh, modifier = Modifier.weight(1f)) {
                         if (loading) {
                             AppButtonSpinner(size = 18.dp, color = MaterialTheme.colorScheme.primary)
                         } else {
                             Text(stringResource(R.string.s112))
                         }
                     }
-                    Button(onClick = dismiss, modifier = Modifier.weight(1f)) {
+                    AppButton(onClick = dismiss, modifier = Modifier.weight(1f)) {
                         Text(stringResource(R.string.s079))
                     }
                 }
@@ -10949,7 +10952,7 @@ private fun SponsorRow(sponsor: com.zex.zexbrowse.data.Sponsor) {
                     shape = CircleShape
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(
+                        AppIcon(
                             Icons.Rounded.Person,
                             null,
                             tint = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -11031,7 +11034,7 @@ private fun UpdateSettingsSheet(
                         shape = MaterialTheme.shapes.medium
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.SystemUpdate, null, tint = autoFg, modifier = Modifier.size(18.dp))
+                            AppIcon(Icons.Default.SystemUpdate, null, tint = autoFg, modifier = Modifier.size(18.dp))
                         }
                     }
                     Spacer(Modifier.width(12.dp))
@@ -11080,7 +11083,7 @@ private fun UpdateSettingsSheet(
                             shape = MaterialTheme.shapes.medium
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Default.NewReleases, null, tint = channelFg, modifier = Modifier.size(18.dp))
+                                AppIcon(Icons.Default.NewReleases, null, tint = channelFg, modifier = Modifier.size(18.dp))
                             }
                         }
                         Spacer(Modifier.width(12.dp))
@@ -11101,7 +11104,7 @@ private fun UpdateSettingsSheet(
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary
                         )
-                        Icon(
+                        AppIcon(
                             if (channelExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
                             null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -11129,7 +11132,7 @@ private fun UpdateSettingsSheet(
                                         modifier = Modifier.weight(1f)
                                     )
                                     if (channel == value) {
-                                        Icon(
+                                        AppIcon(
                                             Icons.Default.Check,
                                             null,
                                             tint = MaterialTheme.colorScheme.primary,
@@ -11143,7 +11146,7 @@ private fun UpdateSettingsSheet(
                 }
             }
             // 手动检查按钮：检查中禁用并改文案，避免重复请求
-            Button(
+            AppButton(
                 onClick = onCheck,
                 enabled = !checking,
                 modifier = Modifier.fillMaxWidth()
@@ -11199,7 +11202,7 @@ private fun SponsorDialog(onDismiss: () -> Unit) {
                     shape = MaterialTheme.shapes.medium
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(
+                        AppIcon(
                             Icons.Rounded.VolunteerActivism,
                             null,
                             tint = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -11231,8 +11234,8 @@ private fun SponsorDialog(onDismiss: () -> Unit) {
             // 赞助是自愿行为，按钮不占满宽度也和「非强制」的语气一致；
             // Button（实心主色）保留为视觉重心，与上方正文区分开
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                Button(onClick = { openInBrowser(context, SPONSOR_PAGE_URL); animateDismiss() }) {
-                    Icon(Icons.Rounded.VolunteerActivism, null, Modifier.size(18.dp))
+                AppButton(onClick = { openInBrowser(context, SPONSOR_PAGE_URL); animateDismiss() }) {
+                    AppIcon(Icons.Rounded.VolunteerActivism, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.s422))
                 }
@@ -11330,7 +11333,7 @@ private fun ChannelCard(
                 shape = MaterialTheme.shapes.medium
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(icon, null, tint = tintContent, modifier = Modifier.size(18.dp))
+                    AppIcon(icon, null, tint = tintContent, modifier = Modifier.size(18.dp))
                 }
             }
             Spacer(Modifier.width(10.dp))
@@ -11342,7 +11345,7 @@ private fun ChannelCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Icon(Icons.Default.ArrowForward, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+            AppIcon(Icons.Default.ArrowForward, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
         }
     }
 }
@@ -11381,7 +11384,7 @@ private fun UpdateBetaIntroDialog(release: ReleaseInfo, onDismiss: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
+                AppIcon(
                     Icons.Default.NewReleases,
                     null,
                     tint = MaterialTheme.colorScheme.tertiary,
@@ -11423,19 +11426,19 @@ private fun UpdateBetaIntroDialog(release: ReleaseInfo, onDismiss: () -> Unit) {
                 )
             }
             Spacer(Modifier.height(4.dp))
-            Button(
+            AppButton(
                 onClick = {
                     openInBrowser(context, target)
                     animateDismiss()
                 },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Icon(Icons.Default.OpenInNew, null)
+                AppIcon(Icons.Default.OpenInNew, null)
                 Spacer(Modifier.width(6.dp))
                 Text(stringResource(R.string.update_beta_download))
             }
             // 与正式版面板一致：更新是不可逆动作，给一个明确的暂缓出口
-            TextButton(onClick = animateDismiss, modifier = Modifier.fillMaxWidth()) {
+            AppTextButton(onClick = animateDismiss, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.update_later))
             }
         }
@@ -11480,7 +11483,7 @@ private fun UpdateIntroDialog(
         ) {
             // 标题：小火箭向上，语义比手机更新图标更贴合「升到新版本」
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
+                AppIcon(
                     Icons.Rounded.RocketLaunch,
                     null,
                     tint = MaterialTheme.colorScheme.primary,
@@ -11550,18 +11553,18 @@ private fun UpdateIntroDialog(
             // 按钮顺序：主操作（下载）在上、稍后更新在下。
             // 更符合「先看到主要动作、再决定是否暂缓」的阅读顺序。
             Spacer(Modifier.height(4.dp))
-            Button(
+            AppButton(
                 enabled = effectiveUrl.isNotBlank(),
                 onClick = onStartDownload,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Icon(Icons.Default.Download, null)
+                AppIcon(Icons.Default.Download, null)
                 Spacer(Modifier.width(6.dp))
                 Text(stringResource(R.string.s069))
             }
             // 更新是重要的不可逆动作转换（进入下载），提供一个明确的暂缓出口；
             // 文案用「稍后更新」而非「取消」，语义上更贴近用户实际意图
-            TextButton(onClick = animateDismiss, modifier = Modifier.fillMaxWidth()) {
+            AppTextButton(onClick = animateDismiss, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.update_later))
             }
         }
@@ -11787,7 +11790,7 @@ private fun UpgradeScreen(
                     ),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Rounded.RocketLaunch, null, tint = Color.White, modifier = Modifier.size(24.dp))
+                    AppIcon(Icons.Rounded.RocketLaunch, null, tint = Color.White, modifier = Modifier.size(24.dp))
                 }
                 Spacer(Modifier.width(12.dp))
                 Column {
@@ -11860,7 +11863,7 @@ private fun UpgradeScreen(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Button(
+                    AppButton(
                         onClick = { if (phase == UpgradePhase.PAUSED) beginDownload() else pauseDownload() },
                         modifier = Modifier.weight(1f).height(52.dp),
                         colors = ButtonDefaults.buttonColors(
@@ -11868,7 +11871,7 @@ private fun UpgradeScreen(
                             contentColor = Color(0xFF0B1226)
                         )
                     ) {
-                        Icon(
+                        AppIcon(
                             if (phase == UpgradePhase.PAUSED) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
                             null,
                             modifier = Modifier.size(20.dp)
@@ -11876,13 +11879,13 @@ private fun UpgradeScreen(
                         Spacer(Modifier.width(6.dp))
                         Text(stringResource(if (phase == UpgradePhase.PAUSED) R.string.upgrade_resume else R.string.upgrade_pause))
                     }
-                    OutlinedButton(
+                    AppOutlinedButton(
                         onClick = { abandonDownload() },
                         modifier = Modifier.weight(1f).height(52.dp),
                         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
                     ) {
-                        Icon(appDeleteIcon(), null, modifier = Modifier.size(20.dp))
+                        AppIcon(appDeleteIcon(), null, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(stringResource(R.string.upgrade_abandon))
                     }
@@ -11892,7 +11895,7 @@ private fun UpgradeScreen(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Button(
+                    AppButton(
                         onClick = { beginDownload() },
                         modifier = Modifier.weight(1f).height(52.dp),
                         colors = ButtonDefaults.buttonColors(
@@ -11900,17 +11903,17 @@ private fun UpgradeScreen(
                             contentColor = Color(0xFF0B1226)
                         )
                     ) {
-                        Icon(Icons.Default.Refresh, null, modifier = Modifier.size(20.dp))
+                        AppIcon(Icons.Default.Refresh, null, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(stringResource(R.string.s437))
                     }
-                    OutlinedButton(
+                    AppOutlinedButton(
                         onClick = { abandonDownload() },
                         modifier = Modifier.weight(1f).height(52.dp),
                         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
                     ) {
-                        Icon(appDeleteIcon(), null, modifier = Modifier.size(20.dp))
+                        AppIcon(appDeleteIcon(), null, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(stringResource(R.string.upgrade_abandon))
                     }
@@ -11920,7 +11923,7 @@ private fun UpgradeScreen(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Button(
+                    AppButton(
                         onClick = { installDownloaded() },
                         enabled = downloadedFile != null,
                         modifier = Modifier.weight(1f).height(52.dp),
@@ -11929,24 +11932,24 @@ private fun UpgradeScreen(
                             contentColor = Color(0xFF0B1226)
                         )
                     ) {
-                        Icon(Icons.Default.OpenInNew, null, modifier = Modifier.size(20.dp))
+                        AppIcon(Icons.Default.OpenInNew, null, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(stringResource(R.string.s077))
                     }
-                    OutlinedButton(
+                    AppOutlinedButton(
                         onClick = { downloadedFile?.let { exit(it.absolutePath) } },
                         enabled = downloadedFile != null,
                         modifier = Modifier.weight(1f).height(52.dp),
                         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
                     ) {
-                        Icon(appCloseIcon(), null, modifier = Modifier.size(20.dp))
+                        AppIcon(appCloseIcon(), null, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(stringResource(R.string.upgrade_install_later))
                     }
                 }
 
-                UpgradePhase.INSTALLING -> Button(
+                UpgradePhase.INSTALLING -> AppButton(
                     onClick = {},
                     enabled = false,
                     modifier = Modifier.fillMaxWidth().height(52.dp),

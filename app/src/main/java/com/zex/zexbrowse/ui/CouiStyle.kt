@@ -51,6 +51,16 @@ import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.Button as MaterialButton
+import androidx.compose.material3.ButtonDefaults as MaterialButtonDefaults
+import androidx.compose.material3.ButtonColors as MaterialButtonColors
+import androidx.compose.material3.OutlinedButton as MaterialOutlinedButton
+import androidx.compose.material3.TextButton as MaterialTextButton
+import io.github.suqi8.coui.kmp.basic.Button as CouiButton
+import io.github.suqi8.coui.kmp.basic.ButtonDefaults as CouiButtonDefaults
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LocalContentColor
@@ -81,6 +91,8 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
@@ -110,6 +122,29 @@ import io.github.suqi8.coui.kmp.blur.couiMaterialBlur
 import io.github.suqi8.coui.kmp.blur.couiViewBlur
 import io.github.suqi8.coui.kmp.blur.layerBackdrop
 import io.github.suqi8.coui.kmp.blur.rememberLayerBackdrop
+import io.github.suqi8.coui.kmp.icon.COUIIcons
+import io.github.suqi8.coui.kmp.icon.extended.Add
+import io.github.suqi8.coui.kmp.icon.extended.Back
+import io.github.suqi8.coui.kmp.icon.extended.ChevronForward
+import io.github.suqi8.coui.kmp.icon.extended.Close
+import io.github.suqi8.coui.kmp.icon.extended.Delete
+import io.github.suqi8.coui.kmp.icon.extended.Download
+import io.github.suqi8.coui.kmp.icon.extended.Edit
+import io.github.suqi8.coui.kmp.icon.extended.ExpandMore
+import io.github.suqi8.coui.kmp.icon.extended.Favorites
+import io.github.suqi8.coui.kmp.icon.extended.Home
+import io.github.suqi8.coui.kmp.icon.extended.Info
+import io.github.suqi8.coui.kmp.icon.extended.Lock
+import io.github.suqi8.coui.kmp.icon.extended.More
+import io.github.suqi8.coui.kmp.icon.extended.Ok
+import io.github.suqi8.coui.kmp.icon.extended.Recent
+import io.github.suqi8.coui.kmp.icon.extended.Refresh
+import io.github.suqi8.coui.kmp.icon.extended.Search
+import io.github.suqi8.coui.kmp.icon.extended.Settings
+import io.github.suqi8.coui.kmp.icon.extended.Share
+import io.github.suqi8.coui.kmp.icon.extended.Unlock
+import io.github.suqi8.coui.kmp.basic.SearchBar as CouiSearchBar
+import io.github.suqi8.coui.kmp.basic.InputField as CouiInputField
 import io.github.suqi8.coui.kmp.basic.CircularProgressIndicator as CouiCircularProgressIndicator
 import io.github.suqi8.coui.kmp.basic.IconButton as CouiIconButton
 import io.github.suqi8.coui.kmp.basic.LinearProgressIndicator as CouiLinearProgressIndicator
@@ -480,6 +515,56 @@ fun AppProgressBar(
     }
 }
 
+/** 搜索框：COUI 使用官方 SearchBar + InputField 玻璃胶囊，MD3 保持 OutlinedTextField。 */
+@Composable
+fun AppSearchField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    onSearch: () -> Unit,
+    modifier: Modifier = Modifier,
+    label: String = "",
+    enabled: Boolean = true,
+    leadingIcon: (@Composable () -> Unit)? = null
+) {
+    if (LocalCouiStyle.current) {
+        CouiSearchBar(
+            inputField = {
+                CouiInputField(
+                    query = value,
+                    onQueryChange = onValueChange,
+                    onSearch = { onSearch() },
+                    expanded = false,
+                    onExpandedChange = {},
+                    modifier = Modifier.fillMaxWidth(),
+                    label = label,
+                    enabled = enabled,
+                    leadingIcon = leadingIcon
+                )
+            },
+            onExpandedChange = {},
+            expanded = false,
+            modifier = modifier
+        ) {}
+    } else {
+        OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            modifier = modifier,
+            placeholder = if (label.isNotBlank()) {
+                { Text(label) }
+            } else null,
+            singleLine = true,
+            shape = RoundedCornerShape(26.dp),
+            enabled = enabled,
+            leadingIcon = leadingIcon ?: {
+                Icon(Icons.Default.Search, contentDescription = null)
+            },
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { onSearch() })
+        )
+    }
+}
+
 /** 输入框：COUI 使用官方 TextField，MD3 保持 OutlinedTextField。 */
 @Composable
 fun AppTextField(
@@ -615,6 +700,139 @@ internal fun AppSwitch(
     }
 }
 
+private fun couiIconFor(vector: ImageVector): ImageVector? {
+    val name = vector.name
+    val iconName = name.substringAfterLast('.')
+    return when {
+        iconName == "MoreVert" || iconName == "MoreHoriz" || iconName == "More" -> COUIIcons.More
+        name.contains("ArrowBack") || name.contains("Back") -> COUIIcons.Back
+        name.contains("ArrowForward") || name.contains("KeyboardArrowRight") || name.contains("ChevronRight") -> COUIIcons.ChevronForward
+        name.contains("ExpandMore") || name.contains("KeyboardArrowDown") -> COUIIcons.ExpandMore
+        name.contains("Add") -> COUIIcons.Add
+        name.contains("Close") || name.contains("Clear") -> COUIIcons.Close
+        name.contains("Delete") -> COUIIcons.Delete
+        name.contains("Edit") -> COUIIcons.Edit
+        name.contains("Search") -> COUIIcons.Search
+        name.contains("Settings") -> COUIIcons.Settings
+        name.contains("Home") -> COUIIcons.Home
+        name.contains("History") -> COUIIcons.Recent
+        name.contains("Info") -> COUIIcons.Info
+        name.contains("Share") -> COUIIcons.Share
+        name.contains("Download") -> COUIIcons.Download
+        name.contains("Refresh") -> COUIIcons.Refresh
+        iconName == "Check" || iconName == "CheckCircle" -> COUIIcons.Ok
+        iconName == "Lock" -> COUIIcons.Lock
+        iconName == "LockOpen" -> COUIIcons.Unlock
+        name.contains("Bookmark") || name.contains("Star") || name.contains("Favorite") -> COUIIcons.Favorites
+        else -> null
+    }
+}
+
+/** 图标：COUI 模式优先映射为 ColorOS 17 官方 COUIIcons，MD3 保持原图标。 */
+@Composable
+fun AppIcon(
+    imageVector: ImageVector,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+    tint: Color = LocalContentColor.current
+) {
+    val resolved = if (LocalCouiStyle.current) couiIconFor(imageVector) ?: imageVector else imageVector
+    Icon(resolved, contentDescription, modifier, tint)
+}
+
+@Composable
+fun AppIcon(
+    painter: Painter,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+    tint: Color = LocalContentColor.current
+) {
+    Icon(painter, contentDescription, modifier, tint)
+}
+
+/** 主按钮：COUI 使用官方 Button，带 ColorOS 17 材质光感与按压回弹。 */
+@Composable
+fun AppButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    colors: MaterialButtonColors = MaterialButtonDefaults.buttonColors(),
+    content: @Composable RowScope.() -> Unit
+) {
+    if (LocalCouiStyle.current) {
+        val primary = MaterialTheme.colorScheme.primary
+        val onPrimary = MaterialTheme.colorScheme.onPrimary
+        val couiColors = if (colors.containerColor == primary && colors.contentColor == onPrimary) {
+            CouiButtonDefaults.buttonColorsPrimary()
+        } else {
+            CouiButtonDefaults.buttonColors(
+                color = colors.containerColor,
+                disabledColor = colors.disabledContainerColor,
+                contentColor = colors.contentColor,
+                disabledContentColor = colors.disabledContentColor
+            )
+        }
+        CouiButton(
+            onClick = onClick,
+            modifier = modifier,
+            enabled = enabled,
+            colors = couiColors,
+            content = content
+        )
+    } else {
+        MaterialButton(onClick = onClick, modifier = modifier, enabled = enabled, colors = colors, content = content)
+    }
+}
+
+/** 次级描边按钮：COUI 使用官方次级胶囊按钮。 */
+@Composable
+fun AppOutlinedButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable RowScope.() -> Unit
+) {
+    if (LocalCouiStyle.current) {
+        CouiButton(
+            onClick = onClick,
+            modifier = modifier,
+            enabled = enabled,
+            colors = CouiButtonDefaults.buttonColors(),
+            content = content
+        )
+    } else {
+        MaterialOutlinedButton(onClick = onClick, modifier = modifier, enabled = enabled, content = content)
+    }
+}
+
+/** 文字按钮：COUI 使用官方透明材质胶囊按钮。 */
+@Composable
+fun AppTextButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable RowScope.() -> Unit
+) {
+    if (LocalCouiStyle.current) {
+        CouiButton(
+            onClick = onClick,
+            modifier = modifier,
+            enabled = enabled,
+            minWidth = 0.dp,
+            insideMargin = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+            colors = CouiButtonDefaults.buttonColors(
+                color = Color.Transparent,
+                disabledColor = Color.Transparent,
+                contentColor = MaterialTheme.colorScheme.primary,
+                disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+            ),
+            content = content
+        )
+    } else {
+        MaterialTextButton(onClick = onClick, modifier = modifier, enabled = enabled, content = content)
+    }
+}
+
 /**
  * 图标按钮：MD3 直接使用 Material IconButton；COUI 使用圆形按钮 + 弹簧缩放回弹。
  */
@@ -626,24 +844,12 @@ fun AppIconButton(
     content: @Composable () -> Unit
 ) {
     if (LocalCouiStyle.current) {
-        val interaction = remember { MutableInteractionSource() }
-        Box(
-            modifier = modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                .shadow(2.dp, CircleShape, clip = false)
-                .pressable(interactionSource = interaction, indication = SinkFeedback())
-                .clip(CircleShape)
-                .background(CouiTheme.colorScheme.surface, CircleShape)
-                .clickable(
-                    interactionSource = interaction,
-                    indication = LocalIndication.current,
-                    enabled = enabled,
-                    role = Role.Button,
-                    onClick = onClick
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            content()
-        }
+        CouiIconButton(
+            onClick = onClick,
+            modifier = modifier,
+            enabled = enabled,
+            content = content
+        )
     } else {
         IconButton(onClick = onClick, modifier = modifier, enabled = enabled, content = content)
     }
@@ -822,6 +1028,7 @@ fun AppTopAppBar(
         navigationIcon = navigationIcon,
         actions = actions,
         color = if (glow != null) Color.Transparent else CouiTheme.colorScheme.backgroundWithCard,
+        showDivider = false,
         glow = glow
     )
 }
