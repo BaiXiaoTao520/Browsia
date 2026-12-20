@@ -52,6 +52,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.Button as MaterialButton
 import androidx.compose.material3.ButtonDefaults as MaterialButtonDefaults
 import androidx.compose.material3.ButtonColors as MaterialButtonColors
@@ -109,6 +110,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -150,6 +152,7 @@ import io.github.suqi8.coui.kmp.icon.extended.Settings
 import io.github.suqi8.coui.kmp.icon.extended.Share
 import io.github.suqi8.coui.kmp.icon.extended.Unlock
 import io.github.suqi8.coui.kmp.basic.SearchBar as CouiSearchBar
+import io.github.suqi8.coui.kmp.basic.InputView as CouiInputView
 import io.github.suqi8.coui.kmp.basic.InputField as CouiInputField
 import io.github.suqi8.coui.kmp.basic.CircularProgressIndicator as CouiCircularProgressIndicator
 import io.github.suqi8.coui.kmp.basic.IconButton as CouiIconButton
@@ -203,6 +206,11 @@ internal val LocalCouiBackdrop = staticCompositionLocalOf<LayerBackdrop?> { null
 
 /** 当前 COUI 页面的滚动行为：顶栏光晕与折叠随列表滚动联动。 */
 internal val LocalCouiScrollBehavior = staticCompositionLocalOf<ScrollBehavior?> { null }
+
+/** COUI 弹窗里的动作按钮样式：透明文字 / 次级胶囊 / 主按钮胶囊。 */
+internal enum class CouiDialogActionStyle { None, Primary, Secondary }
+
+internal val LocalCouiDialogActionStyle = staticCompositionLocalOf { CouiDialogActionStyle.None }
 
 private class CouiBackdropProvider(private val backdrop: Backdrop) : MaterialBackdropProvider {
     override fun materialBackdrop(spec: MaterialBackdropSpec, shape: Shape): Modifier =
@@ -595,27 +603,27 @@ fun AppTextField(
 ) {
     if (LocalCouiStyle.current) {
         Column(modifier) {
-            CouiTextField(
+            CouiInputView(
                 value = value,
                 onValueChange = onValueChange,
                 modifier = Modifier.fillMaxWidth(),
-                label = label.orEmpty(),
+                title = label.orEmpty(),
+                label = "",
                 enabled = enabled,
-                isError = isError,
+                showClearButton = showClearButton,
+                errorMessage = if (isError) supportingText.orEmpty() else "",
+                keyboardOptions = keyboardOptions,
+                keyboardActions = keyboardActions,
                 singleLine = singleLine,
-                minLines = minLines,
                 maxLines = maxLines,
                 leadingIcon = leadingIcon,
-                trailingIcon = trailingIcon,
-                showClearButton = showClearButton,
-                keyboardOptions = keyboardOptions,
-                keyboardActions = keyboardActions
+                trailingIcon = trailingIcon
             )
-            if (!supportingText.isNullOrBlank()) {
+            if (!supportingText.isNullOrBlank() && !isError) {
                 Text(
                     supportingText,
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 16.dp, top = 4.dp)
                 )
             }
@@ -655,10 +663,7 @@ fun AppLoadingSpinner(modifier: Modifier = Modifier, size: Dp = 48.dp) {
             strokeWidth = if (size >= 40.dp) 3.dp else 2.dp
         )
     } else {
-        androidx.compose.material3.CircularProgressIndicator(
-            modifier = modifier.size(size),
-            strokeWidth = if (size >= 40.dp) 3.dp else 2.dp
-        )
+        ContainedLoadingIndicator(modifier = modifier.size(size))
     }
 }
 
@@ -781,12 +786,15 @@ fun AppButton(
                 disabledContentColor = colors.disabledContentColor
             )
         }
+        val resolvedContent = if (enabled) couiColors.contentColor else couiColors.disabledContentColor
         CouiButton(
             onClick = onClick,
             modifier = modifier,
             enabled = enabled,
             colors = couiColors,
-            content = content
+            content = {
+                CompositionLocalProvider(LocalContentColor provides resolvedContent) { content() }
+            }
         )
     } else {
         MaterialButton(onClick = onClick, modifier = modifier, enabled = enabled, colors = colors, content = content)
@@ -804,17 +812,27 @@ fun AppOutlinedButton(
     content: @Composable RowScope.() -> Unit
 ) {
     if (LocalCouiStyle.current) {
-        CouiButton(
-            onClick = onClick,
-            modifier = modifier,
-            enabled = enabled,
-            colors = CouiButtonDefaults.buttonColors(
+        val isDefaultOutlined = colors.containerColor == Color.Transparent &&
+            colors.contentColor == MaterialTheme.colorScheme.primary
+        val couiColors = if (isDefaultOutlined) {
+            CouiButtonDefaults.buttonColors()
+        } else {
+            CouiButtonDefaults.buttonColors(
                 color = colors.containerColor,
                 disabledColor = colors.disabledContainerColor,
                 contentColor = colors.contentColor,
                 disabledContentColor = colors.disabledContentColor
-            ),
-            content = content
+            )
+        }
+        val resolvedContent = if (enabled) couiColors.contentColor else couiColors.disabledContentColor
+        CouiButton(
+            onClick = onClick,
+            modifier = modifier,
+            enabled = enabled,
+            colors = couiColors,
+            content = {
+                CompositionLocalProvider(LocalContentColor provides resolvedContent) { content() }
+            }
         )
     } else {
         MaterialOutlinedButton(
@@ -838,19 +856,28 @@ fun AppTextButton(
     content: @Composable RowScope.() -> Unit
 ) {
     if (LocalCouiStyle.current) {
+        val actionStyle = LocalCouiDialogActionStyle.current
+        val couiColors = when (actionStyle) {
+            CouiDialogActionStyle.Primary -> CouiButtonDefaults.buttonColorsPrimary()
+            CouiDialogActionStyle.Secondary -> CouiButtonDefaults.buttonColors()
+            CouiDialogActionStyle.None -> CouiButtonDefaults.buttonColors(
+                color = Color.Transparent,
+                disabledColor = Color.Transparent,
+                contentColor = CouiTheme.colorScheme.primary,
+                disabledContentColor = CouiTheme.colorScheme.labelTertiary
+            )
+        }
+        val resolvedContent = if (enabled) couiColors.contentColor else couiColors.disabledContentColor
         CouiButton(
             onClick = onClick,
             modifier = modifier,
             enabled = enabled,
-            minWidth = 0.dp,
-            insideMargin = contentPadding,
-            colors = CouiButtonDefaults.buttonColors(
-                color = Color.Transparent,
-                disabledColor = Color.Transparent,
-                contentColor = MaterialTheme.colorScheme.primary,
-                disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-            ),
-            content = content
+            minWidth = if (actionStyle == CouiDialogActionStyle.None) 0.dp else CouiButtonDefaults.MinWidth,
+            insideMargin = if (actionStyle == CouiDialogActionStyle.None) contentPadding else CouiButtonDefaults.InsideMargin,
+            colors = couiColors,
+            content = {
+                CompositionLocalProvider(LocalContentColor provides resolvedContent) { content() }
+            }
         )
     } else {
         MaterialTextButton(
@@ -871,6 +898,7 @@ fun AppIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    material: Boolean = true,
     content: @Composable () -> Unit
 ) {
     if (LocalCouiStyle.current) {
@@ -878,6 +906,7 @@ fun AppIconButton(
             onClick = onClick,
             modifier = modifier,
             enabled = enabled,
+            material = material,
             content = content
         )
     } else {
@@ -1092,7 +1121,8 @@ fun CouiRootScaffold(enabled: Boolean, content: @Composable () -> Unit) {
         CompositionLocalProvider(
             LocalCouiBackdrop provides backdrop,
             LocalPopupMaterialBlur provides blurProvider,
-            LocalPanelMaterialBlur provides blurProvider
+            LocalPanelMaterialBlur provides blurProvider,
+            LocalContentColor provides CouiTheme.colorScheme.labelPrimary
         ) {
             CouiScaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0)) {
                 Box(
