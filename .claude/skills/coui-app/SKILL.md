@@ -36,7 +36,7 @@ fun App(settings: AppSettings) { // your own state holder, e.g. a class of mutab
         // darkStyle: null follows the ColorOS dark style (增强 / 适中 / 柔和) where the system has one.
         ThemeController(settings.colorMode, darkStyle = settings.darkStyle)
     }
-    COUITheme(controller = controller) { AppNavigation() }
+    COUITheme(controller = controller) { AppNavigation(settings) }
 }
 ```
 

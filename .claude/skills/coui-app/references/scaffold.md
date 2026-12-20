@@ -5,6 +5,8 @@ Two files to copy into the app (any package; shown as `ui`). They are the same p
 - `CouiBlur.kt` — the page backdrop and the bridges that hand it to coui-ui (top bar glow, popups, dialogs / sheets, buttons and floating bars).
 - `CouiPage.kt` — `CouiPageScaffold` (any content), `CouiPage` (a lazy list page) and `isWideWindow()`.
 
+Add `<string name="common_back">Back</string>` to `composeResources/values/strings_common.xml` and `<string name="common_back">返回</string>` to `composeResources/values-zh/strings_common.xml`, inside `<resources>` elements. In `CouiPage.kt`, import `Res` and `common_back` from the app's generated resources package.
+
 Turn the material blur off app-wide by providing `LocalCouiBlurEnabled provides false` (e.g. from a setting).
 
 ## CouiBlur.kt
@@ -202,6 +204,7 @@ import io.github.suqi8.coui.kmp.theme.COUITheme
 import io.github.suqi8.coui.kmp.utils.overScrollVertical
 import io.github.suqi8.coui.kmp.utils.rememberCOUIFlingBehavior
 import io.github.suqi8.coui.kmp.utils.scrollEndHaptic
+import org.jetbrains.compose.resources.stringResource
 
 /** The top bar layouts a [CouiPageScaffold] can use. */
 enum class CouiTopBarStyle {
@@ -435,7 +438,7 @@ fun CouiPageTopBar(
             IconButton(onClick = onBack) {
                 Icon(
                     imageVector = COUIIcons.Back,
-                    contentDescription = null,
+                    contentDescription = stringResource(Res.string.common_back),
                     tint = colors.labelPrimary,
                 )
             }
