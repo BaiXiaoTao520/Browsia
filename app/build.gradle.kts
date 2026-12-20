@@ -54,8 +54,8 @@ android {
         applicationId = "com.zex.zexbrowse"
         minSdk = 30
         targetSdk = 37
-        versionCode = 129
-        versionName = "15.0.6"
+        versionCode = 130
+        versionName = "15.0.7"
         ndk { abiFilters += "arm64-v8a" }
 
         // GeckoView 内核主版本号（如 "160.0"），供 UA 生成与兜底使用
@@ -128,7 +128,7 @@ dependencies {
     // 下载通知才能升级为 Android 16+ 的实时活动（Live Update）。
     implementation("androidx.core:core-ktx:1.17.0")
     implementation("androidx.documentfile:documentfile:1.0.1")
-    implementation("androidx.activity:activity-compose:1.10.1")
+    implementation("androidx.activity:activity-compose:1.13.1")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")

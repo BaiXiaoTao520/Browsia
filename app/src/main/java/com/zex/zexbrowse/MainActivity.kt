@@ -12,8 +12,10 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import com.zex.zexbrowse.ui.BrowsiaApp
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.net.URLDecoder
@@ -102,11 +104,13 @@ class MainActivity : ComponentActivity() {
                             try {
                                 setContent {
                                     val request by incomingUrl.collectAsState()
-                                    BrowsiaApp(
-                                        incomingUrl = request?.url,
-                                        incomingUrlSeq = request?.seq ?: 0L,
-                                        onIncomingUrlHandled = { incomingUrl.value = null }
-                                    )
+                                    CompositionLocalProvider(LocalNavigationEventDispatcherOwner provides this@MainActivity) {
+                                        BrowsiaApp(
+                                            incomingUrl = request?.url,
+                                            incomingUrlSeq = request?.seq ?: 0L,
+                                            onIncomingUrlHandled = { incomingUrl.value = null }
+                                        )
+                                    }
                                 }
                                 (application as BrowsiaApplication).ensureDarkExtension()
                                 (application as BrowsiaApplication).ensureAdBlockExtension()
