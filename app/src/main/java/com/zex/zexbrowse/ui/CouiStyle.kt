@@ -436,7 +436,11 @@ fun AppLoadingBar(
     }
     CouiLinearProgressIndicator(
         modifier = modifier,
-        progress = null
+        progress = null,
+        colors = CouiProgressIndicatorDefaults.progressIndicatorColors(
+            foregroundColor = color ?: CouiTheme.colorScheme.primary,
+            backgroundColor = trackColor ?: CouiTheme.colorScheme.divider
+        )
     )
 }
 
@@ -450,7 +454,10 @@ fun AppProgressBar(
     if (LocalCouiStyle.current) {
         CouiLinearProgressIndicator(
             modifier = modifier,
-            progress = progress.coerceIn(0f, 1f)
+            progress = progress.coerceIn(0f, 1f),
+            colors = CouiProgressIndicatorDefaults.progressIndicatorColors(
+                foregroundColor = color ?: CouiTheme.colorScheme.primary
+            )
         )
         return
     }
