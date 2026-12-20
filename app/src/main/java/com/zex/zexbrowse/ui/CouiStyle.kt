@@ -142,7 +142,8 @@ internal val LocalAppDark = staticCompositionLocalOf { false }
 internal val LocalCouiBackdrop = staticCompositionLocalOf<Backdrop?> { null }
 
 private class CouiBlurProvider(private val backdrop: Backdrop) : MaterialBlurProvider {
-    override fun materialBlur(spec: MaterialBlurSpec, shape: Shape): Modifier {
+    override fun materialBlur(spec: MaterialBlurSpec, shape: Shape): Modifier? {
+        if (!isRuntimeShaderSupported()) return null
         val mode = when (spec.blendMode) {
             MaterialBlurBlendMode.Overlay -> MaterialBlendMode.Overlay
             MaterialBlurBlendMode.ColorDodge -> MaterialBlendMode.ColorDodge
@@ -664,7 +665,6 @@ fun CouiThemeScope(enabled: Boolean, dark: Boolean, seedColor: Color? = null, co
             onSurface = c.labelPrimary,
             surfaceVariant = c.card,
             onSurfaceVariant = c.labelSecondary,
-            surfaceTint = c.primary,
             inverseSurface = c.surfaceTop,
             inverseOnSurface = c.labelPrimary,
             error = c.error,

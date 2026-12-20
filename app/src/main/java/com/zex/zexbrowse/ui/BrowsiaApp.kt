@@ -6262,8 +6262,7 @@ private fun CouiSettingsGroup(rows: List<CouiSettingsRowData>) {
                             Icon(
                                 row.icon,
                                 null,
-                                tint = if (row.accent) scheme.error else scheme.onSurface,
-                                modifier = Modifier.padding(end = 12.dp)
+                                tint = if (row.accent) scheme.error else scheme.onSurface
                             )
                         }
                     )
