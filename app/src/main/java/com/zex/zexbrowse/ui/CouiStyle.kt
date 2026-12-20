@@ -881,6 +881,7 @@ fun AppTopAppBar(
         navigationIcon = navigationIcon,
         actions = actions,
         color = if (glow != null) Color.Transparent else CouiTheme.colorScheme.backgroundWithCard,
+        showDivider = false,
         glow = glow
     )
 }
