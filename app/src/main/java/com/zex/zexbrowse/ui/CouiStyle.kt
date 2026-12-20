@@ -108,7 +108,11 @@ import io.github.suqi8.coui.kmp.blur.couiMaterialBlur
 import io.github.suqi8.coui.kmp.blur.couiViewBlur
 import io.github.suqi8.coui.kmp.blur.layerBackdrop
 import io.github.suqi8.coui.kmp.blur.rememberLayerBackdrop
+import io.github.suqi8.coui.kmp.basic.CircularProgressIndicator as CouiCircularProgressIndicator
 import io.github.suqi8.coui.kmp.basic.IconButton as CouiIconButton
+import io.github.suqi8.coui.kmp.basic.LinearProgressIndicator as CouiLinearProgressIndicator
+import io.github.suqi8.coui.kmp.basic.RotatingProgressIndicator as CouiRotatingProgressIndicator
+import io.github.suqi8.coui.kmp.basic.ProgressIndicatorDefaults as CouiProgressIndicatorDefaults
 import io.github.suqi8.coui.kmp.basic.Scaffold as CouiScaffold
 import io.github.suqi8.coui.kmp.basic.SmallTopAppBar as CouiSmallTopAppBar
 import io.github.suqi8.coui.kmp.basic.Switch as CouiSwitch
@@ -117,6 +121,7 @@ import io.github.suqi8.coui.kmp.squircle.SquircleShape
 import io.github.suqi8.coui.kmp.squircle.addSquircleRect
 import io.github.suqi8.coui.kmp.theme.COUIRoundCorner
 import io.github.suqi8.coui.kmp.overlay.OverlayBottomSheet as CouiOverlayBottomSheet
+import io.github.suqi8.coui.kmp.overlay.OverlayDialog as CouiOverlayDialog
 import io.github.suqi8.coui.kmp.preference.ArrowPreference as CouiArrowPreference
 import io.github.suqi8.coui.kmp.theme.ColorSchemeMode as CouiColorSchemeMode
 import io.github.suqi8.coui.kmp.theme.COUITheme as CouiTheme
@@ -427,24 +432,10 @@ fun AppLoadingBar(
         )
         return
     }
-    val scheme = MaterialTheme.colorScheme
-    val fill = color ?: scheme.primary
-    val track = trackColor ?: if (color != null) color.copy(alpha = 0.2f) else scheme.onSurface.copy(alpha = 0.12f)
-    val transition = rememberInfiniteTransition(label = "couiLoadingBar")
-    val shift by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(1100, easing = LinearEasing)),
-        label = "couiLoadingShift"
+    CouiLinearProgressIndicator(
+        modifier = modifier,
+        progress = null
     )
-    Canvas(modifier.progressSemantics().height(4.dp).clip(CouiCapsuleShape)) {
-        val h = size.height
-        val r = CornerRadius(h / 2f)
-        drawRoundRect(color = track, cornerRadius = r)
-        val seg = size.width * 0.35f
-        val x = (size.width + seg) * shift - seg
-        drawRoundRect(color = fill, topLeft = Offset(x, 0f), size = Size(seg, h), cornerRadius = r)
-    }
 }
 
 /** COUI 确定态进度条：4dp 细轨 + 胶囊填充；MD3 由调用方继续使用波浪条 */
@@ -454,6 +445,13 @@ fun AppProgressBar(
     modifier: Modifier = Modifier,
     color: Color? = null
 ) {
+    if (LocalCouiStyle.current) {
+        CouiLinearProgressIndicator(
+            modifier = modifier,
+            progress = progress.coerceIn(0f, 1f)
+        )
+        return
+    }
     val clampedProgress = progress.coerceIn(0f, 1f)
     val animated by animateFloatAsState(
         targetValue = clampedProgress,
@@ -543,6 +541,44 @@ fun AppTextField(
     }
 }
 
+/** 页面/弹窗加载圈：COUI 使用官方 CircularProgressIndicator，MD3 使用 Material CircularProgressIndicator。 */
+@Composable
+fun AppLoadingSpinner(modifier: Modifier = Modifier, size: Dp = 48.dp) {
+    if (LocalCouiStyle.current) {
+        CouiCircularProgressIndicator(
+            modifier = modifier,
+            progress = null,
+            size = size,
+            strokeWidth = if (size >= 40.dp) 3.dp else 2.dp
+        )
+    } else {
+        androidx.compose.material3.CircularProgressIndicator(
+            modifier = modifier.size(size),
+            strokeWidth = if (size >= 40.dp) 3.dp else 2.dp
+        )
+    }
+}
+
+/** 按钮内加载图标：COUI 使用官方 RotatingProgressIndicator，MD3 使用 Material CircularProgressIndicator。 */
+@Composable
+fun AppButtonSpinner(modifier: Modifier = Modifier, size: Dp = 18.dp, color: Color? = null) {
+    if (LocalCouiStyle.current) {
+        CouiRotatingProgressIndicator(
+            modifier = modifier,
+            color = color ?: CouiProgressIndicatorDefaults.rotatingProgressIndicatorColor(),
+            size = size,
+            ringDiameter = size - 2.dp,
+            strokeWidth = 2.dp
+        )
+    } else {
+        androidx.compose.material3.CircularProgressIndicator(
+            modifier = modifier.size(size),
+            strokeWidth = 2.dp,
+            color = color ?: MaterialTheme.colorScheme.primary
+        )
+    }
+}
+
 /**
  * 按当前主题风格切换开关：MD3 使用 Material Switch；COUI 使用官方 44×24 胶囊、18dp 滑块规格。
  */
@@ -586,6 +622,7 @@ fun AppIconButton(
             modifier = modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                 .pressable(interactionSource = interaction, indication = SinkFeedback())
                 .clip(CircleShape)
+                .background(CouiTheme.colorScheme.surface, CircleShape)
                 .clickable(
                     interactionSource = interaction,
                     indication = LocalIndication.current,
@@ -679,16 +716,13 @@ fun AppBottomSheet(
 ) {
     val resolvedState = sheetState ?: androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
     if (LocalCouiStyle.current) {
-        CouiOverlayBottomSheet(
+        CouiOverlayDialog(
             show = true,
-            modifier = modifier,
             onDismissRequest = onDismissRequest,
-            backgroundColor = containerColor,
-            showDragHandle = dragHandle != null,
-            allowDismiss = sheetGesturesEnabled,
-            content = {
+            customContent = {
                 Column(Modifier.fillMaxWidth(), content = content)
-            }
+            },
+            content = {}
         )
     } else {
         androidx.compose.material3.ModalBottomSheet(

@@ -2650,7 +2650,7 @@ private fun AppRecommendationsScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        ContainedLoadingIndicator(modifier = Modifier.size(64.dp))
+                        AppLoadingSpinner(size = 64.dp)
                         Spacer(Modifier.height(20.dp))
                         Text(
                             stringResource(R.string.recommend_loading),
@@ -9676,7 +9676,7 @@ private fun NetworkDiagnosticsSummary(report: NetworkDiagnostics.Report?, runnin
         Column(Modifier.fillMaxWidth().padding(20.dp)) {
             if (running) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    ContainedLoadingIndicator(modifier = Modifier.size(36.dp))
+                    AppLoadingSpinner(size = 36.dp)
                     Spacer(Modifier.width(14.dp))
                     Text(stringResource(R.string.netdiag_running), style = MaterialTheme.typography.titleMedium)
                 }
@@ -10526,7 +10526,7 @@ private fun AboutScreen(
                     Box(Modifier.fillMaxWidth().padding(vertical = 24.dp), contentAlignment = Alignment.Center) {
                         // ContainedLoadingIndicator：形状形变在官方容器背景（圆形色块）内进行，
                         // 不传 polygons 即使用官方默认的 7 种形状序列。
-                        ContainedLoadingIndicator(modifier = Modifier.size(48.dp))
+                        AppLoadingSpinner(size = 48.dp)
                     }
                 } else if (list.isEmpty()) {
                     Text(stringResource(R.string.s412), style = MaterialTheme.typography.bodyMedium)
@@ -10868,7 +10868,7 @@ private fun SponsorSheet(
                     Modifier.fillMaxWidth().padding(vertical = 24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    ContainedLoadingIndicator(modifier = Modifier.size(48.dp))
+                    AppLoadingSpinner(size = 48.dp)
                     Spacer(Modifier.height(12.dp))
                     Text(
                         stringResource(R.string.sponsors_loading),
@@ -10909,11 +10909,7 @@ private fun SponsorSheet(
                     // 刷新时按钮原地换成转圈，不再整块面板切回加载态，避免闪一下
                     OutlinedButton(onClick = onRefresh, modifier = Modifier.weight(1f)) {
                         if (loading) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
-                                strokeWidth = 2.dp,
-                                color = MaterialTheme.colorScheme.primary
-                            )
+                            AppButtonSpinner(size = 18.dp, color = MaterialTheme.colorScheme.primary)
                         } else {
                             Text(stringResource(R.string.s112))
                         }
@@ -11156,11 +11152,7 @@ private fun UpdateSettingsSheet(
                     // 检查中按钮同时是 disabled：底色会从 primary 变成禁用色，
                     // 而禁用色在深色模式下很暗，深色的 onPrimary 转圈根本看不见。
                     // 用 onSurface 而不是 onPrimary：它在两种主题下都与禁用底色有足够对比。
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
+                    AppButtonSpinner(size = 18.dp, color = MaterialTheme.colorScheme.onSurface)
                     Spacer(Modifier.width(8.dp))
                 }
                 Text(stringResource(if (checking) R.string.s410 else R.string.s411))
@@ -11963,11 +11955,7 @@ private fun UpgradeScreen(
                         disabledContentColor = Color.White
                     )
                 ) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
-                        color = Color.White
-                    )
+                    AppButtonSpinner(size = 18.dp, color = Color.White)
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.upgrade_installing), color = Color.White)
                 }
