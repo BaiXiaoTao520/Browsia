@@ -140,6 +140,7 @@ import io.github.suqi8.coui.kmp.icon.extended.Refresh
 import io.github.suqi8.coui.kmp.icon.extended.Search
 import io.github.suqi8.coui.kmp.icon.extended.Settings
 import io.github.suqi8.coui.kmp.icon.extended.Share
+import io.github.suqi8.coui.kmp.icon.extended.Unlock
 import io.github.suqi8.coui.kmp.basic.CircularProgressIndicator as CouiCircularProgressIndicator
 import io.github.suqi8.coui.kmp.basic.IconButton as CouiIconButton
 import io.github.suqi8.coui.kmp.basic.LinearProgressIndicator as CouiLinearProgressIndicator
@@ -647,8 +648,9 @@ internal fun AppSwitch(
 
 private fun couiIconFor(vector: ImageVector): ImageVector? {
     val name = vector.name
+    val iconName = name.substringAfterLast('.')
     return when {
-        name.contains("MoreVert") || name.contains("More") -> COUIIcons.More
+        iconName == "MoreVert" || iconName == "MoreHoriz" || iconName == "More" -> COUIIcons.More
         name.contains("ArrowBack") || name.contains("Back") -> COUIIcons.Back
         name.contains("ArrowForward") || name.contains("KeyboardArrowRight") || name.contains("ChevronRight") -> COUIIcons.ChevronForward
         name.contains("ExpandMore") || name.contains("KeyboardArrowDown") -> COUIIcons.ExpandMore
@@ -664,8 +666,9 @@ private fun couiIconFor(vector: ImageVector): ImageVector? {
         name.contains("Share") -> COUIIcons.Share
         name.contains("Download") -> COUIIcons.Download
         name.contains("Refresh") -> COUIIcons.Refresh
-        name.contains("Check") -> COUIIcons.Ok
-        name.contains("Lock") -> COUIIcons.Lock
+        iconName == "Check" || iconName == "CheckCircle" -> COUIIcons.Ok
+        iconName == "Lock" -> COUIIcons.Lock
+        iconName == "LockOpen" -> COUIIcons.Unlock
         name.contains("Bookmark") || name.contains("Star") || name.contains("Favorite") -> COUIIcons.Favorites
         else -> null
     }
