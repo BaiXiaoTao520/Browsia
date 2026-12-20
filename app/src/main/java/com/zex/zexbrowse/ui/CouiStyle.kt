@@ -74,6 +74,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -101,6 +102,7 @@ import io.github.suqi8.coui.kmp.basic.CardListGroup as CouiCardListGroup
 import io.github.suqi8.coui.kmp.blur.Backdrop
 import io.github.suqi8.coui.kmp.blur.MaterialBlendMode
 import io.github.suqi8.coui.kmp.blur.MaterialBlurStyle
+import io.github.suqi8.coui.kmp.blur.TopAppBarGlow
 import io.github.suqi8.coui.kmp.blur.TopBarMaterialTier
 import io.github.suqi8.coui.kmp.blur.ViewBlurDefaults
 import io.github.suqi8.coui.kmp.blur.ViewBlurStyle
@@ -620,6 +622,7 @@ fun AppIconButton(
         val interaction = remember { MutableInteractionSource() }
         Box(
             modifier = modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                .shadow(2.dp, CircleShape, clip = false)
                 .pressable(interactionSource = interaction, indication = SinkFeedback())
                 .clip(CircleShape)
                 .background(CouiTheme.colorScheme.surface, CircleShape)
@@ -794,11 +797,25 @@ fun AppTopAppBar(
         TopAppBar(title = { Text(title) }, navigationIcon = navigationIcon, actions = actions)
         return
     }
+    val backdrop = LocalCouiBackdrop.current
+    val dark = LocalAppDark.current
+    val glow: (@Composable BoxScope.() -> Unit)? = if (backdrop != null) {
+        {
+            TopAppBarGlow(
+                backdrop = backdrop,
+                scrollOffsetPx = { 1000f },
+                isDark = dark,
+                baseColor = CouiTheme.colorScheme.backgroundWithCard,
+                enabled = true
+            )
+        }
+    } else null
     CouiSmallTopAppBar(
         title = title,
         navigationIcon = navigationIcon,
         actions = actions,
-        color = CouiTheme.colorScheme.backgroundWithCard
+        color = if (glow != null) Color.Transparent else CouiTheme.colorScheme.backgroundWithCard,
+        glow = glow
     )
 }
 
