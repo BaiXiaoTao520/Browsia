@@ -22,10 +22,10 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -91,14 +91,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.suqi8.coui.kmp.basic.Card as CouiCard
 import io.github.suqi8.coui.kmp.basic.CardListGroup as CouiCardListGroup
-import io.github.suqi8.coui.kmp.basic.IconButton as CouiIconButton
 import io.github.suqi8.coui.kmp.basic.Scaffold as CouiScaffold
 import io.github.suqi8.coui.kmp.basic.SmallTopAppBar as CouiSmallTopAppBar
+import io.github.suqi8.coui.kmp.basic.Switch as CouiSwitch
 import io.github.suqi8.coui.kmp.overlay.OverlayBottomSheet as CouiOverlayBottomSheet
 import io.github.suqi8.coui.kmp.preference.ArrowPreference as CouiArrowPreference
 import io.github.suqi8.coui.kmp.theme.ColorSchemeMode as CouiColorSchemeMode
 import io.github.suqi8.coui.kmp.theme.COUITheme as CouiTheme
+import io.github.suqi8.coui.kmp.theme.COUIThemeColor as CouiThemeColor
+import io.github.suqi8.coui.kmp.theme.TextStyles as CouiTextStyles
 import io.github.suqi8.coui.kmp.theme.ThemeController as CouiThemeController
+import io.github.suqi8.coui.kmp.utils.SinkFeedback
+import io.github.suqi8.coui.kmp.utils.pressable
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -403,43 +407,44 @@ fun couiShapes(): Shapes = Shapes(
     extraLarge = CouiShape(28.dp, 3f)
 )
 
-/** COUI 排版：列表主文字 16sp Medium、说明 13sp、顶栏 18sp Medium、首页标题 40sp Bold */
-fun couiTypography(): Typography {
-    val base = Typography()
-    val sans = FontFamily.SansSerif
-    return base.copy(
-        headlineMedium = base.headlineMedium.copy(fontFamily = sans, fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.SemiBold),
-        headlineSmall = base.headlineSmall.copy(fontFamily = sans, fontWeight = FontWeight.SemiBold),
-        titleLarge = base.titleLarge.copy(fontFamily = sans, fontSize = 18.sp, fontWeight = FontWeight.Medium),
-        titleMedium = base.titleMedium.copy(fontFamily = sans, fontSize = 16.sp, fontWeight = FontWeight.Medium),
-        titleSmall = base.titleSmall.copy(fontFamily = sans, fontSize = 16.sp, fontWeight = FontWeight.Medium),
-        bodyLarge = base.bodyLarge.copy(fontFamily = sans, fontSize = 16.sp),
-        bodyMedium = base.bodyMedium.copy(fontFamily = sans, fontSize = 14.sp),
-        bodySmall = base.bodySmall.copy(fontFamily = sans, fontSize = 13.sp),
-        labelLarge = base.labelLarge.copy(fontFamily = sans, fontSize = 14.sp, fontWeight = FontWeight.Medium),
-        labelMedium = base.labelMedium.copy(fontFamily = sans, fontSize = 12.sp),
-        labelSmall = base.labelSmall.copy(fontFamily = sans, fontSize = 12.sp)
-    )
-}
+/** 将 COUI 官方字阶映射到 Material Typography，保留 COUITheme.fontFamily 与官方行高。 */
+private fun couiMaterialTypography(styles: CouiTextStyles): Typography = Typography().copy(
+    displayLarge = styles.displayL,
+    displayMedium = styles.display,
+    displaySmall = styles.displayM,
+    headlineLarge = styles.displayS,
+    headlineMedium = styles.displayS,
+    headlineSmall = styles.headlineM,
+    titleLarge = styles.headlineS,
+    titleMedium = styles.headlineXS,
+    titleSmall = styles.headlineXS,
+    bodyLarge = styles.bodyXL,
+    bodyMedium = styles.bodyM,
+    bodySmall = styles.bodyS,
+    labelLarge = styles.buttonM,
+    labelMedium = styles.bodyXS,
+    labelSmall = styles.bodyXS
+)
+
+/** 页面底色：COUI 使用官方 backgroundWithCard，MD3 保持原 background。 */
+@Composable
+fun appPageBackground(): Color =
+    if (LocalCouiStyle.current) CouiTheme.colorScheme.backgroundWithCard else MaterialTheme.colorScheme.background
 
 /** 底部面板形状：COUI 官方圆角 45dp，MD3 保持原 28dp 圆角 */
 @Composable
 fun appSheetShape(): Shape =
     if (LocalCouiStyle.current) CouiTopRoundedShape(45.dp, 3f) else RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
 
-/** COUI 底部面板表面色：浅色纯白，深色官方 0xFF383838 */
+/** COUI 底部面板表面色：官方 surface（面板白 / 深色 #1E1E1E） */
 @Composable
 fun appSheetContainerColor(): Color =
-    if (LocalCouiStyle.current) {
-        if (LocalAppDark.current) Color(0xFF383838) else Color.White
-    } else MaterialTheme.colorScheme.surfaceContainerLow
+    if (LocalCouiStyle.current) CouiTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainerLow
 
-/** COUI 底部面板遮罩强度：浅色 0.2、深色 0.6（官方 CouiDialogDefaults.dimAmount） */
+/** COUI 底部面板遮罩：官方 mask 色槽 */
 @Composable
 fun appSheetScrimColor(): Color =
-    if (LocalCouiStyle.current) {
-        Color.Black.copy(alpha = if (LocalAppDark.current) 0.6f else 0.2f)
-    } else BottomSheetDefaults.ScrimColor
+    if (LocalCouiStyle.current) CouiTheme.colorScheme.mask else BottomSheetDefaults.ScrimColor
 
 /** COUI 底部面板拖动条：36×4dp 胶囊，距顶 12dp，浅/深色半透明黑/白 */
 @Composable
@@ -448,12 +453,12 @@ fun AppSheetDragHandle() {
         BottomSheetDefaults.DragHandle()
         return
     }
-    val dark = LocalAppDark.current
+    val handleColor = CouiTheme.colorScheme.dragHandle
     Canvas(Modifier.fillMaxWidth().height(16.dp)) {
         val w = 36.dp.toPx()
         val h = 4.dp.toPx()
         drawRoundRect(
-            color = if (dark) Color(0x40FFFFFF) else Color(0x29000000),
+            color = handleColor,
             topLeft = Offset((size.width - w) / 2f, 12.dp.toPx()),
             size = Size(w, h),
             cornerRadius = CornerRadius(h / 2f)
@@ -534,36 +539,20 @@ internal fun AppSwitch(
     modifier: Modifier = Modifier,
     enabled: Boolean = true
 ) {
-    if (!LocalCouiStyle.current) {
+    if (LocalCouiStyle.current) {
+        CouiSwitch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            modifier = modifier,
+            enabled = enabled
+        )
+    } else {
         androidx.compose.material3.Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
             modifier = modifier,
             enabled = enabled
         )
-        return
-    }
-    val dark = LocalAppDark.current
-    val accent = MaterialTheme.colorScheme.primary
-    val track = when {
-        !enabled -> if (dark) Color(0x26FFFFFF) else Color(0x14000000)
-        checked -> accent
-        else -> if (dark) Color(0x40FFFFFF) else Color(0x29000000)
-    }
-    val thumb = if (enabled) Color.White else if (dark) Color(0x29FFFFFF) else Color(0x8AFFFFFF)
-    val offset by animateDpAsState(
-        targetValue = if (checked) 20.dp else 0.dp,
-        animationSpec = tween(180),
-        label = "couiSwitchThumb"
-    )
-    val interaction = if (onCheckedChange != null) {
-        Modifier.toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange)
-    } else Modifier
-    Box(
-        modifier = modifier.size(width = 44.dp, height = 24.dp).clip(CouiCapsuleShape).background(track).then(interaction).padding(3.dp),
-        contentAlignment = Alignment.CenterStart
-    ) {
-        Box(Modifier.offset(x = offset).size(18.dp).clip(CircleShape).background(thumb))
     }
 }
 
@@ -582,43 +571,80 @@ fun AppIconButton(
         return
     }
     val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.84f else 1f,
-        animationSpec = spring(dampingRatio = 0.32f, stiffness = Spring.StiffnessMediumLow),
-        label = "couiIconPress"
-    )
     Box(
         modifier = modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
+            .pressable(interactionSource = interaction, indication = SinkFeedback())
             .clip(CircleShape)
-            .background(if (pressed) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f) else Color.Transparent)
             .clickable(
                 interactionSource = interaction,
-                indication = null,
+                indication = LocalIndication.current,
                 enabled = enabled,
                 role = Role.Button,
                 onClick = onClick
             ),
         contentAlignment = Alignment.Center
     ) {
-        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface, content = content)
+        CompositionLocalProvider(LocalContentColor provides CouiTheme.colorScheme.labelPrimary, content = content)
     }
 }
 
-/** COUI 主题包装：仅在 COUI 风格下提供官方 COUITheme 作用域。 */
+/** COUI 主题包装：仅在 COUI 风格下提供官方 COUITheme，并把官方色板/字阶桥接给 MaterialTheme。 */
 @Composable
-fun CouiThemeScope(enabled: Boolean, dark: Boolean, content: @Composable () -> Unit) {
-    if (enabled) {
-        val controller = remember(dark) {
-            CouiThemeController(if (dark) CouiColorSchemeMode.Dark else CouiColorSchemeMode.Light)
-        }
-        CouiTheme(controller = controller, content = content)
-    } else {
+fun CouiThemeScope(enabled: Boolean, dark: Boolean, seedColor: Color? = null, content: @Composable () -> Unit) {
+    if (!enabled) {
         content()
+        return
+    }
+    val controller = remember(dark, seedColor) {
+        CouiThemeController(
+            colorSchemeMode = if (dark) CouiColorSchemeMode.Dark else CouiColorSchemeMode.Light,
+            themeColor = seedColor?.let { CouiThemeColor.fromColor(it) }
+        )
+    }
+    CouiTheme(controller = controller) {
+        val c = CouiTheme.colorScheme
+        val base = if (c.isDark) darkColorScheme() else lightColorScheme()
+        val bridged = base.copy(
+            primary = c.primary,
+            onPrimary = c.onPrimary,
+            primaryContainer = c.containerTheme,
+            onPrimaryContainer = c.labelOnColor,
+            inversePrimary = c.primary,
+            secondary = c.primaryText,
+            onSecondary = c.labelOnColor,
+            secondaryContainer = c.secondary,
+            onSecondaryContainer = c.primaryText,
+            tertiary = c.assist,
+            onTertiary = c.labelOnColor,
+            tertiaryContainer = c.container12,
+            onTertiaryContainer = c.labelPrimary,
+            background = c.backgroundWithCard,
+            onBackground = c.labelPrimary,
+            surface = c.backgroundElevated,
+            onSurface = c.labelPrimary,
+            surfaceVariant = c.card,
+            onSurfaceVariant = c.labelSecondary,
+            surfaceTint = c.primary,
+            inverseSurface = c.surfaceTop,
+            inverseOnSurface = c.labelPrimary,
+            error = c.error,
+            onError = c.onError,
+            errorContainer = c.errorTextBg,
+            onErrorContainer = c.labelOnColor,
+            outline = c.outline,
+            outlineVariant = c.divider,
+            scrim = c.mask,
+            surfaceContainerLowest = c.background,
+            surfaceContainerLow = c.backgroundElevated,
+            surfaceContainer = c.card,
+            surfaceContainerHigh = c.cardPressed,
+            surfaceContainerHighest = c.surfaceContainerHighest
+        )
+        MaterialTheme(
+            colorScheme = bridged,
+            typography = couiMaterialTypography(CouiTheme.textStyles),
+            content = content
+        )
     }
 }
 

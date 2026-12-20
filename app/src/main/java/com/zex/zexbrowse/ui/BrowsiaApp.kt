@@ -1487,14 +1487,14 @@ fun BrowsiaApp(incomingUrl: String? = null, incomingUrlSeq: Long = 0L, onIncomin
             large = RoundedCornerShape(20.dp),
             extraLarge = RoundedCornerShape(26.dp)
         ),
-        typography = if (couiStyle) couiTypography() else Typography()
+        typography = Typography()
     ) {
         CompositionLocalProvider(
             LocalVibrantTheme provides isVibrantTheme(settings.colorTheme),
             LocalCouiStyle provides couiStyle,
             LocalAppDark provides useDarkTheme
         ) {
-        CouiThemeScope(enabled = couiStyle, dark = useDarkTheme) {
+        CouiThemeScope(enabled = couiStyle, dark = useDarkTheme, seedColor = MaterialTheme.colorScheme.primary) {
         CouiRootScaffold(enabled = couiStyle) {
         Surface(color = MaterialTheme.colorScheme.background) {
             Box(Modifier.fillMaxSize()) {
@@ -2277,7 +2277,7 @@ private fun HomeScreen(settings: BrowserSettings, searchHistory: List<String>, o
         // 2) 收尾色用 surface 而不是 Color.Transparent：透明是「透明黑」，
         //    插值中途会泛灰，看上去像脏了一条；收尾到实色才能真正羽化进背景；
         // 3) 用分段 colorStops 让衰减更缓，顶部柔和、底部彻底并入背景。
-        val surfaceColor = MaterialTheme.colorScheme.surface
+        val surfaceColor = appPageBackground()
         val primaryTone = MaterialTheme.colorScheme.primaryContainer
         val tertiaryTone = MaterialTheme.colorScheme.tertiaryContainer
         val secondaryTone = MaterialTheme.colorScheme.secondaryContainer
@@ -4621,7 +4621,7 @@ private fun BrowserScreen(
                 val couiTopBar = LocalCouiStyle.current
                 val topBarBackground = when {
                     incognitoActive -> IncognitoTopBarColor
-                    couiTopBar -> MaterialTheme.colorScheme.background
+                    couiTopBar -> appPageBackground()
                     else -> Color.Transparent
                 }
                 // 状态栏区域：无痕时用与地址栏同一档淡紫，而不是深紫黑，
