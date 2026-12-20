@@ -58,6 +58,8 @@ import androidx.compose.material3.OutlinedButton as MaterialOutlinedButton
 import androidx.compose.material3.TextButton as MaterialTextButton
 import io.github.suqi8.coui.kmp.basic.Button as CouiButton
 import io.github.suqi8.coui.kmp.basic.ButtonDefaults as CouiButtonDefaults
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
@@ -141,6 +143,8 @@ import io.github.suqi8.coui.kmp.icon.extended.Search
 import io.github.suqi8.coui.kmp.icon.extended.Settings
 import io.github.suqi8.coui.kmp.icon.extended.Share
 import io.github.suqi8.coui.kmp.icon.extended.Unlock
+import io.github.suqi8.coui.kmp.basic.SearchBar as CouiSearchBar
+import io.github.suqi8.coui.kmp.basic.InputField as CouiInputField
 import io.github.suqi8.coui.kmp.basic.CircularProgressIndicator as CouiCircularProgressIndicator
 import io.github.suqi8.coui.kmp.basic.IconButton as CouiIconButton
 import io.github.suqi8.coui.kmp.basic.LinearProgressIndicator as CouiLinearProgressIndicator
@@ -508,6 +512,56 @@ fun AppProgressBar(
         drawRoundRect(color = track, cornerRadius = r)
         val w = size.width * animated
         if (w > 0f) drawRoundRect(color = fill, size = Size(w, size.height), cornerRadius = r)
+    }
+}
+
+/** 搜索框：COUI 使用官方 SearchBar + InputField 玻璃胶囊，MD3 保持 OutlinedTextField。 */
+@Composable
+fun AppSearchField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    onSearch: () -> Unit,
+    modifier: Modifier = Modifier,
+    label: String = "",
+    enabled: Boolean = true,
+    leadingIcon: (@Composable () -> Unit)? = null
+) {
+    if (LocalCouiStyle.current) {
+        CouiSearchBar(
+            inputField = {
+                CouiInputField(
+                    query = value,
+                    onQueryChange = onValueChange,
+                    onSearch = { onSearch() },
+                    expanded = false,
+                    onExpandedChange = {},
+                    modifier = Modifier.fillMaxWidth(),
+                    label = label,
+                    enabled = enabled,
+                    leadingIcon = leadingIcon
+                )
+            },
+            onExpandedChange = {},
+            expanded = false,
+            modifier = modifier
+        ) {}
+    } else {
+        OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            modifier = modifier,
+            placeholder = if (label.isNotBlank()) {
+                { Text(label) }
+            } else null,
+            singleLine = true,
+            shape = RoundedCornerShape(26.dp),
+            enabled = enabled,
+            leadingIcon = leadingIcon ?: {
+                Icon(Icons.Default.Search, contentDescription = null)
+            },
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { onSearch() })
+        )
     }
 }
 
