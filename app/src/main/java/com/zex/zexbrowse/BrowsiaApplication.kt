@@ -17,7 +17,7 @@ import org.mozilla.geckoview.GeckoRuntimeSettings
 import org.mozilla.geckoview.WebExtension
 import org.mozilla.geckoview.WebExtensionController
 
-class ZeviApplication : Application() {
+class BrowsiaApplication : Application() {
     // 崩溃日志捕获必须尽早安装：可覆盖后续 Activity/组合期抛出的未捕获异常
     override fun onCreate() {
         super.onCreate()
@@ -87,7 +87,7 @@ class ZeviApplication : Application() {
 
         fun fail(error: Throwable) {
             registeringDarkExtension = false
-            Log.e("ZeviApplication", "Dark Reader registration failed", error)
+            Log.e("BrowsiaApplication", "Dark Reader registration failed", error)
             val failedUpdates = darkExtensionUpdates.toList()
             darkExtensionUpdates.clear()
             failedUpdates.forEach { it.onComplete(error) }
@@ -131,7 +131,7 @@ class ZeviApplication : Application() {
             darkExtensionUpdates.removeFirst()
             // A terminal failure releases the load gate when no newer enable is pending.
             darkExtensionReady = error == null && update.enabled && darkExtensionUpdates.isEmpty()
-            if (error != null) Log.e("ZeviApplication", "Dark Reader update failed (enabled=${update.enabled})", error)
+            if (error != null) Log.e("BrowsiaApplication", "Dark Reader update failed (enabled=${update.enabled})", error)
             applyingDarkExtension = false
             update.onComplete(error)
             applyNextDarkExtensionUpdate()

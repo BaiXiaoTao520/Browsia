@@ -12,12 +12,12 @@ class UpdateFilesTest {
 
     @Test fun updateAndTemporaryFilesStayInInternalUpdatesDirectory() {
         val directory = File(files.root, "updates").canonicalFile
-        for (name in listOf("Zevi-12.0.apk", "../outside.apk", "a/../../outside.apk", "..\\outside.apk", ".", "..", "")) {
+        for (name in listOf("Browsia-12.0.apk", "../outside.apk", "a/../../outside.apk", "..\\outside.apk", ".", "..", "")) {
             val (destination, temporary) = updateFiles(files.root, name)
             assertEquals(directory, destination.canonicalFile.parentFile)
             assertEquals(directory, temporary.canonicalFile.parentFile)
             assertNotEquals(destination, temporary)
         }
-        assertEquals("Zevi-12.0.apk", updateFiles(files.root, "Zevi-12.0.apk").first.name)
+        assertEquals("Browsia-12.0.apk", updateFiles(files.root, "Browsia-12.0.apk").first.name)
     }
 }

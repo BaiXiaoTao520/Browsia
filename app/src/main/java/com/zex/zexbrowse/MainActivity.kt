@@ -14,7 +14,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import com.zex.zexbrowse.ui.ZeviApp
+import com.zex.zexbrowse.ui.BrowsiaApp
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.net.URLDecoder
 
@@ -95,21 +95,21 @@ class MainActivity : ComponentActivity() {
                     showStartupCrash(error)
                 }
             }.also { startupHandler.postDelayed(it, 30_000L) }
-            (application as ZeviApplication).ensureComplianceExtension(
+            (application as BrowsiaApplication).ensureComplianceExtension(
                 onReady = {
                     runOnUiThread {
                         if (finishStartupAttempt(attempt)) {
                             try {
                                 setContent {
                                     val request by incomingUrl.collectAsState()
-                                    ZeviApp(
+                                    BrowsiaApp(
                                         incomingUrl = request?.url,
                                         incomingUrlSeq = request?.seq ?: 0L,
                                         onIncomingUrlHandled = { incomingUrl.value = null }
                                     )
                                 }
-                                (application as ZeviApplication).ensureDarkExtension()
-                                (application as ZeviApplication).ensureAdBlockExtension()
+                                (application as BrowsiaApplication).ensureDarkExtension()
+                                (application as BrowsiaApplication).ensureAdBlockExtension()
                             } catch (t: Throwable) {
                                 CrashReporter.record(this, t)
                                 CrashReporter.markStarted(this)

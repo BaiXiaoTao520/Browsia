@@ -1020,7 +1020,7 @@ private fun isAppDefaultBrowser(context: Context): Boolean {
  * 构造系统「默认浏览器选择框」的 Intent（Android 10+ 的角色请求）。
  * 返回 null 表示当前系统不支持该角色，由调用方回退到默认应用设置页。
  *
- * 注意：必须用 ActivityResultLauncher 以 startActivityForResult 形式启动（见 ZeviApp），
+ * 注意：必须用 ActivityResultLauncher 以 startActivityForResult 形式启动（见 BrowsiaApp），
  * 系统端 RequestRoleActivity 靠 getCallingPackage() 识别请求方，
  * 而该值仅在 startActivityForResult 启动时才非空；用 startActivity 会被系统直接忽略。
  */
@@ -1042,7 +1042,7 @@ private fun openDefaultAppSettings(context: Context) {
 }
 
 @Composable
-fun ZeviApp(incomingUrl: String? = null, incomingUrlSeq: Long = 0L, onIncomingUrlHandled: () -> Unit = {}) {
+fun BrowsiaApp(incomingUrl: String? = null, incomingUrlSeq: Long = 0L, onIncomingUrlHandled: () -> Unit = {}) {
     val context = LocalContext.current
     val settingsStore = remember { SettingsStore(context) }
     LaunchedEffect(Unit) {
@@ -1225,7 +1225,7 @@ fun ZeviApp(incomingUrl: String? = null, incomingUrlSeq: Long = 0L, onIncomingUr
     var showLanguageSheet by remember { mutableStateOf(false) }
     // 首次启动引导：提醒下载目录为内部存储（仅首次，读取已持久化的真实值，避免默认初始值误触发）
     var showFirstRunStorageHint by remember { mutableStateOf(false) }
-    // 首启引导第二弹：推荐将 Zevi 设为默认浏览器（在外部存储提示之后，仅首启展示一次）
+    // 首启引导第二弹：推荐将 Browsia 设为默认浏览器（在外部存储提示之后，仅首启展示一次）
     var showDefaultBrowserPrompt by remember { mutableStateOf(false) }
     // 本应用是否已被用户设为默认浏览器（用于决定是否展示设置项入口）
     var isDefaultBrowser by remember { mutableStateOf(isAppDefaultBrowser(context)) }
@@ -4849,7 +4849,7 @@ private fun BrowserScreen(
                     return@openSettings
                 }
                 val url = runCatching {
-                    val application = context.applicationContext as com.zex.zexbrowse.ZeviApplication
+                    val application = context.applicationContext as com.zex.zexbrowse.BrowsiaApplication
                     application.ensureDarkExtension()
                     application.darkReaderOptionsUrl()
                 }.getOrNull()
@@ -9981,7 +9981,7 @@ private fun AboutScreen(
                 horizontalPadding = 0.dp,
                 colorIndex = 1
             )
-            // Zevi 赞助者：只列爱发电上的赞助记录，点开底部面板查看
+            // Browsia 赞助者：只列爱发电上的赞助记录，点开底部面板查看
             SettingsEntry(
                 title = stringResource(R.string.about_sponsors),
                 subtitle = stringResource(R.string.about_sponsors_sub),
@@ -10351,7 +10351,7 @@ private fun AlertPromptSheet(
 }
 
 /**
- * Zevi 赞助者面板：列出爱发电上的赞助记录。
+ * Browsia 赞助者面板：列出爱发电上的赞助记录。
  *
  * 与其它面板保持同一套外观（上两角圆角、拖拽横条、点遮罩收起、先播收起动画再回调）。
  * 条目用卡片横条：头像 + 昵称 + 累计金额，比纯文字列表更容易扫读。
