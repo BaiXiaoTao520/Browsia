@@ -27,6 +27,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -61,6 +62,7 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -75,6 +77,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
@@ -82,6 +85,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
@@ -91,6 +95,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.suqi8.coui.kmp.basic.Card as CouiCard
 import io.github.suqi8.coui.kmp.basic.CardListGroup as CouiCardListGroup
+import io.github.suqi8.coui.kmp.blur.Backdrop
+import io.github.suqi8.coui.kmp.blur.MaterialBlendMode
+import io.github.suqi8.coui.kmp.blur.MaterialBlurStyle
+import io.github.suqi8.coui.kmp.blur.TopBarMaterialTier
+import io.github.suqi8.coui.kmp.blur.ViewBlurDefaults
+import io.github.suqi8.coui.kmp.blur.couiMaterialBlur
+import io.github.suqi8.coui.kmp.blur.couiViewBlur
+import io.github.suqi8.coui.kmp.blur.layerBackdrop
+import io.github.suqi8.coui.kmp.blur.rememberLayerBackdrop
 import io.github.suqi8.coui.kmp.basic.Scaffold as CouiScaffold
 import io.github.suqi8.coui.kmp.basic.SmallTopAppBar as CouiSmallTopAppBar
 import io.github.suqi8.coui.kmp.basic.Switch as CouiSwitch
@@ -101,6 +114,12 @@ import io.github.suqi8.coui.kmp.theme.COUITheme as CouiTheme
 import io.github.suqi8.coui.kmp.theme.COUIThemeColor as CouiThemeColor
 import io.github.suqi8.coui.kmp.theme.TextStyles as CouiTextStyles
 import io.github.suqi8.coui.kmp.theme.ThemeController as CouiThemeController
+import io.github.suqi8.coui.kmp.effect.LocalPanelMaterialBlur
+import io.github.suqi8.coui.kmp.effect.LocalPopupMaterialBlur
+import io.github.suqi8.coui.kmp.effect.MaterialBlurBlendMode
+import io.github.suqi8.coui.kmp.effect.MaterialBlurProvider
+import io.github.suqi8.coui.kmp.effect.MaterialBlurSpec
+import io.github.suqi8.coui.kmp.shader.isRuntimeShaderSupported
 import io.github.suqi8.coui.kmp.utils.SinkFeedback
 import io.github.suqi8.coui.kmp.utils.pressable
 import kotlin.math.PI
@@ -118,6 +137,27 @@ internal val LocalCouiStyle = staticCompositionLocalOf { false }
 
 /** 当前实际深浅模式（COUI 颜色与卡片需要按模式取官方预设值） */
 internal val LocalAppDark = staticCompositionLocalOf { false }
+
+/** COUI 页面录制层：供顶栏材质模糊、弹窗与底部面板共享背景源。 */
+internal val LocalCouiBackdrop = staticCompositionLocalOf<Backdrop?> { null }
+
+private class CouiBlurProvider(private val backdrop: Backdrop) : MaterialBlurProvider {
+    override fun materialBlur(spec: MaterialBlurSpec, shape: Shape): Modifier {
+        val mode = when (spec.blendMode) {
+            MaterialBlurBlendMode.Overlay -> MaterialBlendMode.Overlay
+            MaterialBlurBlendMode.ColorDodge -> MaterialBlendMode.ColorDodge
+            MaterialBlurBlendMode.GlowOverlay -> MaterialBlendMode.GlowOverlay
+            MaterialBlurBlendMode.GlowColorDodge -> MaterialBlendMode.GlowColorDodge
+        }
+        val style = MaterialBlurStyle(
+            blurRadiusPx = spec.blurRadiusPx,
+            mixColor = spec.mixColor,
+            blendColor = spec.blendColor,
+            blendMode = mode
+        )
+        return Modifier.couiMaterialBlur(backdrop = backdrop, style = style, shape = shape)
+    }
+}
 
 private const val CouiCornerWeight = 2.5f
 
@@ -702,13 +742,25 @@ fun AppScaffold(
     content: @Composable (PaddingValues) -> Unit
 ) {
     if (LocalCouiStyle.current) {
-        CouiScaffold(
-            topBar = topBar,
-            bottomBar = bottomBar,
-            contentWindowInsets = contentWindowInsets,
-            floatingActionButton = floatingActionButton,
-            content = content
-        )
+        val backdrop = rememberLayerBackdrop(backgroundColor = CouiTheme.colorScheme.backgroundWithCard)
+        val blurProvider = remember(backdrop) { CouiBlurProvider(backdrop) }
+        CompositionLocalProvider(
+            LocalCouiBackdrop provides backdrop,
+            LocalPopupMaterialBlur provides blurProvider,
+            LocalPanelMaterialBlur provides blurProvider
+        ) {
+            CouiScaffold(
+                topBar = {
+                    CompositionLocalProvider(LocalCouiBackdrop provides backdrop) { topBar() }
+                },
+                bottomBar = bottomBar,
+                contentWindowInsets = contentWindowInsets,
+                floatingActionButton = floatingActionButton,
+                content = { padding ->
+                    Box(Modifier.fillMaxSize().layerBackdrop(backdrop)) { content(padding) }
+                }
+            )
+        }
     } else {
         androidx.compose.material3.Scaffold(
             topBar = topBar,
@@ -733,19 +785,45 @@ fun AppTopAppBar(
         TopAppBar(title = { Text(title) }, navigationIcon = navigationIcon, actions = actions)
         return
     }
+    val backdrop = LocalCouiBackdrop.current
+    val dark = LocalAppDark.current
+    val glow: (@Composable BoxScope.() -> Unit)? = if (backdrop != null) {
+        {
+            val effect = if (isRuntimeShaderSupported()) {
+                Modifier.couiViewBlur(
+                    backdrop = backdrop,
+                    style = ViewBlurDefaults.topBar(TopBarMaterialTier.DefaultBlur, dark),
+                    shape = RectangleShape
+                )
+            } else {
+                Modifier.background(CouiTheme.colorScheme.bar)
+            }
+            Box(Modifier.matchParentSize().then(effect))
+        }
+    } else null
     CouiSmallTopAppBar(
         title = title,
         navigationIcon = navigationIcon,
-        actions = actions
+        actions = actions,
+        color = if (glow != null) Color.Transparent else CouiTheme.colorScheme.bar,
+        glow = glow
     )
 }
 
-/** 根级 COUI Scaffold：为全应用提供 Overlay 弹层宿主，避免首页菜单等面板无宿主不显示。 */
+/** 根级 COUI Scaffold：为全应用提供 Overlay 弹层宿主与材质模糊背景源。 */
 @Composable
 fun CouiRootScaffold(enabled: Boolean, content: @Composable () -> Unit) {
     if (enabled) {
-        CouiScaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0)) {
-            Box(Modifier.fillMaxSize()) { content() }
+        val backdrop = rememberLayerBackdrop(backgroundColor = CouiTheme.colorScheme.backgroundWithCard)
+        val blurProvider = remember(backdrop) { CouiBlurProvider(backdrop) }
+        CompositionLocalProvider(
+            LocalCouiBackdrop provides backdrop,
+            LocalPopupMaterialBlur provides blurProvider,
+            LocalPanelMaterialBlur provides blurProvider
+        ) {
+            CouiScaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0)) {
+                Box(Modifier.fillMaxSize().layerBackdrop(backdrop)) { content() }
+            }
         }
     } else {
         content()

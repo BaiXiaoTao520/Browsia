@@ -140,6 +140,7 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("io.github.suqi8.coui.kmp:coui-ui-android:2.3.0")
     implementation("io.github.suqi8.coui.kmp:coui-preference-android:2.3.0")
+    implementation("io.github.suqi8.coui.kmp:coui-blur-android:2.3.0")
     implementation("androidx.datastore:datastore-preferences:1.1.2")
     implementation("androidx.room:room-runtime:2.7.0")
     implementation("androidx.room:room-ktx:2.7.0")
