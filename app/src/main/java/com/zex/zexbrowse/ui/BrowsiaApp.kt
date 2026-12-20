@@ -24,6 +24,11 @@ import io.github.suqi8.coui.kmp.basic.ListPopupColumn as CouiListPopupColumn
 import io.github.suqi8.coui.kmp.basic.DropdownImpl as CouiDropdownImpl
 import io.github.suqi8.coui.kmp.layout.DialogButtonBar as CouiDialogButtonBar
 import io.github.suqi8.coui.kmp.layout.DialogButtonBarAction as CouiDialogButtonBarAction
+import io.github.suqi8.coui.kmp.basic.FloatingActionButton as CouiFloatingActionButton
+import io.github.suqi8.coui.kmp.basic.Chip as CouiChip
+import io.github.suqi8.coui.kmp.basic.SearchBar as CouiSearchBar
+import io.github.suqi8.coui.kmp.basic.CancelButton as CouiCancelButton
+import io.github.suqi8.coui.kmp.basic.InputField as CouiInputField
 import io.github.suqi8.coui.kmp.basic.Card as CouiCard
 import io.github.suqi8.coui.kmp.basic.CardListGroup as CouiCardListGroup
 import io.github.suqi8.coui.kmp.preference.ArrowPreference as CouiArrowPreference
@@ -61,6 +66,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -88,6 +94,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -230,6 +237,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.LocalTextStyle
@@ -282,6 +290,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.draw.clip
@@ -2140,29 +2149,74 @@ private fun HomeMenuSheet(
         containerColor = appSheetContainerColor(),
         dragHandle = { AppSheetDragHandle() }
     ) {
-        Column(
-            Modifier.fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            HomeMenuRow(
-                icon = Icons.Default.Tab,
-                title = stringResource(R.string.home_menu_tabs),
-                badge = tabCount.takeIf { it > 0 }?.toString(),
-                onClick = { run(onTabs) }
-            )
-            HomeMenuRow(
-                icon = Icons.Default.History,
-                title = stringResource(R.string.home_menu_history),
-                onClick = { run(onHistory) }
-            )
-            HomeMenuRow(
-                icon = Icons.Default.Settings,
-                title = stringResource(R.string.home_menu_settings),
-                onClick = { run(onSettings) }
-            )
+        if (LocalCouiStyle.current) {
+            val scheme = CouiTheme.colorScheme
+            CouiCard(
+                modifier = Modifier.fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 16.dp)
+            ) {
+                CouiCardListGroup {
+                    item {
+                        CouiBasicComponent(
+                            title = stringResource(R.string.home_menu_tabs),
+                            onClick = { run(onTabs) },
+                            startAction = { AppIcon(Icons.Default.Tab, null, tint = scheme.primary, modifier = Modifier.size(24.dp)) },
+                            endActions = {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    if (tabCount > 0) {
+                                        Text(tabCount.toString(), style = MaterialTheme.typography.bodySmall, color = scheme.labelSecondary)
+                                        Spacer(Modifier.width(8.dp))
+                                    }
+                                    AppIcon(Icons.Default.KeyboardArrowRight, null, tint = scheme.labelTertiary, modifier = Modifier.size(20.dp))
+                                }
+                            }
+                        )
+                    }
+                    item {
+                        CouiBasicComponent(
+                            title = stringResource(R.string.home_menu_history),
+                            onClick = { run(onHistory) },
+                            startAction = { AppIcon(Icons.Default.History, null, tint = scheme.primary, modifier = Modifier.size(24.dp)) },
+                            endActions = { AppIcon(Icons.Default.KeyboardArrowRight, null, tint = scheme.labelTertiary, modifier = Modifier.size(20.dp)) }
+                        )
+                    }
+                    item {
+                        CouiBasicComponent(
+                            title = stringResource(R.string.home_menu_settings),
+                            onClick = { run(onSettings) },
+                            startAction = { AppIcon(Icons.Default.Settings, null, tint = scheme.primary, modifier = Modifier.size(24.dp)) },
+                            endActions = { AppIcon(Icons.Default.KeyboardArrowRight, null, tint = scheme.labelTertiary, modifier = Modifier.size(20.dp)) }
+                        )
+                    }
+                }
+            }
+        } else {
+            Column(
+                Modifier.fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                HomeMenuRow(
+                    icon = Icons.Default.Tab,
+                    title = stringResource(R.string.home_menu_tabs),
+                    badge = tabCount.takeIf { it > 0 }?.toString(),
+                    onClick = { run(onTabs) }
+                )
+                HomeMenuRow(
+                    icon = Icons.Default.History,
+                    title = stringResource(R.string.home_menu_history),
+                    onClick = { run(onHistory) }
+                )
+                HomeMenuRow(
+                    icon = Icons.Default.Settings,
+                    title = stringResource(R.string.home_menu_settings),
+                    onClick = { run(onSettings) }
+                )
+            }
         }
     }
 }
@@ -2439,10 +2493,24 @@ private fun HomeScreen(settings: BrowserSettings, searchHistory: List<String>, o
                         }
                     }
                 }
-                FilledTonalButton(onClick = { showQuickSiteDialog = true }, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) {
-                    AppIcon(appAddIcon(), null, Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(stringResource(R.string.s061))
+                if (LocalCouiStyle.current) {
+                    AppButton(
+                        onClick = { showQuickSiteDialog = true },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                    ) {
+                        AppIcon(appAddIcon(), null, Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(stringResource(R.string.s061))
+                    }
+                } else {
+                    FilledTonalButton(onClick = { showQuickSiteDialog = true }, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) {
+                        AppIcon(appAddIcon(), null, Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(stringResource(R.string.s061))
+                    }
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -3543,6 +3611,24 @@ private fun RecommendationDownloadDialog(
  */
 @Composable
 private fun AppRecommendationEntry(vibrant: Boolean, onClick: () -> Unit) {
+    if (LocalCouiStyle.current) {
+        val scheme = CouiTheme.colorScheme
+        CouiCard(modifier = Modifier.fillMaxWidth()) {
+            CouiCardListGroup {
+                item {
+                    CouiArrowPreference(
+                        title = stringResource(R.string.s062),
+                        summary = stringResource(R.string.s081),
+                        onClick = onClick,
+                        startAction = {
+                            AppIcon(Icons.Rounded.Apps, null, tint = scheme.primary, modifier = Modifier.size(24.dp))
+                        }
+                    )
+                }
+            }
+        }
+        return
+    }
     val shape = MaterialTheme.shapes.extraLarge
     Card(
         onClick = onClick,
@@ -3598,7 +3684,7 @@ private fun ShieldBadge(
         SecurityScanner.RiskLevel.DANGEROUS -> assessment.reason(context).ifBlank { context.getString(R.string.risk_dangerous) }
     }
     // compact 时一并缩交互区：IconButton 默认最小 48dp，在 48dp 容器里会顶满甚至溢出
-    AppIconButton(onClick = onClick, modifier = Modifier.size(if (compact) 36.dp else 40.dp)) {
+    AppIconButton(onClick = onClick, modifier = Modifier.size(if (compact) 36.dp else 40.dp), material = false) {
         AppIcon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(if (compact) 20.dp else 22.dp))
     }
 }
@@ -3717,6 +3803,39 @@ private fun AddressInput(
     // 强调色：无痕页传入专属紫，其余页面为 null（跟随主题主色）
     accentColor: Color? = null
 ) {
+    if (LocalCouiStyle.current) {
+        val interactionSource = remember { MutableInteractionSource() }
+        val focused by interactionSource.collectIsFocusedAsState()
+        LaunchedEffect(focused) {
+            onFocusChange(focused)
+            onSearchFocusChange(focused)
+        }
+        Column(modifier.fillMaxWidth()) {
+            CouiSearchBar(
+                inputField = {
+                    CouiInputField(
+                        query = value,
+                        onQueryChange = onValueChange,
+                        onSearch = { if (value.isNotBlank()) onSubmit() },
+                        expanded = false,
+                        onExpandedChange = {},
+                        modifier = Modifier.fillMaxWidth(),
+                        label = stringResource(R.string.s091),
+                        leadingIcon = if (security != null) {
+                            { ShieldBadge(assessment = security, onClick = onSecurityClick, compact = true) }
+                        } else null,
+                        interactionSource = interactionSource
+                    )
+                },
+                onExpandedChange = {},
+                expanded = false,
+                insideMargin = DpSize(0.dp, 0.dp),
+                modifier = Modifier.fillMaxWidth(),
+                content = {}
+            )
+        }
+        return
+    }
     var focused by remember { mutableStateOf(false) }
     // 交互源只为了在点击输入框内部时不把这次点击当成「点外面」
     val interactionSource = remember { MutableInteractionSource() }
@@ -3928,29 +4047,52 @@ private fun BookmarkGrid(sites: List<QuickSite>, vibrant: Boolean, onOpen: (Stri
     // 书签数量本就很少，无需懒加载。
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (sites.isEmpty()) {
-            // 空态：给一张虚线感的提示卡，而不是一行灰字，避免首页下半部分显得残缺
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.surfaceContainerLow
-            ) {
-                Column(
-                    Modifier.fillMaxWidth().padding(vertical = 22.dp, horizontal = 16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+            // 空态：给一张提示卡，而不是一行灰字，避免首页下半部分显得残缺
+            if (LocalCouiStyle.current) {
+                CouiCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(vertical = 22.dp, horizontal = 16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        AppIcon(
+                            Icons.Rounded.Bookmarks,
+                            null,
+                            tint = CouiTheme.colorScheme.primary.copy(alpha = 0.7f),
+                            modifier = Modifier.size(28.dp)
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            stringResource(R.string.s095),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = CouiTheme.colorScheme.labelSecondary,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            } else {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow
                 ) {
-                    AppIcon(
-                        Icons.Rounded.Bookmarks,
-                        null,
-                        tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
-                        modifier = Modifier.size(28.dp)
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        stringResource(R.string.s095),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
-                    )
+                    Column(
+                        Modifier.fillMaxWidth().padding(vertical = 22.dp, horizontal = 16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        AppIcon(
+                            Icons.Rounded.Bookmarks,
+                            null,
+                            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
+                            modifier = Modifier.size(28.dp)
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            stringResource(R.string.s095),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 }
             }
         } else {
@@ -3984,6 +4126,56 @@ private fun BookmarkCard(site: QuickSite, onOpen: (String) -> Unit, onEdit: (Qui
     val (badgeBg, badgeFg) = cardIconColors(vibrant, colorIndex)
     val scheme = MaterialTheme.colorScheme
     val cardBrush = expressiveCardBrush()
+    if (LocalCouiStyle.current) {
+        val couiColors = CouiTheme.colorScheme
+        Box(modifier) {
+            CouiCard(
+                modifier = Modifier.fillMaxWidth().height(72.dp),
+                insideMargin = PaddingValues(horizontal = 12.dp, vertical = 9.dp),
+                onClick = { onOpen(site.url) },
+                onLongPress = { menuExpanded = true }
+            ) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier.size(32.dp).clip(CircleShape).background(couiColors.primary.copy(alpha = 0.16f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(site.icon.take(1), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = couiColors.primary)
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(site.title, maxLines = 1, style = MaterialTheme.typography.titleSmall, color = couiColors.labelPrimary)
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            Uri.parse(site.url).host?.removePrefix("www.") ?: site.url,
+                            maxLines = 1,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = couiColors.labelSecondary
+                        )
+                    }
+                }
+            }
+            CouiOverlayListPopup(show = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                CouiListPopupColumn {
+                    CouiDropdownImpl(
+                        text = stringResource(R.string.s096),
+                        optionSize = 2,
+                        isSelected = false,
+                        index = 0,
+                        onSelectedIndexChange = { menuExpanded = false; onEdit(site) }
+                    )
+                    CouiDropdownImpl(
+                        text = stringResource(R.string.s097),
+                        optionSize = 2,
+                        isSelected = false,
+                        index = 1,
+                        onSelectedIndexChange = { menuExpanded = false; onDelete(site) }
+                    )
+                }
+            }
+        }
+        return
+    }
     Box(modifier) {
         Card(
             modifier = Modifier.fillMaxWidth().height(72.dp),
@@ -4111,6 +4303,49 @@ private fun BookmarksScreen(settings: BrowserSettings, setQuickSites: (String) -
 @Composable
 private fun BookmarkManageRow(site: QuickSite, onEdit: () -> Unit, onDelete: () -> Unit) {
     var menuExpanded by remember { mutableStateOf(false) }
+    if (LocalCouiStyle.current) {
+        val scheme = CouiTheme.colorScheme
+        Box {
+            CouiPreferenceCard {
+                CouiBasicComponent(
+                    title = site.title,
+                    summary = site.url,
+                    startAction = {
+                        Box(
+                            Modifier.size(32.dp).clip(CircleShape).background(scheme.primary.copy(alpha = 0.16f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(site.icon, style = MaterialTheme.typography.titleSmall, color = scheme.primary)
+                        }
+                    },
+                    endActions = {
+                        AppIconButton(onClick = { menuExpanded = true }, material = false) {
+                            AppIcon(appMoreIcon(), stringResource(R.string.s115))
+                        }
+                    }
+                )
+            }
+            CouiOverlayListPopup(show = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                CouiListPopupColumn {
+                    CouiDropdownImpl(
+                        text = stringResource(R.string.s096),
+                        optionSize = 2,
+                        isSelected = false,
+                        index = 0,
+                        onSelectedIndexChange = { menuExpanded = false; onEdit() }
+                    )
+                    CouiDropdownImpl(
+                        text = stringResource(R.string.s097),
+                        optionSize = 2,
+                        isSelected = false,
+                        index = 1,
+                        onSelectedIndexChange = { menuExpanded = false; onDelete() }
+                    )
+                }
+            }
+        }
+        return
+    }
     Box {
         ListItem(
             headlineContent = { Text(site.title, maxLines = 1) },
@@ -4734,7 +4969,7 @@ private fun BrowserScreen(
                     )
                     // 工具栏全部收进这个入口：底部不再常驻一排按钮，
                     // 网页可视高度整块让出来，操作集中在一个面板里
-                    AppIconButton(onClick = { showToolbox = true }) {
+                    AppIconButton(onClick = { showToolbox = true }, material = false) {
                         AppIcon(appMoreIcon(), stringResource(R.string.toolbox_title))
                     }
                 }
@@ -5060,47 +5295,100 @@ private fun TabOverview(viewModel: BrowserViewModel, incognitoOnly: Boolean, inc
         },
         // 右下角新建标签：先弹窗让用户选普通还是无痕，选完直接回首页
         floatingActionButton = {
-            FloatingActionButton(onClick = { showNewTabDialog = true }) {
-                AppIcon(appAddIcon(), stringResource(R.string.s113))
+            if (LocalCouiStyle.current) {
+                CouiFloatingActionButton(onClick = { showNewTabDialog = true }) {
+                    AppIcon(appAddIcon(), stringResource(R.string.s113))
+                }
+            } else {
+                FloatingActionButton(onClick = { showNewTabDialog = true }) {
+                    AppIcon(appAddIcon(), stringResource(R.string.s113))
+                }
             }
         }
     ) { padding ->
+        val coui = LocalCouiStyle.current
         LazyColumn(
             Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)
                 // 底部留出悬浮按钮的高度，避免最后一项被遮住
                 .padding(top = 16.dp, bottom = 88.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            item { Row { AssistChip(onClick = { onIncognitoOnlyChange(false) }, label = { Text(stringResource(R.string.s123)) }, leadingIcon = { if (!incognitoOnly) AppIcon(Icons.Default.Check, null) }); Spacer(Modifier.width(8.dp)); AssistChip(onClick = { onIncognitoOnlyChange(true) }, label = { Text(stringResource(R.string.s124)) }, leadingIcon = { if (incognitoOnly) AppIcon(Icons.Default.Check, null) }) } }
+            item {
+                Row {
+                    if (coui) {
+                        CouiChip(
+                            selected = !incognitoOnly,
+                            onClick = { onIncognitoOnlyChange(false) },
+                            label = stringResource(R.string.s123)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        CouiChip(
+                            selected = incognitoOnly,
+                            onClick = { onIncognitoOnlyChange(true) },
+                            label = stringResource(R.string.s124)
+                        )
+                    } else {
+                        AssistChip(onClick = { onIncognitoOnlyChange(false) }, label = { Text(stringResource(R.string.s123)) }, leadingIcon = { if (!incognitoOnly) AppIcon(Icons.Default.Check, null) })
+                        Spacer(Modifier.width(8.dp))
+                        AssistChip(onClick = { onIncognitoOnlyChange(true) }, label = { Text(stringResource(R.string.s124)) }, leadingIcon = { if (incognitoOnly) AppIcon(Icons.Default.Check, null) })
+                    }
+                }
+            }
             if (displayedTabs.isEmpty()) item {
                 // 空态：给出图标与说明，而不是一行灰字，避免看起来像加载失败
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.large,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow
-                ) {
-                    Column(
-                        Modifier.fillMaxWidth().padding(vertical = 28.dp, horizontal = 16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                if (coui) {
+                    CouiEmptyState(
+                        title = stringResource(if (incognitoOnly) R.string.s135 else R.string.s136),
+                        modifier = Modifier.fillMaxWidth().padding(top = 48.dp)
+                    )
+                } else {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.large,
+                        color = MaterialTheme.colorScheme.surfaceContainerLow
                     ) {
-                        AppIcon(
-                            Icons.Default.Tab,
-                            null,
-                            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
-                            modifier = Modifier.size(28.dp)
-                        )
-                        Spacer(Modifier.height(10.dp))
-                        Text(
-                            stringResource(if (incognitoOnly) R.string.s135 else R.string.s136),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center
-                        )
+                        Column(
+                            Modifier.fillMaxWidth().padding(vertical = 28.dp, horizontal = 16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            AppIcon(
+                                Icons.Default.Tab,
+                                null,
+                                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
+                                modifier = Modifier.size(28.dp)
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            Text(
+                                stringResource(if (incognitoOnly) R.string.s135 else R.string.s136),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center
+                            )
+                        }
                     }
                 }
             }
             items(displayedTabs, key = { it.id }) { tab ->
-                ElevatedCard(onClick = { onSelectTab(tab.id) }, modifier = Modifier.fillMaxWidth()) {
+                val closeTab: () -> Unit = {
+                    // 普通模式的最后一个标签不关空：清空网页后补一个空白标签，
+                    // 回到新标签页。直接关掉会让浏览页停在「有地址栏、没内容」的白页，
+                    // 而用户要的是「回到新标签页」。
+                    val lastNormalTab = !incognitoOnly && viewModel.tabs.value.count { !it.incognito } == 1
+                    viewModel.close(tab.id)
+                    if (lastNormalTab) {
+                        viewModel.newTab()
+                        onBackToHome()
+                    } else if (viewModel.tabs.value.isEmpty()) {
+                        // 无痕：最后一个标签关掉后退出无痕并清 Cookie/缓存，不能落到普通标签页
+                        if (incognitoOnly) onExitIncognito() else onBackToHome()
+                    } else if (incognitoOnly && viewModel.tabs.value.none { it.incognito }) {
+                        onExitIncognito()
+                    } else if (!incognitoOnly && viewModel.tabs.value.none { !it.incognito }) {
+                        // 普通标签已关完、只剩无痕标签：停在空的普通标签页没有意义
+                        onBackToHome()
+                    }
+                }
+                val tabContent: @Composable () -> Unit = {
                     Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Surface(Modifier.size(52.dp), color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.medium) {
                             Box(contentAlignment = Alignment.Center) { AppIcon(Icons.Default.Language, null) }
@@ -5110,25 +5398,20 @@ private fun TabOverview(viewModel: BrowserViewModel, incognitoOnly: Boolean, inc
                             Text(tab.title.ifBlank { stringResource(R.string.s107) }, maxLines = 1)
                             Text(tab.url.ifEmpty { stringResource(R.string.s107) }, maxLines = 1, style = MaterialTheme.typography.bodySmall)
                         }
-                        AppIconButton(onClick = {
-                            // 普通模式的最后一个标签不关空：清空网页后补一个空白标签，
-                            // 回到新标签页。直接关掉会让浏览页停在「有地址栏、没内容」的白页，
-                            // 而用户要的是「回到新标签页」。
-                            val lastNormalTab = !incognitoOnly && viewModel.tabs.value.count { !it.incognito } == 1
-                            viewModel.close(tab.id)
-                            if (lastNormalTab) {
-                                viewModel.newTab()
-                                onBackToHome()
-                            } else if (viewModel.tabs.value.isEmpty()) {
-                                // 无痕：最后一个标签关掉后退出无痕并清 Cookie/缓存，不能落到普通标签页
-                                if (incognitoOnly) onExitIncognito() else onBackToHome()
-                            } else if (incognitoOnly && viewModel.tabs.value.none { it.incognito }) {
-                                onExitIncognito()
-                            } else if (!incognitoOnly && viewModel.tabs.value.none { !it.incognito }) {
-                                // 普通标签已关完、只剩无痕标签：停在空的普通标签页没有意义
-                                onBackToHome()
-                            }
-                        }) { AppIcon(appCloseIcon(), stringResource(R.string.s079)) }
+                        AppIconButton(onClick = closeTab, material = false) {
+                            AppIcon(appCloseIcon(), stringResource(R.string.s079))
+                        }
+                    }
+                }
+                if (coui) {
+                    CouiCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        insideMargin = PaddingValues(0.dp),
+                        onClick = { onSelectTab(tab.id) }
+                    ) { tabContent() }
+                } else {
+                    ElevatedCard(onClick = { onSelectTab(tab.id) }, modifier = Modifier.fillMaxWidth()) {
+                        tabContent()
                     }
                 }
             }
@@ -6304,12 +6587,21 @@ private fun CouiSettingsScreen(
     val searchState = rememberTopAppBarSearchState(active = searching)
     val pageListState = rememberLazyListState()
     val colors = CouiTheme.colorScheme
+    val collapsed by remember {
+        androidx.compose.runtime.derivedStateOf {
+            pageListState.firstVisibleItemIndex > 0 || pageListState.firstVisibleItemScrollOffset > 96
+        }
+    }
     AppScaffold(
         topBar = {
             val backdrop = LocalCouiBackdrop.current
             val scrollBehavior = LocalCouiScrollBehavior.current
-            val glow: (@Composable BoxScope.() -> Unit)? = if (backdrop != null) {
-                {
+            Box(
+                Modifier.fillMaxWidth()
+                    .animateContentSize()
+                    .background(if (backdrop != null) Color.Transparent else colors.backgroundWithCard)
+            ) {
+                if (backdrop != null) {
                     TopAppBarGlow(
                         backdrop = backdrop,
                         scrollOffsetPx = { scrollBehavior?.state?.glowScrollOffsetPx ?: 0f },
@@ -6318,37 +6610,70 @@ private fun CouiSettingsScreen(
                         enabled = true
                     )
                 }
-            } else null
-            CouiTopAppBar(
-                title = stringResource(R.string.s059),
-                color = if (glow != null) Color.Transparent else colors.backgroundWithCard,
-                scrollBehavior = scrollBehavior,
-                expandedHeight = 116.dp,
-                largeTitleFontSize = 40.sp,
-                titlePadding = 24.dp,
-                largeTitleBottomMargin = 18.dp,
-                fadeLargeTitleOnCollapse = true,
-                searchState = searchState,
-                glow = glow,
-                navigationIcon = {
-                    AppIconButton(onClick = onBack) {
-                        AppIcon(appBackIcon(), stringResource(R.string.s063))
+                Column(Modifier.fillMaxWidth().statusBarsPadding()) {
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .padding(start = 4.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        androidx.compose.animation.AnimatedVisibility(visible = !searching) {
+                            AppIconButton(onClick = onBack) {
+                                AppIcon(appBackIcon(), stringResource(R.string.s063))
+                            }
+                        }
+                        Column(Modifier.weight(1f)) {
+                            androidx.compose.animation.AnimatedVisibility(
+                                visible = !collapsed && !searching,
+                                enter = fadeIn() + expandVertically(),
+                                exit = fadeOut() + shrinkVertically()
+                            ) {
+                                Text(
+                                    stringResource(R.string.s059),
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colors.labelPrimary,
+                                    modifier = Modifier.padding(start = 8.dp, top = 8.dp, bottom = 4.dp)
+                                )
+                            }
+                            CouiSearchBar(
+                                inputField = {
+                                    CouiInputField(
+                                        query = searchQuery,
+                                        onQueryChange = onSearchQueryChange,
+                                        onSearch = {},
+                                        expanded = searching,
+                                        onExpandedChange = {
+                                            searching = it
+                                            if (!it) onSearchQueryChange("")
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        label = stringResource(R.string.s302)
+                                    )
+                                },
+                                onExpandedChange = {
+                                    searching = it
+                                    if (!it) onSearchQueryChange("")
+                                },
+                                expanded = searching,
+                                insideMargin = DpSize(if (searching) 16.dp else 0.dp, 0.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                                outsideEndAction = if (searching) {
+                                    {
+                                        CouiCancelButton(
+                                            onClick = {
+                                                searching = false
+                                                onSearchQueryChange("")
+                                            },
+                                            text = stringResource(R.string.s071)
+                                        )
+                                    }
+                                } else null,
+                                content = {}
+                            )
+                        }
                     }
-                },
-                bottomContent = {
-                    CouiTopAppBarSearchBar(
-                        query = searchQuery,
-                        onQueryChange = onSearchQueryChange,
-                        expanded = searching,
-                        onExpandedChange = {
-                            searching = it
-                            if (!it) onSearchQueryChange("")
-                        },
-                        cancelText = stringResource(R.string.s071),
-                        label = stringResource(R.string.s302)
-                    )
                 }
-            )
+            }
         }
     ) { padding ->
         Box(Modifier.fillMaxSize()) {
@@ -6542,7 +6867,7 @@ private fun SettingsEntryWithPainter(
                 summary = subtitle,
                 onClick = onClick,
                 enabled = enabled,
-                startAction = { AppIcon(painterResource(painterRes), null) }
+                startAction = { AppIcon(painterResource(painterRes), null, modifier = Modifier.size(24.dp)) }
             )
         }
         return
@@ -6705,59 +7030,80 @@ private fun AppDialog(
     val iconContainer = if (destructive) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer
     val iconTint = if (destructive) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer
     if (LocalCouiStyle.current) {
+        val couiColors = CouiTheme.colorScheme
         CouiOverlayDialog(
             show = true,
             onDismissRequest = onDismissRequest,
             customContent = {
-                Column(
-                    Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Surface(
-                            modifier = Modifier.size(44.dp),
-                            color = iconContainer,
-                            shape = MaterialTheme.shapes.medium
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                AppIcon(icon, null, tint = iconTint, modifier = Modifier.size(22.dp))
-                            }
-                        }
-                        if (title != null) {
-                            Spacer(Modifier.width(14.dp))
-                            CompositionLocalProvider(
-                                LocalTextStyle provides MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
-                            ) {
-                                Box(Modifier.weight(1f)) { title() }
-                            }
-                        }
-                    }
-                    if (text != null) {
-                        Surface(
-                            modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
-                            shape = MaterialTheme.shapes.large,
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh
-                        ) {
-                            CompositionLocalProvider(LocalTextStyle provides MaterialTheme.typography.bodyMedium) {
-                                Box(
-                                    Modifier.fillMaxWidth()
-                                        .heightIn(max = 320.dp)
-                                        .verticalScroll(rememberScrollState())
-                                        .padding(14.dp)
-                                ) { text() }
-                            }
-                        }
-                    }
-                    Row(
-                        Modifier.fillMaxWidth().padding(top = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                CompositionLocalProvider(LocalContentColor provides couiColors.labelPrimary) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        if (dismissButton != null) {
-                            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { dismissButton(onDismissRequest) }
-                            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { confirmButton() }
-                        } else {
-                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { confirmButton() }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Surface(
+                                modifier = Modifier.size(44.dp),
+                                color = iconContainer,
+                                shape = MaterialTheme.shapes.medium
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    AppIcon(icon, null, tint = iconTint, modifier = Modifier.size(22.dp))
+                                }
+                            }
+                            if (title != null) {
+                                Spacer(Modifier.width(14.dp))
+                                CompositionLocalProvider(
+                                    LocalTextStyle provides MaterialTheme.typography.titleMedium.copy(
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = couiColors.labelPrimary
+                                    )
+                                ) {
+                                    Box(Modifier.weight(1f)) { title() }
+                                }
+                            }
+                        }
+                        if (text != null) {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+                                shape = MaterialTheme.shapes.large,
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                contentColor = couiColors.labelPrimary
+                            ) {
+                                CompositionLocalProvider(
+                                    LocalTextStyle provides MaterialTheme.typography.bodyMedium.copy(color = couiColors.labelPrimary)
+                                ) {
+                                    Box(
+                                        Modifier.fillMaxWidth()
+                                            .heightIn(max = 320.dp)
+                                            .verticalScroll(rememberScrollState())
+                                            .padding(14.dp)
+                                    ) { text() }
+                                }
+                            }
+                        }
+                        Row(
+                            Modifier.fillMaxWidth().padding(top = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (dismissButton != null) {
+                                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                                    CompositionLocalProvider(LocalCouiDialogActionStyle provides CouiDialogActionStyle.Secondary) {
+                                        dismissButton(onDismissRequest)
+                                    }
+                                }
+                                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                                    CompositionLocalProvider(LocalCouiDialogActionStyle provides CouiDialogActionStyle.Primary) {
+                                        confirmButton()
+                                    }
+                                }
+                            } else {
+                                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                    CompositionLocalProvider(LocalCouiDialogActionStyle provides CouiDialogActionStyle.Primary) {
+                                        confirmButton()
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -7001,11 +7347,16 @@ private fun FormSheet(
             summary = subtitle,
             onDismissRequest = onDismiss,
             customContent = {
-                Column(
-                    Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    content = content
-                )
+                CompositionLocalProvider(LocalContentColor provides CouiTheme.colorScheme.labelPrimary) {
+                    Column(
+                        Modifier.fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp)
+                            .padding(top = 8.dp, bottom = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        content = content
+                    )
+                }
             },
             content = {
                 CouiDialogButtonBar(
@@ -7153,20 +7504,53 @@ private fun SearchEngineScreen(
     val customEngines = remember(settings.customSearchEngines) { decodeCustomSearchEngines(settings.customSearchEngines) }
     var showAddDialog by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<CustomSearchEngine?>(null) }
+    val coui = LocalCouiStyle.current
 
     SelectionScreen(stringResource(R.string.s213), onBack, actions = {
         AppIconButton(onClick = { showAddDialog = true }) { AppIcon(appAddIcon(), stringResource(R.string.s321)) }
     }) {
-        // 内置引擎：卡片式列表。整张卡片可点，选中态用主色容器 + 勾标记，
-        // 比原先的纯文字行更容易一眼看出当前用的是哪个
-        items(engines, key = { it.first }) { engine ->
-            SearchEngineCard(
-                title = engine.second,
-                iconRes = engine.third,
-                selected = settings.searchEngine == engine.first,
-                onClick = { onSelect(engine.first) },
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
-            )
+        // 内置引擎：COUI 使用官方 Card + CardListGroup 分组行；MD3 保持独立卡片
+        if (coui) {
+            item {
+                CouiCard(
+                    modifier = Modifier.fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .padding(bottom = 16.dp)
+                ) {
+                    CouiCardListGroup {
+                        engines.forEach { engine ->
+                            item {
+                                CouiBasicComponent(
+                                    title = engine.second,
+                                    selected = settings.searchEngine == engine.first,
+                                    onClick = { onSelect(engine.first) },
+                                    startAction = {
+                                        AppIcon(
+                                            painterResource(engine.third),
+                                            null,
+                                            tint = Color.Unspecified,
+                                            modifier = Modifier.size(24.dp)
+                                        )
+                                    },
+                                    endIcon = if (settings.searchEngine == engine.first) {
+                                        { AppIcon(Icons.Default.Check, null, tint = CouiTheme.colorScheme.primary) }
+                                    } else null
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            items(engines, key = { it.first }) { engine ->
+                SearchEngineCard(
+                    title = engine.second,
+                    iconRes = engine.third,
+                    selected = settings.searchEngine == engine.first,
+                    onClick = { onSelect(engine.first) },
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                )
+            }
         }
         item { SectionHeader(stringResource(R.string.s037)) }
         if (customEngines.isEmpty()) {
@@ -7250,9 +7634,16 @@ private fun SearchEngineCard(
                         title = title,
                         selected = selected,
                         onClick = onClick,
-                        startAction = { AppIcon(painterResource(iconRes), null, tint = Color.Unspecified) },
+                        startAction = {
+                            AppIcon(
+                                painterResource(iconRes),
+                                null,
+                                tint = Color.Unspecified,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        },
                         endIcon = if (selected) {
-                            { AppIcon(Icons.Default.Check, null) }
+                            { AppIcon(Icons.Default.Check, null, tint = CouiTheme.colorScheme.primary) }
                         } else null
                     )
                 }
@@ -10096,7 +10487,7 @@ private fun SettingsInfoCard(
             CouiBasicComponent(
                 title = title,
                 summary = subtitle,
-                startAction = { AppIcon(icon, null) }
+                startAction = { AppIcon(icon, null, tint = CouiTheme.colorScheme.primary, modifier = Modifier.size(24.dp)) }
             )
         }
         return
@@ -10163,7 +10554,7 @@ private fun SettingsNavCard(
                 title = title,
                 summary = subtitle,
                 onClick = onClick,
-                startAction = { AppIcon(icon, null) }
+                startAction = { AppIcon(icon, null, tint = CouiTheme.colorScheme.primary, modifier = Modifier.size(24.dp)) }
             )
         }
         return
@@ -10233,7 +10624,7 @@ private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onCheck
                 title = title,
                 summary = subtitle,
                 startAction = if (leading != null) {
-                    { AppIcon(leading, null) }
+                    { AppIcon(leading, null, tint = CouiTheme.colorScheme.primary, modifier = Modifier.size(24.dp)) }
                 } else null
             )
         }
@@ -11440,6 +11831,19 @@ private fun ChannelCard(
     tintContent: androidx.compose.ui.graphics.Color,
     onClick: () -> Unit
 ) {
+    if (LocalCouiStyle.current) {
+        CouiPreferenceCard {
+            CouiArrowPreference(
+                title = title,
+                summary = subtitle,
+                onClick = onClick,
+                startAction = {
+                    AppIcon(icon, null, tint = CouiTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+                }
+            )
+        }
+        return
+    }
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),

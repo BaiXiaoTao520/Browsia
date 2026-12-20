@@ -56,6 +56,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.zex.zexbrowse.R
+import io.github.suqi8.coui.kmp.overlay.OverlayDialog as CouiOverlayDialog
+import io.github.suqi8.coui.kmp.layout.DialogButtonBar as CouiDialogButtonBar
+import io.github.suqi8.coui.kmp.layout.DialogButtonBarAction as CouiDialogButtonBarAction
+import io.github.suqi8.coui.kmp.theme.COUITheme as CouiTheme
 
 /**
  * 当前是否处于「缤纷色彩」主题。
@@ -353,6 +357,63 @@ internal fun CustomColorDialog(
     // 用户手动编辑 HEX 时不要被色板反向覆盖
     var editingHex by remember { mutableStateOf(false) }
     val parsed = parseColorOrNull(hex)
+
+    if (LocalCouiStyle.current) {
+        CouiOverlayDialog(
+            show = true,
+            title = stringResource(R.string.color_custom_title),
+            onDismissRequest = onDismiss,
+            customContent = {
+                Column(
+                    Modifier.fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp)
+                        .padding(top = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        stringResource(R.string.color_custom_pick),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Medium,
+                        color = CouiTheme.colorScheme.labelPrimary
+                    )
+                    ColorPickerPanel(color = current) { picked ->
+                        current = picked
+                        if (!editingHex) hex = picked.toHexString()
+                    }
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(40.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(current)
+                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(8.dp))
+                    )
+                    AppTextField(
+                        value = hex,
+                        onValueChange = { editingHex = true; hex = it; parseColorOrNull(it)?.let { c -> current = c } },
+                        label = stringResource(R.string.color_custom_hex_label),
+                        singleLine = true,
+                        isError = parsed == null,
+                        supportingText = if (parsed == null) stringResource(R.string.color_custom_invalid) else stringResource(R.string.color_custom_preview),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            content = {
+                CouiDialogButtonBar(
+                    negative = CouiDialogButtonBarAction(text = stringResource(R.string.s071), onClick = onDismiss),
+                    positive = CouiDialogButtonBarAction(
+                        text = stringResource(R.string.common_confirm),
+                        enabled = parsed != null,
+                        recommended = true,
+                        onClick = { onConfirm((parsed ?: defaultCustomSeed).toHexString()) }
+                    )
+                )
+            }
+        )
+        return
+    }
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
