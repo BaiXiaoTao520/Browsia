@@ -1429,7 +1429,7 @@ fun ZeviApp(incomingUrl: String? = null, incomingUrlSeq: Long = 0L, onIncomingUr
     }
     val baseColorScheme = resolveColorScheme(settings, useDarkTheme, context)
     val couiStyle = settings.themeStyle.equals("coui", ignoreCase = true)
-    val colorScheme = if (couiStyle) couiColorScheme(useDarkTheme, baseColorScheme.primary) else baseColorScheme
+    val colorScheme = if (couiStyle) couiColorScheme(useDarkTheme, baseColorScheme) else baseColorScheme
 
     // 无痕浏览态：无痕首页整页深紫，无痕标签浏览页也属于无痕环境。
     // 状态栏与工具栏必须跟着变，否则用户只能从地址栏一圈紫光分辨，太弱。

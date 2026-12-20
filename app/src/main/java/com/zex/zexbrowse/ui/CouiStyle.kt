@@ -9,6 +9,7 @@ package com.zex.zexbrowse.ui
 import android.util.LruCache
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -20,10 +21,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.progressSemantics
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.WavyProgressIndicatorDefaults
@@ -236,11 +239,12 @@ object CouiCapsuleShape : Shape {
  * 表面、文字、背景与错误色取 COUI 官方预设（CouiPresets / CouiDialogDefaults）；
  * 强调色沿用当前颜色主题的 primary，对应官方文档 CouiMaterial3Style(useHctColors = false) 的映射。
  */
-fun couiColorScheme(dark: Boolean, accent: Color): androidx.compose.material3.ColorScheme =
-    if (dark) {
+fun couiColorScheme(dark: Boolean, baseColorScheme: ColorScheme): ColorScheme {
+    val accent = baseColorScheme.primary
+    return if (dark) {
         darkColorScheme(
             primary = accent,
-            onPrimary = Color.White,
+            onPrimary = baseColorScheme.onPrimary,
             primaryContainer = lerp(Color.Black, accent, 0.35f),
             onPrimaryContainer = lerp(Color.White, accent, 0.72f),
             secondary = Color(0xFFB3B3B3),
@@ -316,6 +320,7 @@ fun couiColorScheme(dark: Boolean, accent: Color): androidx.compose.material3.Co
             surfaceContainerHighest = Color(0xFFF0F1F2)
         )
     }
+}
 
 /** COUI 页面卡片圆角 24dp、弹窗 45dp，权重 3（官方 CouiPageDefaults / CouiDialogDefaults） */
 fun couiShapes(): Shapes = Shapes(
@@ -411,7 +416,7 @@ fun AppLoadingBar(
         animationSpec = infiniteRepeatable(tween(1100, easing = LinearEasing)),
         label = "couiLoadingShift"
     )
-    Canvas(modifier.height(4.dp).clip(CouiCapsuleShape)) {
+    Canvas(modifier.progressSemantics().height(4.dp).clip(CouiCapsuleShape)) {
         val h = size.height
         val r = CornerRadius(h / 2f)
         drawRoundRect(color = track, cornerRadius = r)
@@ -428,14 +433,18 @@ fun AppProgressBar(
     modifier: Modifier = Modifier,
     color: Color? = null
 ) {
+    val clampedProgress = progress.coerceIn(0f, 1f)
     val animated by animateFloatAsState(
-        targetValue = progress.coerceIn(0f, 1f),
+        targetValue = clampedProgress,
         animationSpec = tween(180),
         label = "couiProgress"
     )
     val fill = color ?: MaterialTheme.colorScheme.primary
     val track = if (color != null) color.copy(alpha = 0.24f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
-    Canvas(modifier.height(4.dp).clip(CouiCapsuleShape)) {
+    Canvas(
+        modifier.progressSemantics(if (clampedProgress.isNaN()) 0f else clampedProgress)
+            .height(4.dp).clip(CouiCapsuleShape)
+    ) {
         val r = CornerRadius(size.height / 2f)
         drawRoundRect(color = track, cornerRadius = r)
         val w = size.width * animated
