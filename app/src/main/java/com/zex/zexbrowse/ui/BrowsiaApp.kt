@@ -607,7 +607,7 @@ private fun IncognitoHomeScreen(
 
             Spacer(Modifier.height(20.dp))
 
-            Button(
+            AppButton(
                 onClick = onExit,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 colors = ButtonDefaults.buttonColors(
@@ -713,13 +713,13 @@ private fun ComplianceConfirmView(
             Spacer(Modifier.height(24.dp))
             // 两个出口：默认安全项（返回首页）为主按钮，继续访问为次要按钮，
             // 避免误触；两个都做成明确可点的按钮而非容易误点的大片区域
-            Button(onClick = onBackHome, modifier = Modifier.fillMaxWidth()) {
+            AppButton(onClick = onBackHome, modifier = Modifier.fillMaxWidth()) {
                 AppIcon(appBackIcon(), null)
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.compliance_back_home))
             }
             Spacer(Modifier.height(10.dp))
-            OutlinedButton(onClick = onContinue, modifier = Modifier.fillMaxWidth()) {
+            AppOutlinedButton(onClick = onContinue, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.compliance_continue))
             }
         }
@@ -782,7 +782,7 @@ private fun FakeSiteBlockedView(
             )
             Spacer(Modifier.height(24.dp))
             // 只给一个出口：不提供继续访问
-            Button(onClick = onBackHome, modifier = Modifier.fillMaxWidth()) {
+            AppButton(onClick = onBackHome, modifier = Modifier.fillMaxWidth()) {
                 AppIcon(appBackIcon(), null)
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.compliance_back_home))
@@ -924,14 +924,14 @@ private fun PageErrorView(
                 Spacer(Modifier.height(8.dp))
             }
             Spacer(Modifier.height(12.dp))
-            Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) {
+            AppButton(onClick = onRetry, modifier = Modifier.fillMaxWidth()) {
                 AppIcon(Icons.Default.Refresh, null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.s001))
             }
             Spacer(Modifier.height(10.dp))
             // 退出当前页：关掉这个标签并回首页，而不是只把错误页滑走留下一个空标签
-            OutlinedButton(onClick = onBackHome, modifier = Modifier.fillMaxWidth()) {
+            AppOutlinedButton(onClick = onBackHome, modifier = Modifier.fillMaxWidth()) {
                 AppIcon(appBackIcon(), null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.compliance_back_home))
@@ -1599,12 +1599,12 @@ fun BrowsiaApp(incomingUrl: String? = null, incomingUrlSeq: Long = 0L, onIncomin
                     icon = Icons.Rounded.Folder,
                     title = { Text(stringResource(R.string.s038)) },
                     text = { Text(stringResource(R.string.s039)) },
-                        confirmButton = { TextButton(onClick = {
+                        confirmButton = { AppTextButton(onClick = {
                             showFirstRunStorageHint = false
                             scope.launch { settingsStore.storageHintShown(true) }
                             externalDirPicker.launch(null)
                         }) { Text(stringResource(R.string.s040)) } },
-                    dismissButton = { dismiss -> TextButton(onClick = dismiss) { Text(stringResource(R.string.s041)) } }
+                    dismissButton = { dismiss -> AppTextButton(onClick = dismiss) { Text(stringResource(R.string.s041)) } }
                 )
             }
             // 首启引导第二弹：外部存储提示处理完（或无需提示）后询问是否设为默认浏览器
@@ -1620,12 +1620,12 @@ fun BrowsiaApp(incomingUrl: String? = null, incomingUrlSeq: Long = 0L, onIncomin
                     title = { Text(stringResource(R.string.s042)) },
                     text = { Text(stringResource(R.string.s043)) },
                     confirmButton = {
-                        Button(onClick = {
+                        AppButton(onClick = {
                             dismissDefaultBrowserPrompt()
                             requestDefaultBrowser()
                         }) { Text(stringResource(R.string.s044)) }
                     },
-                    dismissButton = { dismiss -> TextButton(onClick = dismiss) { Text(stringResource(R.string.s041)) } }
+                    dismissButton = { dismiss -> AppTextButton(onClick = dismiss) { Text(stringResource(R.string.s041)) } }
                 )
             }
             InstallProgressSheet(browserViewModel)
@@ -1652,9 +1652,9 @@ fun BrowsiaApp(incomingUrl: String? = null, incomingUrlSeq: Long = 0L, onIncomin
                     icon = Icons.Rounded.Mic,
                     title = { Text(stringResource(R.string.s045)) },
                     text = { Text(stringResource(R.string.s046, micSite)) },
-                    confirmButton = { TextButton(onClick = { finishMic(true, true) }) { Text(stringResource(R.string.s047)) } },
+                    confirmButton = { AppTextButton(onClick = { finishMic(true, true) }) { Text(stringResource(R.string.s047)) } },
                     // 拒绝会立刻回调并销毁面板，动画无从播放，保持原样
-                    dismissButton = { _ -> TextButton(onClick = { finishMic(false, true) }) { Text(stringResource(R.string.s048)) } }
+                    dismissButton = { _ -> AppTextButton(onClick = { finishMic(false, true) }) { Text(stringResource(R.string.s048)) } }
                 )
             }
         }
@@ -3283,10 +3283,10 @@ private fun RecommendationInfoDialog(
                 Modifier.fillMaxWidth().padding(top = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                OutlinedButton(onClick = animateDismiss, modifier = Modifier.weight(1f)) {
+                AppOutlinedButton(onClick = animateDismiss, modifier = Modifier.weight(1f)) {
                     Text(stringResource(R.string.s071))
                 }
-                Button(onClick = {
+                AppButton(onClick = {
                     if (isDismissing) return@Button
                     onDownload()
                 }, modifier = Modifier.weight(1f)) {
@@ -3363,10 +3363,10 @@ private fun BrowserNoticeDialog(
                 Modifier.fillMaxWidth().padding(top = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                OutlinedButton(onClick = animateDismiss, modifier = Modifier.weight(1f)) {
+                AppOutlinedButton(onClick = animateDismiss, modifier = Modifier.weight(1f)) {
                     Text(stringResource(R.string.s071))
                 }
-                Button(onClick = {
+                AppButton(onClick = {
                     if (isDismissing) return@Button
                     onOpen()
                 }, modifier = Modifier.weight(1f)) {
@@ -3487,10 +3487,10 @@ private fun RecommendationDownloadDialog(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 if (finished) {
-                    OutlinedButton(onClick = animateDismiss, modifier = Modifier.weight(1f)) {
+                    AppOutlinedButton(onClick = animateDismiss, modifier = Modifier.weight(1f)) {
                         Text(stringResource(R.string.btn_close))
                     }
-                    Button(onClick = {
+                    AppButton(onClick = {
                         if (isDismissing) return@Button
                         onInstall()
                     }, modifier = Modifier.weight(1f)) {
@@ -3499,14 +3499,14 @@ private fun RecommendationDownloadDialog(
                         Text(stringResource(R.string.s077))
                     }
                 } else {
-                    OutlinedButton(onClick = {
+                    AppOutlinedButton(onClick = {
                         if (isDismissing) return@OutlinedButton
                         isDismissing = true
                         onCancel()
                     }, modifier = Modifier.weight(1f)) {
                         Text(stringResource(R.string.s078))
                     }
-                    Button(onClick = {
+                    AppButton(onClick = {
                         if (isDismissing) return@Button
                         isDismissing = true
                         onDismiss()
@@ -3621,7 +3621,7 @@ private fun SecurityDetailDialog(
                 )
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.s087)) } }
+        confirmButton = { AppTextButton(onClick = onDismiss) { Text(stringResource(R.string.s087)) } }
     )
 }
 
@@ -3652,10 +3652,10 @@ private fun RiskySiteDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onBack) { Text(stringResource(R.string.s063)) }
+            AppTextButton(onClick = onBack) { Text(stringResource(R.string.s063)) }
         },
         dismissButton = { _ ->
-            TextButton(onClick = onProceed) { Text(stringResource(R.string.s090)) }
+            AppTextButton(onClick = onProceed) { Text(stringResource(R.string.s090)) }
         }
     )
 }
@@ -4050,7 +4050,7 @@ private fun BookmarksScreen(settings: BrowserSettings, setQuickSites: (String) -
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(stringResource(R.string.s100), style = MaterialTheme.typography.titleMedium)
                     Text(stringResource(R.string.s101), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Button(onClick = { showAddDialog = true }) { Text(stringResource(R.string.s099)) }
+                    AppButton(onClick = { showAddDialog = true }) { Text(stringResource(R.string.s099)) }
                 }
             }
         } else {
@@ -4188,7 +4188,7 @@ private fun NoTabPlaceholder(onBackHome: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(18.dp))
-            Button(onClick = onBackHome) { Text(stringResource(R.string.compliance_back_home)) }
+            AppButton(onClick = onBackHome) { Text(stringResource(R.string.compliance_back_home)) }
         }
     }
 }
@@ -4838,10 +4838,10 @@ private fun BrowserScreen(
             icon = appAddIcon(),
             title = { Text(stringResource(R.string.s113)) },
             text = { Text(stringResource(R.string.s122)) },
-            confirmButton = { TextButton(onClick = { viewModel.newTab(); showNewTabDialog = false; onTabs(false) }) { Text(stringResource(R.string.s123)) } },
+            confirmButton = { AppTextButton(onClick = { viewModel.newTab(); showNewTabDialog = false; onTabs(false) }) { Text(stringResource(R.string.s123)) } },
             // 无痕是第二个动作而不是「取消」，跳转本身会卸载面板，不套收起动画
             dismissButton = { _ ->
-                TextButton(onClick = {
+                AppTextButton(onClick = {
                     viewModel.newTab(incognito = true)
                     showNewTabDialog = false
                     // 不再跳标签管理，而是进入独立的无痕浏览页
@@ -4975,7 +4975,7 @@ private fun BrowserScreen(
             icon = Icons.Rounded.CheckCircle,
             title = { Text(stringResource(R.string.s126)) },
             text = { Text(hashResult!!) },
-            confirmButton = { TextButton(onClick = { hashResult = null }) { Text(stringResource(R.string.s127)) } }
+            confirmButton = { AppTextButton(onClick = { hashResult = null }) { Text(stringResource(R.string.s127)) } }
         )
     }
     // 先取出局部变量：pendingExternalAppUri 是委托属性，不能直接做智能转换
@@ -4986,8 +4986,8 @@ private fun BrowserScreen(
             icon = Icons.Default.OpenInNew,
             title = { Text(stringResource(R.string.s128)) },
             text = { Text(stringResource(R.string.s129, pendingUri)) },
-            confirmButton = { TextButton(onClick = { pendingExternalApp?.invoke(); pendingExternalAppUri = null; pendingExternalApp = null }) { Text(stringResource(R.string.s093)) } },
-            dismissButton = { dismiss -> TextButton(onClick = dismiss) { Text(stringResource(R.string.s071)) } }
+            confirmButton = { AppTextButton(onClick = { pendingExternalApp?.invoke(); pendingExternalAppUri = null; pendingExternalApp = null }) { Text(stringResource(R.string.s093)) } },
+            dismissButton = { dismiss -> AppTextButton(onClick = dismiss) { Text(stringResource(R.string.s071)) } }
         )
     }
     if (clipboardReadSite != null) {
@@ -5003,8 +5003,8 @@ private fun BrowserScreen(
             icon = Icons.Rounded.ContentPaste,
             title = { Text(stringResource(R.string.s130)) },
             text = { Text(stringResource(R.string.s131, siteHost(site))) },
-            confirmButton = { TextButton(onClick = { finishClipboard(true, true) }) { Text(stringResource(R.string.s047)) } },
-            dismissButton = { _ -> TextButton(onClick = { finishClipboard(false, true) }) { Text(stringResource(R.string.s048)) } }
+            confirmButton = { AppTextButton(onClick = { finishClipboard(true, true) }) { Text(stringResource(R.string.s047)) } },
+            dismissButton = { _ -> AppTextButton(onClick = { finishClipboard(false, true) }) { Text(stringResource(R.string.s048)) } }
         )
     }
 }
@@ -5026,7 +5026,7 @@ private fun TabOverview(viewModel: BrowserViewModel, incognitoOnly: Boolean, inc
                     // 更不应该让人在这里一键销毁无痕会话；反过来无痕浏览下切到普通
                     // 筛选同理，不在这里关普通标签。
                     if (incognitoOnly == incognitoEntry) {
-                        TextButton(onClick = {
+                        AppTextButton(onClick = {
                             if (incognitoEntry) {
                                 // 退出无痕：关闭全部无痕标签并清 Cookie/缓存，然后直接回首页
                                 // （不能只走 onBack，无痕标签已全部消失，停在标签页没有意义）
@@ -5125,13 +5125,13 @@ private fun TabOverview(viewModel: BrowserViewModel, incognitoOnly: Boolean, inc
             title = { Text(stringResource(R.string.s113)) },
             text = { Text(stringResource(R.string.s122)) },
             confirmButton = {
-                TextButton(onClick = {
+                AppTextButton(onClick = {
                     showNewTabDialog = false
                     onNewTab(false)
                 }) { Text(stringResource(R.string.s123)) }
             },
             dismissButton = { _ ->
-                TextButton(onClick = {
+                AppTextButton(onClick = {
                     showNewTabDialog = false
                     onNewTab(true)
                 }) { Text(stringResource(R.string.s124)) }
@@ -5180,7 +5180,7 @@ private fun DownloadsScreen(
                 // 全选入口只在选择模式下出现：默认状态不占位置
                 if (selectionMode) {
                     item {
-                        TextButton(
+                        AppTextButton(
                             onClick = { selectedIds = if (selectedIds.size == downloads.size) emptySet() else downloads.map { it.id }.toSet() },
                             modifier = Modifier.padding(horizontal = 8.dp)
                         ) {
@@ -5235,7 +5235,7 @@ private fun DownloadsScreen(
         )
     }
 
-    if (showDeleteConfirmation) AppDialog(onDismissRequest = { showDeleteConfirmation = false; selectedIds = emptySet(); deleteTargets = emptySet() }, icon = appDeleteIcon(), destructive = true, title = { Text(stringResource(R.string.s142)) }, text = { Column { Text(stringResource(R.string.s143, deleteTargets.size)) ; CheckRow(stringResource(R.string.s144), deleteFiles) { deleteFiles = it } } }, confirmButton = { TextButton(onClick = { downloads.filter { it.id in deleteTargets }.forEach { viewModel.deleteDownload(it.id, it.targetUri, deleteFiles) }; Toast.makeText(context, context.getString(R.string.s050), Toast.LENGTH_SHORT).show(); selectedIds = emptySet(); deleteTargets = emptySet(); showDeleteConfirmation = false }) { Text(stringResource(R.string.s145)) } }, dismissButton = { dismiss -> TextButton(onClick = dismiss) { Text(stringResource(R.string.s071)) } })
+    if (showDeleteConfirmation) AppDialog(onDismissRequest = { showDeleteConfirmation = false; selectedIds = emptySet(); deleteTargets = emptySet() }, icon = appDeleteIcon(), destructive = true, title = { Text(stringResource(R.string.s142)) }, text = { Column { Text(stringResource(R.string.s143, deleteTargets.size)) ; CheckRow(stringResource(R.string.s144), deleteFiles) { deleteFiles = it } } }, confirmButton = { AppTextButton(onClick = { downloads.filter { it.id in deleteTargets }.forEach { viewModel.deleteDownload(it.id, it.targetUri, deleteFiles) }; Toast.makeText(context, context.getString(R.string.s050), Toast.LENGTH_SHORT).show(); selectedIds = emptySet(); deleteTargets = emptySet(); showDeleteConfirmation = false }) { Text(stringResource(R.string.s145)) } }, dismissButton = { dismiss -> AppTextButton(onClick = dismiss) { Text(stringResource(R.string.s071)) } })
 }
 
 /**
@@ -5301,7 +5301,7 @@ private fun DownloadLogSheet(item: DownloadEntity, onDismiss: () -> Unit) {
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                Button(onClick = { shareDownloadLog(context, item, logText) }) {
+                AppButton(onClick = { shareDownloadLog(context, item, logText) }) {
                     AppIcon(Icons.Rounded.Share, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.dl_log_share))
@@ -5358,7 +5358,7 @@ private fun HistoryScreen(viewModel: BrowserViewModel, hasSearchHistory: Boolean
     val context = LocalContext.current
     val history by viewModel.history.collectAsState(initial = emptyList())
     var showClearConfirmation by remember { mutableStateOf(false) }
-    AppScaffold(topBar = { AppTopAppBar(title = stringResource(R.string.s058), navigationIcon = { AppIconButton(onClick = onBack) { AppIcon(appBackIcon(), stringResource(R.string.s063)) } }, actions = { if (history.isNotEmpty() || hasSearchHistory) TextButton(onClick = { showClearConfirmation = true }) { Text(stringResource(R.string.s146)) } }) }) { padding ->
+    AppScaffold(topBar = { AppTopAppBar(title = stringResource(R.string.s058), navigationIcon = { AppIconButton(onClick = onBack) { AppIcon(appBackIcon(), stringResource(R.string.s063)) } }, actions = { if (history.isNotEmpty() || hasSearchHistory) AppTextButton(onClick = { showClearConfirmation = true }) { Text(stringResource(R.string.s146)) } }) }) { padding ->
         if (history.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { Text(stringResource(R.string.s147)) }
         } else {
@@ -5434,7 +5434,7 @@ private fun InstallProgressSheet(viewModel: BrowserViewModel) {
                     )
                 }
                 if (LocalCouiStyle.current) AppLoadingBar(modifier = Modifier.fillMaxWidth()) else LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                TextButton(
+                AppTextButton(
                     onClick = { viewModel.finishInstalling(attempt) },
                     modifier = Modifier.align(Alignment.End)
                 ) {
@@ -5692,7 +5692,7 @@ private fun InstallConfirmSheet(name: String, onConfirm: () -> Unit, onDismiss: 
                 Modifier.fillMaxWidth().padding(top = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                OutlinedButton(
+                AppOutlinedButton(
                     onClick = {
                         scope.launch {
                             runCatching { sheetState.hide() }
@@ -5703,7 +5703,7 @@ private fun InstallConfirmSheet(name: String, onConfirm: () -> Unit, onDismiss: 
                 ) {
                     Text(stringResource(R.string.s071))
                 }
-                Button(
+                AppButton(
                     onClick = {
                         scope.launch {
                             try {
@@ -6816,10 +6816,10 @@ private fun ConfirmSheet(
                 Modifier.fillMaxWidth().padding(top = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                OutlinedButton(onClick = dismiss, modifier = Modifier.weight(1f)) {
+                AppOutlinedButton(onClick = dismiss, modifier = Modifier.weight(1f)) {
                     Text(dismissText)
                 }
-                Button(
+                AppButton(
                     onClick = onConfirm,
                     modifier = Modifier.weight(1f),
                     colors = if (destructive) {
@@ -6957,10 +6957,10 @@ private fun FormSheet(
                 Modifier.fillMaxWidth().padding(top = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                OutlinedButton(onClick = dismiss, modifier = Modifier.weight(1f)) {
+                AppOutlinedButton(onClick = dismiss, modifier = Modifier.weight(1f)) {
                     Text(stringResource(R.string.s071))
                 }
-                Button(onClick = onConfirm, enabled = confirmEnabled, modifier = Modifier.weight(1f)) {
+                AppButton(onClick = onConfirm, enabled = confirmEnabled, modifier = Modifier.weight(1f)) {
                     Text(confirmText)
                 }
             }
@@ -7005,7 +7005,7 @@ private fun DownloadDirectoryScreen(settings: BrowserSettings, onSave: (String, 
     }
     AppScaffold(topBar = { AppTopAppBar(title = stringResource(R.string.s194), navigationIcon = { AppIconButton(onClick = onBack) { AppIcon(appBackIcon(), stringResource(R.string.s063)) } }, actions = {
         if (!useExternal || externalUri.isNotBlank()) {
-            TextButton(onClick = { onSave(if (useExternal) "external" else "internal", externalUri, externalPath) }) { Text(stringResource(R.string.s127)) }
+            AppTextButton(onClick = { onSave(if (useExternal) "external" else "internal", externalUri, externalPath) }) { Text(stringResource(R.string.s127)) }
         }
     }) }) { padding ->
         Column(
@@ -7016,7 +7016,7 @@ private fun DownloadDirectoryScreen(settings: BrowserSettings, onSave: (String, 
             Text(stringResource(R.string.s316), style = MaterialTheme.typography.bodySmall)
             ChoiceItem(stringResource(R.string.s317), useExternal) { useExternal = true }
             Text(externalPath.ifEmpty { stringResource(R.string.s318) }, style = MaterialTheme.typography.bodySmall)
-            OutlinedButton(enabled = useExternal, onClick = { treeLauncher.launch(null) }) { Text(stringResource(R.string.s319)) }
+            AppOutlinedButton(enabled = useExternal, onClick = { treeLauncher.launch(null) }) { Text(stringResource(R.string.s319)) }
             Text(stringResource(R.string.s320), style = MaterialTheme.typography.bodySmall)
         }
     }
@@ -7505,7 +7505,7 @@ private fun CustomUserAgentScreen(
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(stringResource(R.string.s332), style = MaterialTheme.typography.titleMedium)
                     Text(stringResource(R.string.s333), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Button(onClick = { showAddDialog = true }) { Text(stringResource(R.string.s061)) }
+                    AppButton(onClick = { showAddDialog = true }) { Text(stringResource(R.string.s061)) }
                 }
             }
         } else {
@@ -7662,7 +7662,7 @@ private fun ClipboardPermissionScreen(settings: BrowserSettings, onSelect: (Stri
         // 说明文字：上下留白，避免贴到上方选项与下方按钮的边缘
         item { Text(stringResource(R.string.s339), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) }
         item { Spacer(Modifier.height(24.dp)) }
-        item { OutlinedButton(onClick = onClear, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) { Text(stringResource(R.string.s340)) } }
+        item { AppOutlinedButton(onClick = onClear, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) { Text(stringResource(R.string.s340)) } }
     }
 }
 
@@ -7900,10 +7900,10 @@ private fun RootInstallConfirmSheet(onConfirm: () -> Unit, onDismiss: () -> Unit
                 Modifier.fillMaxWidth().padding(top = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                OutlinedButton(onClick = animateDismiss, modifier = Modifier.weight(1f)) {
+                AppOutlinedButton(onClick = animateDismiss, modifier = Modifier.weight(1f)) {
                     Text(stringResource(R.string.root_install_cancel))
                 }
-                Button(
+                AppButton(
                     onClick = {
                         if (remaining == 0) {
                             onConfirm()
@@ -7993,10 +7993,10 @@ private fun DarkReaderConfirmSheet(onConfirm: () -> Unit, onDismiss: () -> Unit)
                 Modifier.fillMaxWidth().padding(top = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                OutlinedButton(onClick = animateDismiss, modifier = Modifier.weight(1f)) {
+                AppOutlinedButton(onClick = animateDismiss, modifier = Modifier.weight(1f)) {
                     Text(stringResource(R.string.dark_confirm_cancel))
                 }
-                Button(
+                AppButton(
                     onClick = {
                         if (remaining == 0) {
                             onConfirm()
@@ -8166,12 +8166,12 @@ private fun CookieSettingsScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
+                AppTextButton(onClick = {
                     setClearOnExit(exitCookies || exitCache || exitHistory, exitCookies, exitCache, exitHistory)
                     showExitOptions = false
                 }) { Text(stringResource(R.string.s127)) }
             },
-            dismissButton = { dismiss -> TextButton(onClick = dismiss) { Text(stringResource(R.string.s071)) } }
+            dismissButton = { dismiss -> AppTextButton(onClick = dismiss) { Text(stringResource(R.string.s071)) } }
         )
     }
 }
@@ -8457,7 +8457,7 @@ private fun StorageScreen(
                     modifier = Modifier.padding(horizontal = 4.dp)
                 )
                 Spacer(Modifier.height(4.dp))
-                Button(
+                AppButton(
                     onClick = { showClearConfirmation = true },
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -8712,7 +8712,7 @@ private fun AdBlockScreen(
                         color = statsContent.copy(alpha = 0.8f)
                     )
                     if (blockedCount?.isFailure == true) {
-                        TextButton(onClick = onRetryCount) {
+                        AppTextButton(onClick = onRetryCount) {
                             Text(stringResource(R.string.s437))
                         }
                     }
@@ -8892,7 +8892,7 @@ private fun NotificationSettingsScreen(onBack: () -> Unit) {
                     if (supported) {
                         Spacer(Modifier.height(14.dp))
                         // 已开启也保留入口：用户可能想关掉，不替系统做决定
-                        Button(
+                        AppButton(
                             onClick = { PromotedNotification.openSettings(context) },
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -9137,7 +9137,7 @@ private fun MicPermissionScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    TextButton(onClick = {
+                    AppTextButton(onClick = {
                         runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                             .onFailure { Toast.makeText(context, context.getString(R.string.s388), Toast.LENGTH_SHORT).show() }
                     }) { Text(stringResource(R.string.s389)) }
@@ -9145,7 +9145,7 @@ private fun MicPermissionScreen(
             }
         }
         item { Spacer(Modifier.height(8.dp)) }
-        item { OutlinedButton(onClick = onClear, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) { Text(stringResource(R.string.s340)) } }
+        item { AppOutlinedButton(onClick = onClear, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) { Text(stringResource(R.string.s340)) } }
     }
 }
 
@@ -9437,7 +9437,7 @@ private fun AdvancedSettingsScreen(onDebug: () -> Unit, onBack: () -> Unit) {
                             .padding(14.dp)
                     )
                 }
-                OutlinedButton(onClick = animateDismiss, modifier = Modifier.fillMaxWidth()) {
+                AppOutlinedButton(onClick = animateDismiss, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.s079))
                 }
             }
@@ -9512,7 +9512,7 @@ private fun DebugScreen(
                 leadingContent = { AppIcon(Icons.Rounded.BugReport, null) },
                 trailingContent = {
                     if (crashLog != null) {
-                        TextButton(onClick = { showCrashLog = true }) { Text(stringResource(R.string.debug_crash_view)) }
+                        AppTextButton(onClick = { showCrashLog = true }) { Text(stringResource(R.string.debug_crash_view)) }
                     }
                 }
             )
@@ -9520,7 +9520,7 @@ private fun DebugScreen(
         item {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
                 if (crashLog != null) {
-                    TextButton(onClick = {
+                    AppTextButton(onClick = {
                         CrashReporter.clear(context)
                         crashLog = null
                         showCrashLog = false
@@ -9530,7 +9530,7 @@ private fun DebugScreen(
                     }
                     Spacer(Modifier.width(8.dp))
                 }
-                TextButton(onClick = {
+                AppTextButton(onClick = {
                     val text = items.joinToString("\n") { "${it.label}: ${it.value}" }
                     val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
                     clipboard.setPrimaryClip(android.content.ClipData.newPlainText("debug", text))
@@ -9569,14 +9569,14 @@ private fun DebugScreen(
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
+                AppTextButton(onClick = {
                     val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
                     clipboard.setPrimaryClip(android.content.ClipData.newPlainText("crash", crashLogText))
                     Toast.makeText(context, context.getString(R.string.crash_log_copied), Toast.LENGTH_SHORT).show()
                 }) { Text(stringResource(R.string.crash_screen_copy)) }
             },
             dismissButton = { dismiss ->
-                TextButton(onClick = dismiss) { Text(stringResource(R.string.s079)) }
+                AppTextButton(onClick = dismiss) { Text(stringResource(R.string.s079)) }
             }
         )
     }
@@ -9618,7 +9618,7 @@ private fun NetworkDiagnosticsScreen(onBack: () -> Unit) {
                 navigationIcon = { AppIconButton(onClick = onBack) { AppIcon(appBackIcon(), stringResource(R.string.s063)) } },
                 actions = {
                     if (!running) {
-                        TextButton(onClick = { start() }) { Text(stringResource(R.string.netdiag_rerun)) }
+                        AppTextButton(onClick = { start() }) { Text(stringResource(R.string.netdiag_rerun)) }
                     }
                 }
             )
@@ -9831,7 +9831,7 @@ private fun ThemeSettingCard(
             }
             Spacer(Modifier.width(8.dp))
             Box {
-                TextButton(
+                AppTextButton(
                     onClick = { expanded = true },
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
                 ) {
@@ -9933,7 +9933,7 @@ private fun UserAgentSelector(mode: String, labels: Map<String, String>, setMode
         supportingContent = { Text(stringResource(R.string.s392)) },
         trailingContent = {
             Box {
-                TextButton(onClick = { expanded = true }) { Text(labels[mode] ?: stringResource(R.string.theme_follow_system)) }
+                AppTextButton(onClick = { expanded = true }) { Text(labels[mode] ?: stringResource(R.string.theme_follow_system)) }
                 DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                     labels.forEach { (value, label) -> DropdownMenuItem(text = { Text(label) }, onClick = { setMode(value); expanded = false }) }
                 }
@@ -10224,16 +10224,16 @@ private fun DownloadDialog(url: String, onDownload: (String) -> Unit, onDismiss:
                     )
                 }
                 Spacer(Modifier.height(8.dp))
-                OutlinedButton(onClick = { copyDownloadLink(context, url); Toast.makeText(context, context.getString(R.string.toast_link_copied), Toast.LENGTH_SHORT).show() }) { Text(stringResource(R.string.s397)) }
+                AppOutlinedButton(onClick = { copyDownloadLink(context, url); Toast.makeText(context, context.getString(R.string.toast_link_copied), Toast.LENGTH_SHORT).show() }) { Text(stringResource(R.string.s397)) }
             }
         },
         confirmButton = {
             // 解析中禁用：否则会把 download.aspx 作为文件名入队，用户看到的与实际落盘不一致
-            TextButton(enabled = !resolving && DownloadTarget.isValidName(fileName), onClick = { onDownload(fileName) }) {
+            AppTextButton(enabled = !resolving && DownloadTarget.isValidName(fileName), onClick = { onDownload(fileName) }) {
                 AppIcon(Icons.Default.Download, null); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.s069))
             }
         },
-        dismissButton = { dismiss -> TextButton(onClick = dismiss) { Text(stringResource(R.string.s071)) } }
+        dismissButton = { dismiss -> AppTextButton(onClick = dismiss) { Text(stringResource(R.string.s071)) } }
     )
 }
 
@@ -10562,7 +10562,7 @@ private fun AboutScreen(
                         }
                     }
                 }
-                OutlinedButton(onClick = animateDismissContributors, modifier = Modifier.fillMaxWidth()) {
+                AppOutlinedButton(onClick = animateDismissContributors, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.s127))
                 }
             }
@@ -10596,7 +10596,7 @@ private fun AboutScreen(
             icon = Icons.Rounded.Info,
             title = { Text(stringResource(R.string.s287)) },
             text = { Text(content) },
-            confirmButton = { TextButton(onClick = { message = null }) { Text(stringResource(R.string.s127)) } }
+            confirmButton = { AppTextButton(onClick = { message = null }) { Text(stringResource(R.string.s127)) } }
         )
     }
 }
@@ -10695,10 +10695,10 @@ private fun ChoicePromptSheet(
                     Modifier.fillMaxWidth().padding(top = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    OutlinedButton(onClick = { finish(null) }, modifier = Modifier.weight(1f)) {
+                    AppOutlinedButton(onClick = { finish(null) }, modifier = Modifier.weight(1f)) {
                         Text(stringResource(R.string.s071))
                     }
-                    Button(onClick = { finish(picked) }, modifier = Modifier.weight(1f)) {
+                    AppButton(onClick = { finish(picked) }, modifier = Modifier.weight(1f)) {
                         Text(stringResource(R.string.s127))
                     }
                 }
@@ -10788,11 +10788,11 @@ private fun AlertPromptSheet(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 if (needsConfirm) {
-                    OutlinedButton(onClick = { finish(false, null) }, modifier = Modifier.weight(1f)) {
+                    AppOutlinedButton(onClick = { finish(false, null) }, modifier = Modifier.weight(1f)) {
                         Text(stringResource(R.string.s071))
                     }
                 }
-                Button(
+                AppButton(
                     onClick = { finish(true, if (isText) input else null) },
                     modifier = Modifier.weight(1f)
                 ) {
@@ -10917,14 +10917,14 @@ private fun SponsorSheet(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     // 刷新时按钮原地换成转圈，不再整块面板切回加载态，避免闪一下
-                    OutlinedButton(onClick = onRefresh, modifier = Modifier.weight(1f)) {
+                    AppOutlinedButton(onClick = onRefresh, modifier = Modifier.weight(1f)) {
                         if (loading) {
                             AppButtonSpinner(size = 18.dp, color = MaterialTheme.colorScheme.primary)
                         } else {
                             Text(stringResource(R.string.s112))
                         }
                     }
-                    Button(onClick = dismiss, modifier = Modifier.weight(1f)) {
+                    AppButton(onClick = dismiss, modifier = Modifier.weight(1f)) {
                         Text(stringResource(R.string.s079))
                     }
                 }
@@ -11153,7 +11153,7 @@ private fun UpdateSettingsSheet(
                 }
             }
             // 手动检查按钮：检查中禁用并改文案，避免重复请求
-            Button(
+            AppButton(
                 onClick = onCheck,
                 enabled = !checking,
                 modifier = Modifier.fillMaxWidth()
@@ -11241,7 +11241,7 @@ private fun SponsorDialog(onDismiss: () -> Unit) {
             // 赞助是自愿行为，按钮不占满宽度也和「非强制」的语气一致；
             // Button（实心主色）保留为视觉重心，与上方正文区分开
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                Button(onClick = { openInBrowser(context, SPONSOR_PAGE_URL); animateDismiss() }) {
+                AppButton(onClick = { openInBrowser(context, SPONSOR_PAGE_URL); animateDismiss() }) {
                     AppIcon(Icons.Rounded.VolunteerActivism, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.s422))
@@ -11433,7 +11433,7 @@ private fun UpdateBetaIntroDialog(release: ReleaseInfo, onDismiss: () -> Unit) {
                 )
             }
             Spacer(Modifier.height(4.dp))
-            Button(
+            AppButton(
                 onClick = {
                     openInBrowser(context, target)
                     animateDismiss()
@@ -11445,7 +11445,7 @@ private fun UpdateBetaIntroDialog(release: ReleaseInfo, onDismiss: () -> Unit) {
                 Text(stringResource(R.string.update_beta_download))
             }
             // 与正式版面板一致：更新是不可逆动作，给一个明确的暂缓出口
-            TextButton(onClick = animateDismiss, modifier = Modifier.fillMaxWidth()) {
+            AppTextButton(onClick = animateDismiss, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.update_later))
             }
         }
@@ -11560,7 +11560,7 @@ private fun UpdateIntroDialog(
             // 按钮顺序：主操作（下载）在上、稍后更新在下。
             // 更符合「先看到主要动作、再决定是否暂缓」的阅读顺序。
             Spacer(Modifier.height(4.dp))
-            Button(
+            AppButton(
                 enabled = effectiveUrl.isNotBlank(),
                 onClick = onStartDownload,
                 modifier = Modifier.fillMaxWidth()
@@ -11571,7 +11571,7 @@ private fun UpdateIntroDialog(
             }
             // 更新是重要的不可逆动作转换（进入下载），提供一个明确的暂缓出口；
             // 文案用「稍后更新」而非「取消」，语义上更贴近用户实际意图
-            TextButton(onClick = animateDismiss, modifier = Modifier.fillMaxWidth()) {
+            AppTextButton(onClick = animateDismiss, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.update_later))
             }
         }
@@ -11870,7 +11870,7 @@ private fun UpgradeScreen(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Button(
+                    AppButton(
                         onClick = { if (phase == UpgradePhase.PAUSED) beginDownload() else pauseDownload() },
                         modifier = Modifier.weight(1f).height(52.dp),
                         colors = ButtonDefaults.buttonColors(
@@ -11886,7 +11886,7 @@ private fun UpgradeScreen(
                         Spacer(Modifier.width(6.dp))
                         Text(stringResource(if (phase == UpgradePhase.PAUSED) R.string.upgrade_resume else R.string.upgrade_pause))
                     }
-                    OutlinedButton(
+                    AppOutlinedButton(
                         onClick = { abandonDownload() },
                         modifier = Modifier.weight(1f).height(52.dp),
                         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
@@ -11902,7 +11902,7 @@ private fun UpgradeScreen(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Button(
+                    AppButton(
                         onClick = { beginDownload() },
                         modifier = Modifier.weight(1f).height(52.dp),
                         colors = ButtonDefaults.buttonColors(
@@ -11914,7 +11914,7 @@ private fun UpgradeScreen(
                         Spacer(Modifier.width(6.dp))
                         Text(stringResource(R.string.s437))
                     }
-                    OutlinedButton(
+                    AppOutlinedButton(
                         onClick = { abandonDownload() },
                         modifier = Modifier.weight(1f).height(52.dp),
                         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
@@ -11930,7 +11930,7 @@ private fun UpgradeScreen(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Button(
+                    AppButton(
                         onClick = { installDownloaded() },
                         enabled = downloadedFile != null,
                         modifier = Modifier.weight(1f).height(52.dp),
@@ -11943,7 +11943,7 @@ private fun UpgradeScreen(
                         Spacer(Modifier.width(6.dp))
                         Text(stringResource(R.string.s077))
                     }
-                    OutlinedButton(
+                    AppOutlinedButton(
                         onClick = { downloadedFile?.let { exit(it.absolutePath) } },
                         enabled = downloadedFile != null,
                         modifier = Modifier.weight(1f).height(52.dp),
@@ -11956,7 +11956,7 @@ private fun UpgradeScreen(
                     }
                 }
 
-                UpgradePhase.INSTALLING -> Button(
+                UpgradePhase.INSTALLING -> AppButton(
                     onClick = {},
                     enabled = false,
                     modifier = Modifier.fillMaxWidth().height(52.dp),

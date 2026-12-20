@@ -51,6 +51,13 @@ import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.Button as MaterialButton
+import androidx.compose.material3.ButtonDefaults as MaterialButtonDefaults
+import androidx.compose.material3.ButtonColors as MaterialButtonColors
+import androidx.compose.material3.OutlinedButton as MaterialOutlinedButton
+import androidx.compose.material3.TextButton as MaterialTextButton
+import io.github.suqi8.coui.kmp.basic.Button as CouiButton
+import io.github.suqi8.coui.kmp.basic.ButtonDefaults as CouiButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
@@ -684,6 +691,89 @@ fun AppIcon(
     tint: Color = LocalContentColor.current
 ) {
     Icon(painter, contentDescription, modifier, tint)
+}
+
+/** 主按钮：COUI 使用官方 Button，带 ColorOS 17 材质光感与按压回弹。 */
+@Composable
+fun AppButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    colors: MaterialButtonColors = MaterialButtonDefaults.buttonColors(),
+    content: @Composable RowScope.() -> Unit
+) {
+    if (LocalCouiStyle.current) {
+        val primary = MaterialTheme.colorScheme.primary
+        val onPrimary = MaterialTheme.colorScheme.onPrimary
+        val couiColors = if (colors.containerColor == primary && colors.contentColor == onPrimary) {
+            CouiButtonDefaults.buttonColorsPrimary()
+        } else {
+            CouiButtonDefaults.buttonColors(
+                color = colors.containerColor,
+                disabledColor = colors.disabledContainerColor,
+                contentColor = colors.contentColor,
+                disabledContentColor = colors.disabledContentColor
+            )
+        }
+        CouiButton(
+            onClick = onClick,
+            modifier = modifier,
+            enabled = enabled,
+            colors = couiColors,
+            content = content
+        )
+    } else {
+        MaterialButton(onClick = onClick, modifier = modifier, enabled = enabled, colors = colors, content = content)
+    }
+}
+
+/** 次级描边按钮：COUI 使用官方次级胶囊按钮。 */
+@Composable
+fun AppOutlinedButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable RowScope.() -> Unit
+) {
+    if (LocalCouiStyle.current) {
+        CouiButton(
+            onClick = onClick,
+            modifier = modifier,
+            enabled = enabled,
+            colors = CouiButtonDefaults.buttonColors(),
+            content = content
+        )
+    } else {
+        MaterialOutlinedButton(onClick = onClick, modifier = modifier, enabled = enabled, content = content)
+    }
+}
+
+/** 文字按钮：COUI 使用官方透明材质胶囊按钮。 */
+@Composable
+fun AppTextButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable RowScope.() -> Unit
+) {
+    if (LocalCouiStyle.current) {
+        CouiButton(
+            onClick = onClick,
+            modifier = modifier,
+            enabled = enabled,
+            minWidth = 0.dp,
+            insideMargin = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+            colors = CouiButtonDefaults.buttonColors(
+                color = Color.Transparent,
+                disabledColor = Color.Transparent,
+                contentColor = MaterialTheme.colorScheme.primary,
+                disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+            ),
+            content = content
+        )
+    } else {
+        MaterialTextButton(onClick = onClick, modifier = modifier, enabled = enabled, content = content)
+    }
 }
 
 /**
