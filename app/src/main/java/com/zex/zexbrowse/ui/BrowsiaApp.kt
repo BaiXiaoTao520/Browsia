@@ -8,6 +8,22 @@
 
 package com.zex.zexbrowse.ui
 
+import io.github.suqi8.coui.kmp.icon.COUIIcons
+import io.github.suqi8.coui.kmp.icon.extended.Add
+import io.github.suqi8.coui.kmp.icon.extended.Back
+import io.github.suqi8.coui.kmp.icon.extended.Close
+import io.github.suqi8.coui.kmp.icon.extended.Delete
+import io.github.suqi8.coui.kmp.icon.extended.More
+import io.github.suqi8.coui.kmp.basic.BasicComponent as CouiBasicComponent
+import io.github.suqi8.coui.kmp.preference.SwitchPreference as CouiSwitchPreference
+import io.github.suqi8.coui.kmp.preference.OverlayDropdownPreference as CouiOverlayDropdownPreference
+import io.github.suqi8.coui.kmp.preference.CheckboxPreference as CouiCheckboxPreference
+import io.github.suqi8.coui.kmp.overlay.OverlayDialog as CouiOverlayDialog
+import io.github.suqi8.coui.kmp.overlay.OverlayListPopup as CouiOverlayListPopup
+import io.github.suqi8.coui.kmp.basic.ListPopupColumn as CouiListPopupColumn
+import io.github.suqi8.coui.kmp.basic.DropdownImpl as CouiDropdownImpl
+import io.github.suqi8.coui.kmp.layout.DialogButtonBar as CouiDialogButtonBar
+import io.github.suqi8.coui.kmp.layout.DialogButtonBarAction as CouiDialogButtonBarAction
 import io.github.suqi8.coui.kmp.basic.Card as CouiCard
 import io.github.suqi8.coui.kmp.basic.CardListGroup as CouiCardListGroup
 import io.github.suqi8.coui.kmp.preference.ArrowPreference as CouiArrowPreference
@@ -698,7 +714,7 @@ private fun ComplianceConfirmView(
             // 两个出口：默认安全项（返回首页）为主按钮，继续访问为次要按钮，
             // 避免误触；两个都做成明确可点的按钮而非容易误点的大片区域
             Button(onClick = onBackHome, modifier = Modifier.fillMaxWidth()) {
-                Icon(Icons.Default.ArrowBack, null)
+                Icon(appBackIcon(), null)
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.compliance_back_home))
             }
@@ -767,7 +783,7 @@ private fun FakeSiteBlockedView(
             Spacer(Modifier.height(24.dp))
             // 只给一个出口：不提供继续访问
             Button(onClick = onBackHome, modifier = Modifier.fillMaxWidth()) {
-                Icon(Icons.Default.ArrowBack, null)
+                Icon(appBackIcon(), null)
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.compliance_back_home))
             }
@@ -916,7 +932,7 @@ private fun PageErrorView(
             Spacer(Modifier.height(10.dp))
             // 退出当前页：关掉这个标签并回首页，而不是只把错误页滑走留下一个空标签
             OutlinedButton(onClick = onBackHome, modifier = Modifier.fillMaxWidth()) {
-                Icon(Icons.Default.ArrowBack, null, modifier = Modifier.size(18.dp))
+                Icon(appBackIcon(), null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.compliance_back_home))
             }
@@ -1487,14 +1503,15 @@ fun BrowsiaApp(incomingUrl: String? = null, incomingUrlSeq: Long = 0L, onIncomin
             large = RoundedCornerShape(20.dp),
             extraLarge = RoundedCornerShape(26.dp)
         ),
-        typography = if (couiStyle) couiTypography() else Typography()
+        typography = Typography()
     ) {
         CompositionLocalProvider(
             LocalVibrantTheme provides isVibrantTheme(settings.colorTheme),
             LocalCouiStyle provides couiStyle,
             LocalAppDark provides useDarkTheme
         ) {
-        CouiThemeScope(enabled = couiStyle, dark = useDarkTheme) {
+        CouiThemeScope(enabled = couiStyle, dark = useDarkTheme, seedColor = MaterialTheme.colorScheme.primary) {
+        CouiRootScaffold(enabled = couiStyle) {
         Surface(color = MaterialTheme.colorScheme.background) {
             Box(Modifier.fillMaxSize()) {
                 // 页面跳转动效：前进时新页从右滑入、旧页向左滑出；后退时相反。
@@ -1640,6 +1657,7 @@ fun BrowsiaApp(incomingUrl: String? = null, incomingUrlSeq: Long = 0L, onIncomin
                     dismissButton = { _ -> TextButton(onClick = { finishMic(false, true) }) { Text(stringResource(R.string.s048)) } }
                 )
             }
+        }
         }
         }
         }
@@ -2034,6 +2052,26 @@ private fun GlassSurface(modifier: Modifier = Modifier, tint: Color? = null, con
     }
 }
 
+@Composable
+private fun appBackIcon(): androidx.compose.ui.graphics.vector.ImageVector =
+    if (LocalCouiStyle.current) COUIIcons.Back else Icons.Default.ArrowBack
+
+@Composable
+private fun appMoreIcon(): androidx.compose.ui.graphics.vector.ImageVector =
+    if (LocalCouiStyle.current) COUIIcons.More else Icons.Default.MoreVert
+
+@Composable
+private fun appAddIcon(): androidx.compose.ui.graphics.vector.ImageVector =
+    if (LocalCouiStyle.current) COUIIcons.Add else Icons.Default.Add
+
+@Composable
+private fun appCloseIcon(): androidx.compose.ui.graphics.vector.ImageVector =
+    if (LocalCouiStyle.current) COUIIcons.Close else Icons.Default.Close
+
+@Composable
+private fun appDeleteIcon(): androidx.compose.ui.graphics.vector.ImageVector =
+    if (LocalCouiStyle.current) COUIIcons.Delete else Icons.Default.Delete
+
 /**
  * 首页头部：品牌名 + 时钟 + 标签管理/历史/设置入口。
  *
@@ -2066,7 +2104,7 @@ private fun HomeHeader(onMenu: () -> Unit) {
         // 顶栏只留一个竖三点：标签、历史、扩展、设置统一收进菜单，
         // 右侧不再挤四个图标，首页看起来更干净
         AppIconButton(onClick = onMenu) {
-            Icon(Icons.Default.MoreVert, stringResource(R.string.home_menu_title), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(appMoreIcon(), stringResource(R.string.home_menu_title), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -2275,7 +2313,7 @@ private fun HomeScreen(settings: BrowserSettings, searchHistory: List<String>, o
         // 2) 收尾色用 surface 而不是 Color.Transparent：透明是「透明黑」，
         //    插值中途会泛灰，看上去像脏了一条；收尾到实色才能真正羽化进背景；
         // 3) 用分段 colorStops 让衰减更缓，顶部柔和、底部彻底并入背景。
-        val surfaceColor = MaterialTheme.colorScheme.surface
+        val surfaceColor = appPageBackground()
         val primaryTone = MaterialTheme.colorScheme.primaryContainer
         val tertiaryTone = MaterialTheme.colorScheme.tertiaryContainer
         val secondaryTone = MaterialTheme.colorScheme.secondaryContainer
@@ -2386,7 +2424,7 @@ private fun HomeScreen(settings: BrowserSettings, searchHistory: List<String>, o
                     }
                 }
                 FilledTonalButton(onClick = { showQuickSiteDialog = true }, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) {
-                    Icon(Icons.Default.Add, null, Modifier.size(16.dp))
+                    Icon(appAddIcon(), null, Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
                     Text(stringResource(R.string.s061))
                 }
@@ -2591,7 +2629,7 @@ private fun AppRecommendationsScreen(
         topBar = {
             AppTopAppBar(
                 title = stringResource(R.string.s062),
-                navigationIcon = { AppIconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) } }
+                navigationIcon = { AppIconButton(onClick = onBack) { Icon(appBackIcon(), stringResource(R.string.s063)) } }
             )
         }
     ) { padding ->
@@ -2713,7 +2751,7 @@ private fun RecommendCategoryScreen(
         topBar = {
             AppTopAppBar(
                 title = stringResource(meta?.titleRes ?: R.string.s062),
-                navigationIcon = { AppIconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) } }
+                navigationIcon = { AppIconButton(onClick = onBack) { Icon(appBackIcon(), stringResource(R.string.s063)) } }
             )
         }
     ) { padding ->
@@ -3777,7 +3815,7 @@ private fun AddressInput(
                         // 不加 size 的 IconButton 最小交互区是 48dp，会与 48dp 容器顶满；
                         // 显式限制为 36dp，避免撑高与视觉拥挤
                         AppIconButton(onClick = { onValueChange("") }, modifier = Modifier.size(36.dp)) {
-                            Icon(Icons.Default.Close, stringResource(R.string.s092), modifier = Modifier.size(18.dp))
+                            Icon(appCloseIcon(), stringResource(R.string.s092), modifier = Modifier.size(18.dp))
                         }
                     }
                 }
@@ -3841,7 +3879,7 @@ private fun AddressInput(
                             )
                             if (!showSuggestions) {
                                 AppIconButton(onClick = { onRemoveHistory(keyword) }, modifier = Modifier.size(36.dp)) {
-                                    Icon(Icons.Default.Close, stringResource(R.string.s094), modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Icon(appCloseIcon(), stringResource(R.string.s094), modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             } else {
                                 Icon(Icons.Default.ArrowForward, null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -3968,7 +4006,7 @@ private fun BookmarkCard(site: QuickSite, onOpen: (String) -> Unit, onEdit: (Qui
             )
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.s097)) },
-                leadingIcon = { Icon(Icons.Default.Delete, null) },
+                leadingIcon = { Icon(appDeleteIcon(), null) },
                 onClick = { menuExpanded = false; onDelete(site) }
             )
         }
@@ -3989,9 +4027,9 @@ private fun BookmarksScreen(settings: BrowserSettings, setQuickSites: (String) -
     AppScaffold(topBar = {
         AppTopAppBar(
             title = stringResource(R.string.s098),
-            navigationIcon = { AppIconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) } },
+            navigationIcon = { AppIconButton(onClick = onBack) { Icon(appBackIcon(), stringResource(R.string.s063)) } },
             actions = {
-                AppIconButton(onClick = { showAddDialog = true }) { Icon(Icons.Default.Add, stringResource(R.string.s099)) }
+                AppIconButton(onClick = { showAddDialog = true }) { Icon(appAddIcon(), stringResource(R.string.s099)) }
             }
         )
     }) { padding ->
@@ -4071,7 +4109,7 @@ private fun BookmarkManageRow(site: QuickSite, onEdit: () -> Unit, onDelete: () 
             )
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.s097)) },
-                leadingIcon = { Icon(Icons.Default.Delete, null) },
+                leadingIcon = { Icon(appDeleteIcon(), null) },
                 onClick = { menuExpanded = false; onDelete() }
             )
         }
@@ -4094,17 +4132,17 @@ private fun BookmarkDialog(initial: QuickSite? = null, onSubmit: (QuickSite) -> 
         onConfirm = { if (valid) onSubmit(QuickSite(title.trim(), url.trim(), title.trim().take(1))) },
         onDismiss = onDismiss
     ) {
-        OutlinedTextField(
-            title,
-            { title = it },
-            label = { Text(stringResource(R.string.s102)) },
+        AppTextField(
+            value = title,
+            onValueChange = { title = it },
+            label = stringResource(R.string.s102),
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
-        OutlinedTextField(
-            url,
-            { url = it },
-            label = { Text(stringResource(R.string.s103)) },
+        AppTextField(
+            value = url,
+            onValueChange = { url = it },
+            label = stringResource(R.string.s103),
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
@@ -4273,16 +4311,16 @@ private fun BrowserToolboxSheet(
                 modifier = Modifier.padding(start = 4.dp, bottom = 2.dp)
             )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ToolboxCard(stringResource(R.string.action_back), Icons.Default.ArrowBack, Modifier.weight(1f), enabled = canGoBack) { run(onBack) }
+                ToolboxCard(stringResource(R.string.action_back), appBackIcon(), Modifier.weight(1f), enabled = canGoBack) { run(onBack) }
                 ToolboxCard(stringResource(R.string.action_forward), Icons.Default.ArrowForward, Modifier.weight(1f), enabled = canGoForward) { run(onForward) }
                 if (loading) {
-                    ToolboxCard(stringResource(R.string.action_stop_loading), Icons.Default.Close, Modifier.weight(1f)) { run(onStop) }
+                    ToolboxCard(stringResource(R.string.action_stop_loading), appCloseIcon(), Modifier.weight(1f)) { run(onStop) }
                 } else {
                     ToolboxCard(stringResource(R.string.s112), Icons.Default.Refresh, Modifier.weight(1f)) { run(onReload) }
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ToolboxCard(stringResource(R.string.s113), Icons.Default.Add, Modifier.weight(1f)) { run(onNewTab) }
+                ToolboxCard(stringResource(R.string.s113), appAddIcon(), Modifier.weight(1f)) { run(onNewTab) }
                 ToolboxCard(stringResource(R.string.s114), Icons.Default.Tab, Modifier.weight(1f), badge = tabCount.toString()) { run(onTabs) }
                 ToolboxCard(stringResource(R.string.s116), Icons.Default.Computer, Modifier.weight(1f), badge = if (desktopMode) "✓" else null) { run(onToggleDesktop) }
             }
@@ -4424,8 +4462,8 @@ private fun selectionActionSpec(action: String): Pair<String, androidx.compose.u
     GeckoSession.SelectionActionDelegate.ACTION_CUT -> stringResource(R.string.menu_cut) to Icons.Default.ContentCut
     GeckoSession.SelectionActionDelegate.ACTION_PASTE -> stringResource(R.string.s253) to Icons.Default.ContentPaste
     GeckoSession.SelectionActionDelegate.ACTION_SELECT_ALL -> stringResource(R.string.s141) to Icons.Default.SelectAll
-    GeckoSession.SelectionActionDelegate.ACTION_UNSELECT -> stringResource(R.string.menu_unselect) to Icons.Default.Close
-    GeckoSession.SelectionActionDelegate.ACTION_DELETE -> stringResource(R.string.menu_delete) to Icons.Default.Delete
+    GeckoSession.SelectionActionDelegate.ACTION_UNSELECT -> stringResource(R.string.menu_unselect) to appCloseIcon()
+    GeckoSession.SelectionActionDelegate.ACTION_DELETE -> stringResource(R.string.menu_delete) to appDeleteIcon()
     else -> null
 }
 
@@ -4616,19 +4654,24 @@ private fun BrowserScreen(
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
         topBar = {
             Column(Modifier.fillMaxWidth()) {
+                val couiTopBar = LocalCouiStyle.current
+                val topBarBackground = when {
+                    incognitoActive -> IncognitoTopBarColor
+                    couiTopBar -> appPageBackground()
+                    else -> Color.Transparent
+                }
                 // 状态栏区域：无痕时用与地址栏同一档淡紫，而不是深紫黑，
                 // 否则截图里会出现「深色状态栏 + 浅紫工具栏」的断层
                 Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars)
-                    .background(if (incognitoActive) IncognitoTopBarColor else Color.Transparent))
+                    .background(topBarBackground))
                 Row(
                     Modifier.fillMaxWidth()
-                        .background(if (incognitoActive) IncognitoTopBarColor else Color.Transparent)
-                        // 右侧只留 4dp：三个点按钮自身有 12dp 内边距，
-                        // 视觉上仍与地址栏边缘对齐，同时把宽度让给搜索框
-                        .padding(start = 10.dp, end = 4.dp)
+                        .background(topBarBackground)
+                        // COUI 模式下左右留白加大、右侧按钮向内收，避免顶栏拥挤
+                        .padding(start = if (couiTopBar) 16.dp else 10.dp, end = if (couiTopBar) 16.dp else 4.dp)
                         // 底部留白：地址栏不要贴着网页/加载条，给一条呼吸缝。
                         // 固定 dp 而不是随加载状态变化，所以不会上下跳。
-                        .padding(bottom = 6.dp)
+                        .padding(top = if (couiTopBar) 6.dp else 0.dp, bottom = if (couiTopBar) 8.dp else 6.dp)
                         // 记录地址栏纵向范围，供「点空白处收起输入」判断
                         .onGloballyPositioned { coords ->
                             val pos = coords.positionInRoot()
@@ -4664,7 +4707,7 @@ private fun BrowserScreen(
                     // 工具栏全部收进这个入口：底部不再常驻一排按钮，
                     // 网页可视高度整块让出来，操作集中在一个面板里
                     AppIconButton(onClick = { showToolbox = true }) {
-                        Icon(Icons.Default.MoreVert, stringResource(R.string.toolbox_title))
+                        Icon(appMoreIcon(), stringResource(R.string.toolbox_title))
                     }
                 }
             }
@@ -4780,7 +4823,7 @@ private fun BrowserScreen(
     if (showNewTabDialog) {
         AppDialog(
             onDismissRequest = { showNewTabDialog = false },
-            icon = Icons.Default.Add,
+            icon = appAddIcon(),
             title = { Text(stringResource(R.string.s113)) },
             text = { Text(stringResource(R.string.s122)) },
             confirmButton = { TextButton(onClick = { viewModel.newTab(); showNewTabDialog = false; onTabs(false) }) { Text(stringResource(R.string.s123)) } },
@@ -4964,7 +5007,7 @@ private fun TabOverview(viewModel: BrowserViewModel, incognitoOnly: Boolean, inc
         topBar = {
             AppTopAppBar(
                 title = stringResource(R.string.s132),
-                navigationIcon = { AppIconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) } },
+                navigationIcon = { AppIconButton(onClick = onBack) { Icon(appBackIcon(), stringResource(R.string.s063)) } },
                 actions = {
                     // 只有「筛选与进入时的上下文一致」才给操作入口：
                     // 普通浏览下切到无痕筛选只是查看列表，不应该出现「退出无痕」，
@@ -4990,7 +5033,7 @@ private fun TabOverview(viewModel: BrowserViewModel, incognitoOnly: Boolean, inc
         // 右下角新建标签：先弹窗让用户选普通还是无痕，选完直接回首页
         floatingActionButton = {
             FloatingActionButton(onClick = { showNewTabDialog = true }) {
-                Icon(Icons.Default.Add, stringResource(R.string.s113))
+                Icon(appAddIcon(), stringResource(R.string.s113))
             }
         }
     ) { padding ->
@@ -5057,7 +5100,7 @@ private fun TabOverview(viewModel: BrowserViewModel, incognitoOnly: Boolean, inc
                                 // 普通标签已关完、只剩无痕标签：停在空的普通标签页没有意义
                                 onBackToHome()
                             }
-                        }) { Icon(Icons.Default.Close, stringResource(R.string.s079)) }
+                        }) { Icon(appCloseIcon(), stringResource(R.string.s079)) }
                     }
                 }
             }
@@ -5066,7 +5109,7 @@ private fun TabOverview(viewModel: BrowserViewModel, incognitoOnly: Boolean, inc
     if (showNewTabDialog) {
         AppDialog(
             onDismissRequest = { showNewTabDialog = false },
-            icon = Icons.Default.Add,
+            icon = appAddIcon(),
             title = { Text(stringResource(R.string.s113)) },
             text = { Text(stringResource(R.string.s122)) },
             confirmButton = {
@@ -5108,7 +5151,7 @@ private fun DownloadsScreen(
     val selectionMode = selectedIds.isNotEmpty()
     // 系统返回键优先退出选择模式，而不是直接关掉整个下载页
     BackHandler(enabled = selectionMode) { selectedIds = emptySet() }
-    AppScaffold(topBar = { AppTopAppBar(title = if (!selectionMode) stringResource(R.string.s117) else stringResource(R.string.s137, selectedIds.size), navigationIcon = { AppIconButton(onClick = { if (selectionMode) selectedIds = emptySet() else onBack() }) { Icon(if (selectionMode) Icons.Default.Close else Icons.Default.ArrowBack, stringResource(if (selectionMode) R.string.s071 else R.string.s063)) } }, actions = { if (selectionMode) AppIconButton(onClick = { deleteTargets = selectedIds; showDeleteConfirmation = true }) { Icon(Icons.Default.Delete, stringResource(R.string.s138)) } }) }) { padding ->
+    AppScaffold(topBar = { AppTopAppBar(title = if (!selectionMode) stringResource(R.string.s117) else stringResource(R.string.s137, selectedIds.size), navigationIcon = { AppIconButton(onClick = { if (selectionMode) selectedIds = emptySet() else onBack() }) { Icon(if (selectionMode) appCloseIcon() else appBackIcon(), stringResource(if (selectionMode) R.string.s071 else R.string.s063)) } }, actions = { if (selectionMode) AppIconButton(onClick = { deleteTargets = selectedIds; showDeleteConfirmation = true }) { Icon(appDeleteIcon(), stringResource(R.string.s138)) } }) }) { padding ->
         if (downloads.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { Text(stringResource(R.string.s139)) }
         } else {
@@ -5180,7 +5223,7 @@ private fun DownloadsScreen(
         )
     }
 
-    if (showDeleteConfirmation) AppDialog(onDismissRequest = { showDeleteConfirmation = false; selectedIds = emptySet(); deleteTargets = emptySet() }, icon = Icons.Default.Delete, destructive = true, title = { Text(stringResource(R.string.s142)) }, text = { Column { Text(stringResource(R.string.s143, deleteTargets.size)) ; CheckRow(stringResource(R.string.s144), deleteFiles) { deleteFiles = it } } }, confirmButton = { TextButton(onClick = { downloads.filter { it.id in deleteTargets }.forEach { viewModel.deleteDownload(it.id, it.targetUri, deleteFiles) }; Toast.makeText(context, context.getString(R.string.s050), Toast.LENGTH_SHORT).show(); selectedIds = emptySet(); deleteTargets = emptySet(); showDeleteConfirmation = false }) { Text(stringResource(R.string.s145)) } }, dismissButton = { dismiss -> TextButton(onClick = dismiss) { Text(stringResource(R.string.s071)) } })
+    if (showDeleteConfirmation) AppDialog(onDismissRequest = { showDeleteConfirmation = false; selectedIds = emptySet(); deleteTargets = emptySet() }, icon = appDeleteIcon(), destructive = true, title = { Text(stringResource(R.string.s142)) }, text = { Column { Text(stringResource(R.string.s143, deleteTargets.size)) ; CheckRow(stringResource(R.string.s144), deleteFiles) { deleteFiles = it } } }, confirmButton = { TextButton(onClick = { downloads.filter { it.id in deleteTargets }.forEach { viewModel.deleteDownload(it.id, it.targetUri, deleteFiles) }; Toast.makeText(context, context.getString(R.string.s050), Toast.LENGTH_SHORT).show(); selectedIds = emptySet(); deleteTargets = emptySet(); showDeleteConfirmation = false }) { Text(stringResource(R.string.s145)) } }, dismissButton = { dismiss -> TextButton(onClick = dismiss) { Text(stringResource(R.string.s071)) } })
 }
 
 /**
@@ -5303,7 +5346,7 @@ private fun HistoryScreen(viewModel: BrowserViewModel, hasSearchHistory: Boolean
     val context = LocalContext.current
     val history by viewModel.history.collectAsState(initial = emptyList())
     var showClearConfirmation by remember { mutableStateOf(false) }
-    AppScaffold(topBar = { AppTopAppBar(title = stringResource(R.string.s058), navigationIcon = { AppIconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) } }, actions = { if (history.isNotEmpty() || hasSearchHistory) TextButton(onClick = { showClearConfirmation = true }) { Text(stringResource(R.string.s146)) } }) }) { padding ->
+    AppScaffold(topBar = { AppTopAppBar(title = stringResource(R.string.s058), navigationIcon = { AppIconButton(onClick = onBack) { Icon(appBackIcon(), stringResource(R.string.s063)) } }, actions = { if (history.isNotEmpty() || hasSearchHistory) TextButton(onClick = { showClearConfirmation = true }) { Text(stringResource(R.string.s146)) } }) }) { padding ->
         if (history.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { Text(stringResource(R.string.s147)) }
         } else {
@@ -5874,7 +5917,7 @@ private fun DownloadRecordCard(item: DownloadEntity, clock: State<Long>, selecte
                             Icon(Icons.Rounded.Pause, stringResource(R.string.s156), modifier = Modifier.size(20.dp))
                         }
                         AppIconButton(onClick = onCancel, modifier = Modifier.size(36.dp)) {
-                            Icon(Icons.Default.Close, stringResource(R.string.dl_cancel_download), modifier = Modifier.size(20.dp))
+                            Icon(appCloseIcon(), stringResource(R.string.dl_cancel_download), modifier = Modifier.size(20.dp))
                         }
                     }
                     paused -> {
@@ -5882,7 +5925,7 @@ private fun DownloadRecordCard(item: DownloadEntity, clock: State<Long>, selecte
                             Icon(Icons.Rounded.PlayArrow, stringResource(R.string.s157), modifier = Modifier.size(20.dp))
                         }
                         AppIconButton(onClick = onCancel, modifier = Modifier.size(36.dp)) {
-                            Icon(Icons.Default.Close, stringResource(R.string.dl_cancel_download), modifier = Modifier.size(20.dp))
+                            Icon(appCloseIcon(), stringResource(R.string.dl_cancel_download), modifier = Modifier.size(20.dp))
                         }
                     }
                     completed -> {
@@ -5901,7 +5944,7 @@ private fun DownloadRecordCard(item: DownloadEntity, clock: State<Long>, selecte
             }
             Box {
                 AppIconButton(onClick = { menuExpanded = true }, modifier = Modifier.size(36.dp)) {
-                    Icon(Icons.Default.MoreVert, stringResource(R.string.s115), modifier = Modifier.size(20.dp))
+                    Icon(appMoreIcon(), stringResource(R.string.s115), modifier = Modifier.size(20.dp))
                 }
                 DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                     if (failed) {
@@ -5936,7 +5979,7 @@ private fun DownloadRecordCard(item: DownloadEntity, clock: State<Long>, selecte
                     }
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.s145)) },
-                        leadingIcon = { Icon(Icons.Default.Delete, null) },
+                        leadingIcon = { Icon(appDeleteIcon(), null) },
                         onClick = { menuExpanded = false; onDelete() }
                     )
                 }
@@ -6112,7 +6155,7 @@ private fun SettingsScreen(
                 inputYRange = if (searchBottom > searchTop) searchTop..searchBottom else null
             )
     ) {
-    AppScaffold(topBar = { AppTopAppBar(title = stringResource(R.string.s059), navigationIcon = { AppIconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) } }) }) { padding ->
+    AppScaffold(topBar = { AppTopAppBar(title = stringResource(R.string.s059), navigationIcon = { AppIconButton(onClick = onBack) { Icon(appBackIcon(), stringResource(R.string.s063)) } }) }) { padding ->
       Box(
           Modifier.fillMaxSize().padding(padding)
       ) {
@@ -6134,28 +6177,19 @@ private fun SettingsScreen(
                             searchBottom = pos.y + coords.size.height
                         }
                 ) {
-                OutlinedTextField(
+                AppTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    // 不写 height：让 M3 用自然高度（56dp）并在内部垂直居中，
-                    // leadingIcon 与占位文字才会与输入框中心线对齐
                     modifier = Modifier.fillMaxWidth()
                         .onFocusChanged { searchFocused = it.isFocused },
-                    placeholder = { Text(stringResource(R.string.s302), style = MaterialTheme.typography.bodyMedium) },
+                    label = stringResource(R.string.s302),
                     singleLine = true,
-                    shape = if (LocalCouiStyle.current) CouiCapsuleShape else RoundedCornerShape(18.dp),
                     leadingIcon = { Icon(Icons.Default.Search, stringResource(R.string.s214)) },
                     trailingIcon = {
                         if (searchQuery.isNotEmpty()) {
-                            AppIconButton(onClick = { searchQuery = "" }) { Icon(Icons.Default.Close, stringResource(R.string.s092)) }
+                            AppIconButton(onClick = { searchQuery = "" }) { Icon(appCloseIcon(), stringResource(R.string.s092)) }
                         }
-                    },
-                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = Color.Transparent,
-                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                    )
+                    }
                 )
                 }
             }
@@ -6255,13 +6289,24 @@ private fun CouiSettingsGroup(rows: List<CouiSettingsRowData>) {
                             Icon(
                                 row.icon,
                                 null,
-                                tint = if (row.accent) scheme.error else scheme.onSurface,
-                                modifier = Modifier.padding(end = 12.dp)
+                                tint = if (row.accent) scheme.error else scheme.onSurface
                             )
                         }
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun CouiPreferenceCard(
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    CouiCard(modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+        CouiCardListGroup {
+            item { content() }
         }
     }
 }
@@ -6273,6 +6318,19 @@ private fun CouiSettingsGroup(rows: List<CouiSettingsRowData>) {
  * 与实际卡片形状完全一致；若改用 Modifier.clickable，水波纹会溢出圆角边界。
  */@Composable
 private fun SettingsEntry(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit, horizontalPadding: androidx.compose.ui.unit.Dp = 10.dp, accent: Boolean = false, colorIndex: Int = 0, enabled: Boolean = true) {
+    if (LocalCouiStyle.current) {
+        val tint = if (accent) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+        CouiPreferenceCard(Modifier.padding(vertical = 1.dp)) {
+            CouiArrowPreference(
+                title = title,
+                summary = subtitle,
+                onClick = onClick,
+                enabled = enabled,
+                startAction = { Icon(icon, null, tint = tint) }
+            )
+        }
+        return
+    }
     // 缤纷色彩下每个入口图标取不同颜色；accent（如「设为默认浏览器」）保持红色警示色，
     // 因为它表达的是「待办/需注意」而非普通入口
     val (iconBg, iconFg) = if (accent) {
@@ -6352,6 +6410,18 @@ private fun SettingsEntryWithPainter(
     colorIndex: Int = 0,
     enabled: Boolean = true
 ) {
+    if (LocalCouiStyle.current) {
+        CouiPreferenceCard(Modifier.padding(vertical = 1.dp)) {
+            CouiArrowPreference(
+                title = title,
+                summary = subtitle,
+                onClick = onClick,
+                enabled = enabled,
+                startAction = { Icon(painterResource(painterRes), null) }
+            )
+        }
+        return
+    }
     val scheme = MaterialTheme.colorScheme
     val coui = LocalCouiStyle.current
     val iconBg = scheme.surfaceContainerHighest
@@ -6411,6 +6481,16 @@ private fun SettingsEntryWithPainter(
 
 @Composable
 private fun CheckRow(title: String, checked: Boolean, changed: (Boolean) -> Unit) {
+    if (LocalCouiStyle.current) {
+        CouiPreferenceCard {
+            CouiCheckboxPreference(
+                title = title,
+                checked = checked,
+                onCheckedChange = { changed(it) }
+            )
+        }
+        return
+    }
     Row(Modifier.fillMaxWidth().clickable { changed(!checked) }, verticalAlignment = Alignment.CenterVertically) {
         Checkbox(checked = checked, onCheckedChange = changed)
         Text(title)
@@ -6499,6 +6579,68 @@ private fun AppDialog(
     }
     val iconContainer = if (destructive) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer
     val iconTint = if (destructive) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer
+    if (LocalCouiStyle.current) {
+        CouiOverlayDialog(
+            show = true,
+            onDismissRequest = onDismissRequest,
+            customContent = {
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Surface(
+                            modifier = Modifier.size(44.dp),
+                            color = iconContainer,
+                            shape = MaterialTheme.shapes.medium
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(icon, null, tint = iconTint, modifier = Modifier.size(22.dp))
+                            }
+                        }
+                        if (title != null) {
+                            Spacer(Modifier.width(14.dp))
+                            CompositionLocalProvider(
+                                LocalTextStyle provides MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+                            ) {
+                                Box(Modifier.weight(1f)) { title() }
+                            }
+                        }
+                    }
+                    if (text != null) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+                            shape = MaterialTheme.shapes.large,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh
+                        ) {
+                            CompositionLocalProvider(LocalTextStyle provides MaterialTheme.typography.bodyMedium) {
+                                Box(
+                                    Modifier.fillMaxWidth()
+                                        .heightIn(max = 320.dp)
+                                        .verticalScroll(rememberScrollState())
+                                        .padding(14.dp)
+                                ) { text() }
+                            }
+                        }
+                    }
+                    Row(
+                        Modifier.fillMaxWidth().padding(top = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (dismissButton != null) {
+                            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { dismissButton(onDismissRequest) }
+                            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { confirmButton() }
+                        } else {
+                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { confirmButton() }
+                        }
+                    }
+                }
+            },
+            content = {}
+        )
+        return
+    }
     AppBottomSheet(
         onDismissRequest = dismiss,
         sheetState = sheetState,
@@ -6598,6 +6740,21 @@ private fun ConfirmSheet(
     val accent = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
     val accentContainer = if (destructive) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer
     val onAccentContainer = if (destructive) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer
+    if (LocalCouiStyle.current) {
+        CouiOverlayDialog(
+            show = true,
+            title = title,
+            summary = message,
+            onDismissRequest = onDismiss,
+            content = {
+                CouiDialogButtonBar(
+                    negative = CouiDialogButtonBarAction(text = dismissText, onClick = onDismiss),
+                    positive = CouiDialogButtonBarAction(text = confirmText, recommended = true, onClick = onConfirm)
+                )
+            }
+        )
+        return
+    }
     AppBottomSheet(
         onDismissRequest = dismiss,
         sheetState = sheetState,
@@ -6712,6 +6869,33 @@ private fun FormSheet(
             onDismiss()
         }
     }
+    if (LocalCouiStyle.current) {
+        CouiOverlayDialog(
+            show = true,
+            title = title,
+            summary = subtitle,
+            onDismissRequest = onDismiss,
+            customContent = {
+                Column(
+                    Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    content = content
+                )
+            },
+            content = {
+                CouiDialogButtonBar(
+                    negative = CouiDialogButtonBarAction(text = stringResource(R.string.s071), onClick = onDismiss),
+                    positive = CouiDialogButtonBarAction(
+                        text = confirmText,
+                        enabled = confirmEnabled,
+                        recommended = true,
+                        onClick = onConfirm
+                    )
+                )
+            }
+        )
+        return
+    }
     AppBottomSheet(
         onDismissRequest = dismiss,
         sheetState = sheetState,
@@ -6807,7 +6991,7 @@ private fun DownloadDirectoryScreen(settings: BrowserSettings, onSave: (String, 
             externalPath = uri.path?.substringAfterLast(":")?.let { "/storage/emulated/0/$it/" } ?: ""
         }
     }
-    AppScaffold(topBar = { AppTopAppBar(title = stringResource(R.string.s194), navigationIcon = { AppIconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) } }, actions = {
+    AppScaffold(topBar = { AppTopAppBar(title = stringResource(R.string.s194), navigationIcon = { AppIconButton(onClick = onBack) { Icon(appBackIcon(), stringResource(R.string.s063)) } }, actions = {
         if (!useExternal || externalUri.isNotBlank()) {
             TextButton(onClick = { onSave(if (useExternal) "external" else "internal", externalUri, externalPath) }) { Text(stringResource(R.string.s127)) }
         }
@@ -6846,7 +7030,7 @@ private fun SearchEngineScreen(
     var editing by remember { mutableStateOf<CustomSearchEngine?>(null) }
 
     SelectionScreen(stringResource(R.string.s213), onBack, actions = {
-        AppIconButton(onClick = { showAddDialog = true }) { Icon(Icons.Default.Add, stringResource(R.string.s321)) }
+        AppIconButton(onClick = { showAddDialog = true }) { Icon(appAddIcon(), stringResource(R.string.s321)) }
     }) {
         // 内置引擎：卡片式列表。整张卡片可点，选中态用主色容器 + 勾标记，
         // 比原先的纯文字行更容易一眼看出当前用的是哪个
@@ -6933,6 +7117,24 @@ private fun SearchEngineCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    if (LocalCouiStyle.current) {
+        CouiCard(modifier = modifier.fillMaxWidth()) {
+            CouiCardListGroup {
+                item {
+                    CouiBasicComponent(
+                        title = title,
+                        selected = selected,
+                        onClick = onClick,
+                        startAction = { Icon(painterResource(iconRes), null, tint = Color.Unspecified) },
+                        endIcon = if (selected) {
+                            { Icon(Icons.Default.Check, null) }
+                        } else null
+                    )
+                }
+            }
+        }
+        return
+    }
     val content = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
         else MaterialTheme.colorScheme.onSurface
 
@@ -6984,6 +7186,45 @@ private fun CustomSearchEngineRow(
 ) {
     // 状态绑定到当前条目：列表按位置复用槽位时不会把上一行的展开状态带给另一行
     var menuExpanded by remember(engine) { mutableStateOf(false) }
+    if (LocalCouiStyle.current) {
+        Box {
+            CouiPreferenceCard(Modifier.padding(vertical = 1.dp)) {
+                CouiBasicComponent(
+                    title = engine.title,
+                    summary = engine.url,
+                    selected = selected,
+                    onClick = onSelect,
+                    startAction = if (selected) {
+                        { Icon(Icons.Default.Check, null) }
+                    } else null,
+                    endActions = {
+                        AppIconButton(onClick = { menuExpanded = true }) {
+                            Icon(appMoreIcon(), stringResource(R.string.s115))
+                        }
+                    }
+                )
+            }
+            CouiOverlayListPopup(show = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                CouiListPopupColumn {
+                    CouiDropdownImpl(
+                        text = stringResource(R.string.s323),
+                        optionSize = 2,
+                        isSelected = false,
+                        index = 0,
+                        onSelectedIndexChange = { menuExpanded = false; onEdit() }
+                    )
+                    CouiDropdownImpl(
+                        text = stringResource(R.string.s145),
+                        optionSize = 2,
+                        isSelected = false,
+                        index = 1,
+                        onSelectedIndexChange = { menuExpanded = false; onDelete() }
+                    )
+                }
+            }
+        }
+        return
+    }
     Box {
         ListItem(
             headlineContent = { Text(engine.title, maxLines = 1) },
@@ -7001,7 +7242,7 @@ private fun CustomSearchEngineRow(
             )
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.s145)) },
-                leadingIcon = { Icon(Icons.Default.Delete, null) },
+                leadingIcon = { Icon(appDeleteIcon(), null) },
                 onClick = { menuExpanded = false; onDelete() }
             )
         }
@@ -7029,18 +7270,18 @@ private fun CustomSearchEngineDialog(
         onConfirm = { if (valid) onSubmit(CustomSearchEngine(title.trim(), url.trim())) },
         onDismiss = onDismiss
     ) {
-        OutlinedTextField(
-            title,
-            { title = it },
-            label = { Text(stringResource(R.string.s102)) },
+        AppTextField(
+            value = title,
+            onValueChange = { title = it },
+            label = stringResource(R.string.s102),
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
-        OutlinedTextField(
-            url,
-            { url = it },
-            label = { Text(stringResource(R.string.s325)) },
-            supportingText = { Text(stringResource(R.string.s326)) },
+        AppTextField(
+            value = url,
+            onValueChange = { url = it },
+            label = stringResource(R.string.s325),
+            supportingText = stringResource(R.string.s326),
             isError = url.isNotBlank() && !url.contains("{query}"),
             minLines = 2,
             modifier = Modifier.fillMaxWidth()
@@ -7166,6 +7407,25 @@ private fun UserAgentCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    if (LocalCouiStyle.current) {
+        CouiCard(modifier = modifier.fillMaxWidth()) {
+            CouiCardListGroup {
+                item {
+                    CouiBasicComponent(
+                        title = title,
+                        summary = subtitle,
+                        selected = selected,
+                        onClick = onClick,
+                        startAction = { Icon(icon, null) },
+                        endIcon = if (selected) {
+                            { Icon(Icons.Default.Check, null) }
+                        } else null
+                    )
+                }
+            }
+        }
+        return
+    }
     val content = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
         else MaterialTheme.colorScheme.onSurface
     Card(
@@ -7224,8 +7484,8 @@ private fun CustomUserAgentScreen(
     AppScaffold(topBar = {
         AppTopAppBar(
             title = stringResource(R.string.s329),
-            navigationIcon = { AppIconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) } },
-            actions = { AppIconButton(onClick = { showAddDialog = true }) { Icon(Icons.Default.Add, stringResource(R.string.s061)) } }
+            navigationIcon = { AppIconButton(onClick = onBack) { Icon(appBackIcon(), stringResource(R.string.s063)) } },
+            actions = { AppIconButton(onClick = { showAddDialog = true }) { Icon(appAddIcon(), stringResource(R.string.s061)) } }
         )
     }) { padding ->
         if (agents.isEmpty()) {
@@ -7285,6 +7545,45 @@ private fun CustomUserAgentScreen(
 @Composable
 private fun CustomUserAgentRow(agent: CustomUserAgent, selected: Boolean, onSelect: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
     var menuExpanded by remember { mutableStateOf(false) }
+    if (LocalCouiStyle.current) {
+        Box {
+            CouiPreferenceCard(Modifier.padding(vertical = 1.dp)) {
+                CouiBasicComponent(
+                    title = agent.title,
+                    summary = agent.ua,
+                    selected = selected,
+                    onClick = onSelect,
+                    startAction = if (selected) {
+                        { Icon(Icons.Default.Check, null) }
+                    } else null,
+                    endActions = {
+                        AppIconButton(onClick = { menuExpanded = true }) {
+                            Icon(appMoreIcon(), stringResource(R.string.s115))
+                        }
+                    }
+                )
+            }
+            CouiOverlayListPopup(show = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                CouiListPopupColumn {
+                    CouiDropdownImpl(
+                        text = stringResource(R.string.s323),
+                        optionSize = 2,
+                        isSelected = false,
+                        index = 0,
+                        onSelectedIndexChange = { menuExpanded = false; onEdit() }
+                    )
+                    CouiDropdownImpl(
+                        text = stringResource(R.string.s145),
+                        optionSize = 2,
+                        isSelected = false,
+                        index = 1,
+                        onSelectedIndexChange = { menuExpanded = false; onDelete() }
+                    )
+                }
+            }
+        }
+        return
+    }
     Box {
         ListItem(
             headlineContent = { Text(agent.title, maxLines = 1) },
@@ -7302,7 +7601,7 @@ private fun CustomUserAgentRow(agent: CustomUserAgent, selected: Boolean, onSele
             )
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.s145)) },
-                leadingIcon = { Icon(Icons.Default.Delete, null) },
+                leadingIcon = { Icon(appDeleteIcon(), null) },
                 onClick = { menuExpanded = false; onDelete() }
             )
         }
@@ -7325,17 +7624,17 @@ private fun CustomUserAgentDialog(initial: CustomUserAgent? = null, onSubmit: (C
         onConfirm = { if (valid) onSubmit(CustomUserAgent(title.trim(), ua.trim())) },
         onDismiss = onDismiss
     ) {
-        OutlinedTextField(
-            title,
-            { title = it },
-            label = { Text(stringResource(R.string.s336)) },
+        AppTextField(
+            value = title,
+            onValueChange = { title = it },
+            label = stringResource(R.string.s336),
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
-        OutlinedTextField(
-            ua,
-            { ua = it },
-            label = { Text(stringResource(R.string.s337)) },
+        AppTextField(
+            value = ua,
+            onValueChange = { ua = it },
+            label = stringResource(R.string.s337),
             minLines = 4,
             modifier = Modifier.fillMaxWidth()
         )
@@ -7715,7 +8014,7 @@ private fun DarkReaderPageScreen(viewModel: BrowserViewModel, onBack: () -> Unit
         AppTopAppBar(
             title = stringResource(R.string.toolbox_darkreader),
             navigationIcon = {
-                AppIconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) }
+                AppIconButton(onClick = onBack) { Icon(appBackIcon(), stringResource(R.string.s063)) }
             },
             actions = {
                 AppIconButton(onClick = { runCatching { current?.reload() } }) {
@@ -7839,8 +8138,8 @@ private fun CookieSettingsScreen(
         }
         // 存储空间单独成页：原来这里直接弹一个「清除缓存」确认框，
         // 用户既看不到到底占了多少，也没法只清缓存而不动 Cookie
-        item { SettingsNavCard(stringResource(R.string.s228), stringResource(R.string.s351), Icons.Default.Delete, onStorage, colorIndex = 4) }
-        item { SwitchRow(stringResource(R.string.s232), stringResource(R.string.s352), settings.clearOnExit, { showExitOptions = true }, leading = Icons.Default.Delete) }
+        item { SettingsNavCard(stringResource(R.string.s228), stringResource(R.string.s351), appDeleteIcon(), onStorage, colorIndex = 4) }
+        item { SwitchRow(stringResource(R.string.s232), stringResource(R.string.s352), settings.clearOnExit, { showExitOptions = true }, leading = appDeleteIcon()) }
     }
     if (showExitOptions) {
         AppDialog(
@@ -7960,7 +8259,7 @@ private fun StorageScreen(
     AppScaffold(topBar = {
         AppTopAppBar(
             title = stringResource(R.string.s228),
-            navigationIcon = { AppIconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) } }
+            navigationIcon = { AppIconButton(onClick = onBack) { Icon(appBackIcon(), stringResource(R.string.s063)) } }
         )
     }) { padding ->
         Column(
@@ -8150,7 +8449,7 @@ private fun StorageScreen(
                     onClick = { showClearConfirmation = true },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Icon(Icons.Default.Delete, null, modifier = Modifier.size(18.dp))
+                    Icon(appDeleteIcon(), null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.storage_clear_all))
                 }
@@ -8198,7 +8497,7 @@ private fun StorageRow(
         if (onClear != null) {
             AppIconButton(onClick = onClear, modifier = Modifier.size(32.dp)) {
                 Icon(
-                    Icons.Default.Delete,
+                    appDeleteIcon(),
                     stringResource(R.string.storage_clear_action, label),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(18.dp)
@@ -8298,7 +8597,7 @@ private fun SecuritySettingsScreen(
     AppScaffold(topBar = {
         AppTopAppBar(
             title = stringResource(R.string.s240),
-            navigationIcon = { AppIconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) } }
+            navigationIcon = { AppIconButton(onClick = onBack) { Icon(appBackIcon(), stringResource(R.string.s063)) } }
         )
     }) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding)) {
@@ -8845,11 +9144,24 @@ private fun SelectionScreen(
     actions: @Composable RowScope.() -> Unit = {},
     content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit
 ) {
-    AppScaffold(topBar = { AppTopAppBar(title = title, navigationIcon = { AppIconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) } }, actions = actions) }) { padding -> LazyColumn(Modifier.fillMaxSize().padding(padding), content = content) }
+    AppScaffold(topBar = { AppTopAppBar(title = title, navigationIcon = { AppIconButton(onClick = onBack) { Icon(appBackIcon(), stringResource(R.string.s063)) } }, actions = actions) }) { padding -> LazyColumn(Modifier.fillMaxSize().padding(padding), content = content) }
 }
 
 @Composable
 private fun ChoiceItem(title: String, selected: Boolean, onClick: () -> Unit) {
+    if (LocalCouiStyle.current) {
+        CouiPreferenceCard(Modifier.padding(vertical = 1.dp)) {
+            CouiBasicComponent(
+                title = title,
+                selected = selected,
+                onClick = onClick,
+                endIcon = if (selected) {
+                    { Icon(Icons.Default.Check, null) }
+                } else null
+            )
+        }
+        return
+    }
     // 卡片式单选：此前是裸 ListItem，在一堆卡片页面里显得扁平。
     // 选中时用 primaryContainer 强调，未选中用 surfaceContainerHigh，
     // 右侧勾只在选中时出现，减少视觉噪音
@@ -9291,7 +9603,7 @@ private fun NetworkDiagnosticsScreen(onBack: () -> Unit) {
         topBar = {
             AppTopAppBar(
                 title = stringResource(R.string.netdiag_title),
-                navigationIcon = { AppIconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) } },
+                navigationIcon = { AppIconButton(onClick = onBack) { Icon(appBackIcon(), stringResource(R.string.s063)) } },
                 actions = {
                     if (!running) {
                         TextButton(onClick = { start() }) { Text(stringResource(R.string.netdiag_rerun)) }
@@ -9457,6 +9769,20 @@ private fun ThemeSettingCard(
     onSelect: (String) -> Unit,
     colorIndex: Int = 0
 ) {
+    if (LocalCouiStyle.current) {
+        val selectedIndex = options.indexOfFirst { it.first == current }.coerceAtLeast(0)
+        CouiPreferenceCard(Modifier.padding(vertical = 1.dp)) {
+            CouiOverlayDropdownPreference(
+                items = options.map { it.second },
+                selectedIndex = selectedIndex,
+                title = title,
+                summary = subtitle,
+                startAction = { Icon(icon, null) },
+                onSelectedIndexChange = { index -> options.getOrNull(index)?.let { onSelect(it.first) } }
+            )
+        }
+        return
+    }
     var expanded by remember { mutableStateOf(false) }
     val scheme = MaterialTheme.colorScheme
     val coui = LocalCouiStyle.current
@@ -9574,6 +9900,21 @@ private fun ColorThemeCard(
 
 @Composable
 private fun UserAgentSelector(mode: String, labels: Map<String, String>, setMode: (String) -> Unit) {
+    if (LocalCouiStyle.current) {
+        val values = labels.keys.toList()
+        val items = values.map { labels[it] ?: it }
+        val selectedIndex = values.indexOf(mode).coerceAtLeast(0)
+        CouiPreferenceCard {
+            CouiOverlayDropdownPreference(
+                items = items,
+                selectedIndex = selectedIndex,
+                title = stringResource(R.string.s219),
+                summary = stringResource(R.string.s392),
+                onSelectedIndexChange = { index -> values.getOrNull(index)?.let(setMode) }
+            )
+        }
+        return
+    }
     var expanded by remember { mutableStateOf(false) }
     ListItem(
         headlineContent = { Text(stringResource(R.string.s219)) },
@@ -9623,6 +9964,16 @@ private fun SettingsInfoCard(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     colorIndex: Int = 0
 ) {
+    if (LocalCouiStyle.current) {
+        CouiPreferenceCard(Modifier.padding(vertical = 1.dp)) {
+            CouiBasicComponent(
+                title = title,
+                summary = subtitle,
+                startAction = { Icon(icon, null) }
+            )
+        }
+        return
+    }
     val (iconBg, iconFg) = cardIconColors(LocalVibrantTheme.current, colorIndex)
     val scheme = MaterialTheme.colorScheme
     val coui = LocalCouiStyle.current
@@ -9679,6 +10030,17 @@ private fun SettingsNavCard(
     onClick: () -> Unit,
     colorIndex: Int = 0
 ) {
+    if (LocalCouiStyle.current) {
+        CouiPreferenceCard(Modifier.padding(vertical = 1.dp)) {
+            CouiArrowPreference(
+                title = title,
+                summary = subtitle,
+                onClick = onClick,
+                startAction = { Icon(icon, null) }
+            )
+        }
+        return
+    }
     val (iconBg, iconFg) = cardIconColors(LocalVibrantTheme.current, colorIndex)
     val scheme = MaterialTheme.colorScheme
     val coui = LocalCouiStyle.current
@@ -9736,6 +10098,20 @@ private fun SettingsNavCard(
 
 @Composable
 private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit, leading: androidx.compose.ui.graphics.vector.ImageVector? = null) {
+    if (LocalCouiStyle.current) {
+        CouiPreferenceCard(Modifier.padding(vertical = 1.dp)) {
+            CouiSwitchPreference(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+                title = title,
+                summary = subtitle,
+                startAction = if (leading != null) {
+                    { Icon(leading, null) }
+                } else null
+            )
+        }
+        return
+    }
     // 卡片式开关行：与设置页入口卡片保持一致的圆角与留白，
     // 不再用裸 ListItem（在卡片页面里显得扁平且分隔不清）
     val (iconBg, iconFg) = cardIconColors(LocalVibrantTheme.current, title.hashCode())
@@ -9818,13 +10194,13 @@ private fun DownloadDialog(url: String, onDownload: (String) -> Unit, onDismiss:
                 Spacer(Modifier.height(12.dp))
                 // 文件名可编辑：部分站点（网盘跳转、需登录的下载入口）拿不到真实文件名，
                 // 此时用户可手动修正，避免落盘成 download.aspx 这类无意义名字。
-                OutlinedTextField(
+                AppTextField(
                     value = fileName,
                     onValueChange = { fileName = it },
-                    label = { Text(stringResource(R.string.s395)) },
+                    label = stringResource(R.string.s395),
                     singleLine = true,
                     isError = !DownloadTarget.isValidName(fileName),
-                    supportingText = { if (!DownloadTarget.isValidName(fileName)) Text(stringResource(R.string.dl_err_invalid_name)) },
+                    supportingText = if (!DownloadTarget.isValidName(fileName)) stringResource(R.string.dl_err_invalid_name) else null,
                     modifier = Modifier.fillMaxWidth()
                 )
                 if (sizeBytes > 0L) {
@@ -9949,7 +10325,7 @@ private fun AboutScreen(
         }
     }
 
-    AppScaffold(topBar = { AppTopAppBar(title = stringResource(R.string.s282), navigationIcon = { AppIconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, stringResource(R.string.s063)) } }) }) { padding ->
+    AppScaffold(topBar = { AppTopAppBar(title = stringResource(R.string.s282), navigationIcon = { AppIconButton(onClick = onBack) { Icon(appBackIcon(), stringResource(R.string.s063)) } }) }) { padding ->
         // 条目较多，在窄屏/横屏/大字体下会超出一屏，必须可滚动，否则底部内容点不到
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(horizontal = 16.dp, vertical = 12.dp),
@@ -10388,7 +10764,7 @@ private fun AlertPromptSheet(
                 }
             }
             if (isText) {
-                OutlinedTextField(
+                AppTextField(
                     value = input,
                     onValueChange = { input = it },
                     singleLine = true,
@@ -11512,7 +11888,7 @@ private fun UpgradeScreen(
                         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
                     ) {
-                        Icon(Icons.Default.Delete, null, modifier = Modifier.size(20.dp))
+                        Icon(appDeleteIcon(), null, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(stringResource(R.string.upgrade_abandon))
                     }
@@ -11540,7 +11916,7 @@ private fun UpgradeScreen(
                         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
                     ) {
-                        Icon(Icons.Default.Delete, null, modifier = Modifier.size(20.dp))
+                        Icon(appDeleteIcon(), null, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(stringResource(R.string.upgrade_abandon))
                     }
@@ -11570,7 +11946,7 @@ private fun UpgradeScreen(
                         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
                     ) {
-                        Icon(Icons.Default.Close, null, modifier = Modifier.size(20.dp))
+                        Icon(appCloseIcon(), null, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(stringResource(R.string.upgrade_install_later))
                     }

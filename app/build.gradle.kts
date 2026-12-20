@@ -54,8 +54,8 @@ android {
         applicationId = "com.zex.zexbrowse"
         minSdk = 30
         targetSdk = 37
-        versionCode = 128
-        versionName = "15.0.5"
+        versionCode = 129
+        versionName = "15.0.6"
         ndk { abiFilters += "arm64-v8a" }
 
         // GeckoView 内核主版本号（如 "160.0"），供 UA 生成与兜底使用
@@ -140,6 +140,8 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("io.github.suqi8.coui.kmp:coui-ui-android:2.3.0")
     implementation("io.github.suqi8.coui.kmp:coui-preference-android:2.3.0")
+    implementation("io.github.suqi8.coui.kmp:coui-blur-android:2.3.0")
+    implementation("io.github.suqi8.coui.kmp:coui-icons-android:2.3.0")
     implementation("androidx.datastore:datastore-preferences:1.1.2")
     implementation("androidx.room:room-runtime:2.7.0")
     implementation("androidx.room:room-ktx:2.7.0")
