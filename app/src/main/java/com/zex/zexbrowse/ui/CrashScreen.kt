@@ -110,7 +110,7 @@ fun CrashScreen(log: String, onExit: () -> Unit) {
 }
 
 private fun openCrashFeedback(context: Context) {
-    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/BaiXiaoTao520/Zevi/issues"))
+    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/BaiXiaoTao520/Browsia/issues"))
         .addCategory(Intent.CATEGORY_BROWSABLE)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     val opened = context.packageManager.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)

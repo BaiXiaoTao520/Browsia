@@ -9919,7 +9919,7 @@ private fun AboutScreen(
                 // 不把仓库地址当作副标题：地址对用户没有意义，只告诉他点进去能做什么
                 subtitle = stringResource(R.string.about_github_sub),
                 painterRes = R.drawable.ic_github,
-                onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/BaiXiaoTao520/Zevi"))) },
+                onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/BaiXiaoTao520/Browsia"))) },
                 horizontalPadding = 0.dp,
                 colorIndex = 0
             )
@@ -10894,7 +10894,7 @@ private fun UpdateBetaIntroDialog(release: ReleaseInfo, onDismiss: () -> Unit) {
         }
     }
     // 预发布常常没上传 assets 直链，退到该版本的 tag 页面，至少让用户能自己点开
-    val target = release.downloadUrl.ifBlank { "https://github.com/BaiXiaoTao520/Zevi/releases/tag/v${release.version}" }
+    val target = release.downloadUrl.ifBlank { "https://github.com/BaiXiaoTao520/Browsia/releases/tag/v${release.version}" }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
