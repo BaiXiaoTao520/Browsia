@@ -647,6 +647,7 @@ fun AppScaffold(
     topBar: @Composable () -> Unit = {},
     bottomBar: @Composable () -> Unit = {},
     contentWindowInsets: WindowInsets = WindowInsets.systemBars,
+    floatingActionButton: @Composable () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit
 ) {
     if (LocalCouiStyle.current) {
@@ -654,6 +655,7 @@ fun AppScaffold(
             topBar = topBar,
             bottomBar = bottomBar,
             contentWindowInsets = contentWindowInsets,
+            floatingActionButton = floatingActionButton,
             content = content
         )
     } else {
@@ -661,6 +663,7 @@ fun AppScaffold(
             topBar = topBar,
             bottomBar = bottomBar,
             contentWindowInsets = contentWindowInsets,
+            floatingActionButton = floatingActionButton,
             content = content
         )
     }
