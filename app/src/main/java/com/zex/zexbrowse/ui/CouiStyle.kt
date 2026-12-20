@@ -100,13 +100,17 @@ import io.github.suqi8.coui.kmp.blur.MaterialBlendMode
 import io.github.suqi8.coui.kmp.blur.MaterialBlurStyle
 import io.github.suqi8.coui.kmp.blur.TopBarMaterialTier
 import io.github.suqi8.coui.kmp.blur.ViewBlurDefaults
+import io.github.suqi8.coui.kmp.blur.ViewBlurStyle
 import io.github.suqi8.coui.kmp.blur.couiMaterialBlur
 import io.github.suqi8.coui.kmp.blur.couiViewBlur
 import io.github.suqi8.coui.kmp.blur.layerBackdrop
 import io.github.suqi8.coui.kmp.blur.rememberLayerBackdrop
+import io.github.suqi8.coui.kmp.basic.IconButton as CouiIconButton
 import io.github.suqi8.coui.kmp.basic.Scaffold as CouiScaffold
 import io.github.suqi8.coui.kmp.basic.SmallTopAppBar as CouiSmallTopAppBar
 import io.github.suqi8.coui.kmp.basic.Switch as CouiSwitch
+import io.github.suqi8.coui.kmp.squircle.SquircleShape
+import io.github.suqi8.coui.kmp.theme.COUIRoundCorner
 import io.github.suqi8.coui.kmp.overlay.OverlayBottomSheet as CouiOverlayBottomSheet
 import io.github.suqi8.coui.kmp.preference.ArrowPreference as CouiArrowPreference
 import io.github.suqi8.coui.kmp.theme.ColorSchemeMode as CouiColorSchemeMode
@@ -114,8 +118,11 @@ import io.github.suqi8.coui.kmp.theme.COUITheme as CouiTheme
 import io.github.suqi8.coui.kmp.theme.COUIThemeColor as CouiThemeColor
 import io.github.suqi8.coui.kmp.theme.TextStyles as CouiTextStyles
 import io.github.suqi8.coui.kmp.theme.ThemeController as CouiThemeController
+import io.github.suqi8.coui.kmp.effect.LocalMaterialBackdrop
 import io.github.suqi8.coui.kmp.effect.LocalPanelMaterialBlur
 import io.github.suqi8.coui.kmp.effect.LocalPopupMaterialBlur
+import io.github.suqi8.coui.kmp.effect.MaterialBackdropProvider
+import io.github.suqi8.coui.kmp.effect.MaterialBackdropSpec
 import io.github.suqi8.coui.kmp.effect.MaterialBlurBlendMode
 import io.github.suqi8.coui.kmp.effect.MaterialBlurProvider
 import io.github.suqi8.coui.kmp.effect.MaterialBlurSpec
@@ -141,6 +148,23 @@ internal val LocalAppDark = staticCompositionLocalOf { false }
 /** COUI 页面录制层：供顶栏材质模糊、弹窗与底部面板共享背景源。 */
 internal val LocalCouiBackdrop = staticCompositionLocalOf<Backdrop?> { null }
 
+private class CouiBackdropProvider(private val backdrop: Backdrop) : MaterialBackdropProvider {
+    override fun materialBackdrop(spec: MaterialBackdropSpec, shape: Shape): Modifier =
+        if (isRuntimeShaderSupported()) {
+            Modifier.couiViewBlur(
+                backdrop = backdrop,
+                style = ViewBlurStyle(
+                    blurRadiusPx = spec.blurRadiusPx,
+                    layer1 = spec.layer1,
+                    mode1 = spec.mode1,
+                    layer2 = spec.layer2,
+                    mode2 = spec.mode2
+                ),
+                shape = shape
+            )
+        } else Modifier
+}
+
 private class CouiBlurProvider(private val backdrop: Backdrop) : MaterialBlurProvider {
     override fun materialBlur(spec: MaterialBlurSpec, shape: Shape): Modifier? {
         if (!isRuntimeShaderSupported()) return null
@@ -160,195 +184,11 @@ private class CouiBlurProvider(private val backdrop: Backdrop) : MaterialBlurPro
     }
 }
 
-private const val CouiCornerWeight = 2.5f
+/** COUI 官方平滑圆角形状：直接使用 coui-squircle 的 SquircleShape。 */
+typealias CouiShape = SquircleShape
 
-/** COUI 官方 G2 超椭圆圆角形状（算法与 COUI-Kit 的 CouiShape 一致） */
-@Immutable
-class CouiShape(
-    val radius: Dp,
-    val cornerWeight: Float = CouiCornerWeight,
-    topStart: CornerSize = CornerSize(radius),
-    topEnd: CornerSize = CornerSize(radius),
-    bottomEnd: CornerSize = CornerSize(radius),
-    bottomStart: CornerSize = CornerSize(radius)
-) : CornerBasedShape(topStart, topEnd, bottomEnd, bottomStart) {
-    init {
-        require(radius.value.isFinite() && radius.value >= 0f) { "圆角半径必须为有限非负值" }
-        require(cornerWeight.isFinite() && cornerWeight >= 2f) { "圆角权重必须为有限值且不小于 2" }
-    }
-
-    override fun createOutline(
-        size: Size,
-        topStart: Float,
-        topEnd: Float,
-        bottomEnd: Float,
-        bottomStart: Float,
-        layoutDirection: LayoutDirection
-    ): Outline {
-        val maxRadius = size.minDimension.coerceAtLeast(0f) / 2f
-        val isLtr = layoutDirection == LayoutDirection.Ltr
-        val topLeft = (if (isLtr) topStart else topEnd).coerceIn(0f, maxRadius)
-        val topRight = (if (isLtr) topEnd else topStart).coerceIn(0f, maxRadius)
-        val bottomRight = (if (isLtr) bottomEnd else bottomStart).coerceIn(0f, maxRadius)
-        val bottomLeft = (if (isLtr) bottomStart else bottomEnd).coerceIn(0f, maxRadius)
-        if (topLeft == 0f && topRight == 0f && bottomRight == 0f && bottomLeft == 0f) {
-            return Outline.Rectangle(Rect(0f, 0f, size.width, size.height))
-        }
-
-        val weight = cornerWeight.toDouble()
-        val topLeftSample = sampleHalfCorner(topLeft, weight)
-        val clockwiseRadii = floatArrayOf(topRight, bottomRight, bottomLeft, topLeft)
-        val path = Path()
-        path.moveTo(topLeft, 0f)
-        clockwiseRadii.forEachIndexed { corner, r ->
-            val sample = if (r == topLeft) topLeftSample else sampleHalfCorner(r, weight)
-            appendCorner(path, size, r, corner, sample)
-        }
-        path.close()
-        return Outline.Generic(path)
-    }
-
-    override fun copy(
-        topStart: CornerSize,
-        topEnd: CornerSize,
-        bottomEnd: CornerSize,
-        bottomStart: CornerSize
-    ): CornerBasedShape = CouiShape(radius, cornerWeight, topStart, topEnd, bottomEnd, bottomStart)
-}
-
-private class HalfCornerSample(val segments: Int, val diagonal: Double, val halfCorner: DoubleArray)
-
-private fun sampleHalfCorner(r: Float, weight: Double): HalfCornerSample {
-    val diagonal = 0.5.pow(1.0 / weight)
-    val segments = ceil(sqrt(r * (weight - 1.0) * diagonal / (4.0 * 0.05))).toInt().coerceAtLeast(1)
-    val halfCorner = DoubleArray(segments + 1) { index ->
-        (1.0 - (diagonal * index / segments).pow(weight)).pow(1.0 / weight)
-    }
-    return HalfCornerSample(segments, diagonal, halfCorner)
-}
-
-private fun appendCorner(path: Path, size: Size, r: Float, corner: Int, sample: HalfCornerSample) {
-    val segments = sample.segments
-    val diagonal = sample.diagonal
-    val halfCorner = sample.halfCorner
-    for (index in 0..segments * 2) {
-        val firstHalf = index <= segments
-        val halfIndex = if (firstHalf) index else segments * 2 - index
-        val a = diagonal * halfIndex / segments
-        val b = halfCorner[halfIndex]
-        val x = (r * if (firstHalf) a else b).toFloat()
-        val y = (r * if (firstHalf) b else a).toFloat()
-        when (corner) {
-            0 -> path.lineTo(size.width - r + x, r - y)
-            1 -> path.lineTo(size.width - r + y, size.height - r + x)
-            2 -> path.lineTo(r - x, size.height - r + y)
-            else -> path.lineTo(r - y, r - x)
-        }
-    }
-}
-
-/** 底部面板顶部两角使用 COUI 超椭圆圆角，底边保持直角 */
-@Immutable
-data class CouiTopRoundedShape(val radius: Dp, val cornerWeight: Float = CouiCornerWeight) : Shape {
-    init {
-        require(radius.value.isFinite() && radius.value >= 0f) { "圆角半径必须为有限非负值" }
-        require(cornerWeight.isFinite() && cornerWeight >= 2f) { "圆角权重必须为有限值且不小于 2" }
-    }
-
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
-        val r = (radius.value * density.density).coerceIn(0f, size.minDimension.coerceAtLeast(0f) / 2f)
-        if (r == 0f || size.width <= 0f || size.height <= 0f) return Outline.Rectangle(Rect(0f, 0f, size.width, size.height))
-        val sample = sampleHalfCorner(r, cornerWeight.toDouble())
-        val path = Path()
-        path.moveTo(r, 0f)
-        appendCorner(path, size, r, 0, sample)
-        path.lineTo(size.width, size.height)
-        path.lineTo(0f, size.height)
-        path.lineTo(0f, r)
-        appendCorner(path, size, r, 3, sample)
-        path.close()
-        return Outline.Generic(path)
-    }
-}
-
-/** COUI 官方平滑胶囊形状（算法与 COUI-Kit 的 CouiCapsuleShape 一致） */
-object CouiCapsuleShape : Shape {
-    private val quarterContours = LruCache<Size, List<Offset>>(16)
-
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
-        val path = Path()
-        if (size.width <= 0f || size.height <= 0f) return Outline.Generic(path)
-        val quarter = quarterContours[size] ?: buildQuarterContour(size).also {
-            quarterContours.put(size, it)
-        }
-        if (quarter.isEmpty()) return Outline.Generic(path)
-        val halfX = size.width * 0.5f
-        val halfY = size.height * 0.5f
-        path.moveTo(halfX + quarter.first().x, halfY)
-        repeat(4) { quadrant ->
-            quarter.indices.forEach { i ->
-                val p = quarter[if (quadrant % 2 == 0) i else quarter.lastIndex - i]
-                val x = if (quadrant == 1 || quadrant == 2) -p.x else p.x
-                val y = if (quadrant >= 2) -p.y else p.y
-                path.lineTo(halfX + x, halfY + y)
-            }
-        }
-        path.close()
-        return Outline.Generic(path)
-    }
-
-    private fun buildQuarterContour(size: Size): List<Offset> {
-        val halfX = size.width * 0.5
-        val halfY = size.height * 0.5
-        if (capsuleSdf(0.0, 0.0, halfX, halfY) >= 0.0) return emptyList()
-        fun point(angle: Double): Offset {
-            val x = cos(angle)
-            val y = sin(angle)
-            var inner = 0.0
-            var outer = hypot(halfX, halfY)
-            repeat(32) {
-                val radius = (inner + outer) * 0.5
-                if (capsuleSdf(radius * x, radius * y, halfX, halfY) < 0.0) inner = radius else outer = radius
-            }
-            val radius = (inner + outer) * 0.5
-            return Offset((radius * x).toFloat(), (radius * y).toFloat())
-        }
-        val quarter = mutableListOf(point(0.0))
-        fun append(start: Double, a: Offset, end: Double, b: Offset, depth: Int) {
-            val middle = (start + end) * 0.5
-            val p = point(middle)
-            val error = hypot((p.x - (a.x + b.x) * 0.5f).toDouble(), (p.y - (a.y + b.y) * 0.5f).toDouble())
-            if (error > 0.025 && depth < 16) {
-                append(start, a, middle, p, depth + 1)
-                append(middle, p, end, b, depth + 1)
-            } else {
-                quarter.add(b)
-            }
-        }
-        append(0.0, quarter.first(), PI * 0.5, point(PI * 0.5), 0)
-        return quarter
-    }
-
-    private fun capsuleSdf(x: Double, y: Double, halfX: Double, halfY: Double): Double {
-        val vertical = halfX < halfY
-        val qx = hypot(if (vertical) y else x, 1.0)
-        val qy = hypot(if (vertical) x else y, 1.0)
-        val radius = if (vertical) halfX else halfY
-        val a = abs(halfX - halfY)
-        val s = qx - a
-        val hard = max(s, 0.0)
-        val k = radius / 80.0 * 26.6
-        val soft = 0.5 * (s + sqrt(s * s + k * k))
-        val wx = 1.0 - smoothStep(0.0, max(radius / 80.0 * 70.0, 0.001), abs(s))
-        val wy = smoothStep(radius - max(radius / 80.0 * 60.0, 0.001), radius, qy)
-        return hypot(hard + (soft - hard) * wx * wy, qy) - radius
-    }
-
-    private fun smoothStep(start: Double, end: Double, value: Double): Double {
-        val t = ((value - start) / (end - start)).coerceIn(0.0, 1.0)
-        return t * t * (3.0 - 2.0 * t)
-    }
-}
+/** COUI 官方全圆软胶囊：72dp 覆盖任意高度，权重 1.0。 */
+val CouiCapsuleShape: Shape = SquircleShape(COUIRoundCorner.Full, COUIRoundCorner.CapsuleWeight)
 
 /**
  * COUI 官方浅/深色语义映射到 Material3 ColorScheme。
@@ -475,7 +315,7 @@ fun appPageBackground(): Color =
 /** 底部面板形状：COUI 官方圆角 45dp，MD3 保持原 28dp 圆角 */
 @Composable
 fun appSheetShape(): Shape =
-    if (LocalCouiStyle.current) CouiTopRoundedShape(45.dp, 3f) else RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    if (LocalCouiStyle.current) SquircleShape(45.dp, COUIRoundCorner.Large.Weight) else RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
 
 /** COUI 底部面板表面色：官方 surface（面板白 / 深色 #1E1E1E） */
 @Composable
@@ -607,25 +447,15 @@ fun AppIconButton(
     enabled: Boolean = true,
     content: @Composable () -> Unit
 ) {
-    if (!LocalCouiStyle.current) {
+    if (LocalCouiStyle.current) {
+        CouiIconButton(
+            onClick = onClick,
+            modifier = modifier,
+            enabled = enabled,
+            content = content
+        )
+    } else {
         IconButton(onClick = onClick, modifier = modifier, enabled = enabled, content = content)
-        return
-    }
-    val interaction = remember { MutableInteractionSource() }
-    Box(
-        modifier = modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-            .pressable(interactionSource = interaction, indication = SinkFeedback())
-            .clip(CircleShape)
-            .clickable(
-                interactionSource = interaction,
-                indication = LocalIndication.current,
-                enabled = enabled,
-                role = Role.Button,
-                onClick = onClick
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        CompositionLocalProvider(LocalContentColor provides CouiTheme.colorScheme.labelPrimary, content = content)
     }
 }
 
@@ -744,10 +574,12 @@ fun AppScaffold(
     if (LocalCouiStyle.current) {
         val backdrop = rememberLayerBackdrop(backgroundColor = CouiTheme.colorScheme.backgroundWithCard)
         val blurProvider = remember(backdrop) { CouiBlurProvider(backdrop) }
+        val backdropProvider = remember(backdrop) { CouiBackdropProvider(backdrop) }
         CompositionLocalProvider(
             LocalCouiBackdrop provides backdrop,
             LocalPopupMaterialBlur provides blurProvider,
-            LocalPanelMaterialBlur provides blurProvider
+            LocalPanelMaterialBlur provides blurProvider,
+            LocalMaterialBackdrop provides backdropProvider
         ) {
             CouiScaffold(
                 topBar = {
@@ -816,10 +648,12 @@ fun CouiRootScaffold(enabled: Boolean, content: @Composable () -> Unit) {
     if (enabled) {
         val backdrop = rememberLayerBackdrop(backgroundColor = CouiTheme.colorScheme.backgroundWithCard)
         val blurProvider = remember(backdrop) { CouiBlurProvider(backdrop) }
+        val backdropProvider = remember(backdrop) { CouiBackdropProvider(backdrop) }
         CompositionLocalProvider(
             LocalCouiBackdrop provides backdrop,
             LocalPopupMaterialBlur provides blurProvider,
-            LocalPanelMaterialBlur provides blurProvider
+            LocalPanelMaterialBlur provides blurProvider,
+            LocalMaterialBackdrop provides backdropProvider
         ) {
             CouiScaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0)) {
                 Box(Modifier.fillMaxSize().layerBackdrop(backdrop)) { content() }
