@@ -4,6 +4,11 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/.
  */
 
+@file:OptIn(
+    androidx.compose.material3.ExperimentalMaterial3Api::class,
+    androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class
+)
+
 package com.zex.zexbrowse.ui
 
 import android.util.LruCache
@@ -24,6 +29,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.progressSemantics
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ColorScheme
@@ -79,14 +86,28 @@ private const val CouiCornerWeight = 2.5f
 
 /** COUI 官方 G2 超椭圆圆角形状（算法与 COUI-Kit 的 CouiShape 一致） */
 @Immutable
-data class CouiShape(val radius: Dp, val cornerWeight: Float = CouiCornerWeight) : Shape {
+class CouiShape(
+    val radius: Dp,
+    val cornerWeight: Float = CouiCornerWeight,
+    topStart: CornerSize = CornerSize(radius),
+    topEnd: CornerSize = CornerSize(radius),
+    bottomEnd: CornerSize = CornerSize(radius),
+    bottomStart: CornerSize = CornerSize(radius)
+) : CornerBasedShape(topStart, topEnd, bottomEnd, bottomStart) {
     init {
         require(radius.value.isFinite() && radius.value >= 0f) { "圆角半径必须为有限非负值" }
         require(cornerWeight.isFinite() && cornerWeight >= 2f) { "圆角权重必须为有限值且不小于 2" }
     }
 
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
-        val r = (radius.value * density.density).coerceIn(0f, size.minDimension.coerceAtLeast(0f) / 2f)
+    override fun createOutline(
+        size: Size,
+        topStart: Float,
+        topEnd: Float,
+        bottomEnd: Float,
+        bottomStart: Float,
+        layoutDirection: LayoutDirection
+    ): Outline {
+        val r = topStart.coerceIn(0f, size.minDimension.coerceAtLeast(0f) / 2f)
         if (r == 0f) return Outline.Rectangle(Rect(0f, 0f, size.width, size.height))
         val sample = sampleHalfCorner(r, cornerWeight.toDouble())
         val path = Path()
@@ -97,6 +118,13 @@ data class CouiShape(val radius: Dp, val cornerWeight: Float = CouiCornerWeight)
         path.close()
         return Outline.Generic(path)
     }
+
+    override fun copy(
+        topStart: CornerSize,
+        topEnd: CornerSize,
+        bottomEnd: CornerSize,
+        bottomStart: CornerSize
+    ): CornerBasedShape = CouiShape(radius, cornerWeight, topStart, topEnd, bottomEnd, bottomStart)
 }
 
 private class HalfCornerSample(val segments: Int, val diagonal: Double, val halfCorner: DoubleArray)
