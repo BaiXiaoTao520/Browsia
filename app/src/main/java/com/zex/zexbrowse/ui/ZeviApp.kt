@@ -2094,8 +2094,9 @@ private fun HomeMenuSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = appSheetShape(),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        dragHandle = { BottomSheetDefaults.DragHandle() }
+        scrimColor = appSheetScrimColor(),
+        containerColor = appSheetContainerColor(),
+        dragHandle = { AppSheetDragHandle() }
     ) {
         Column(
             Modifier.fillMaxWidth()
@@ -3173,8 +3174,9 @@ private fun RecommendationInfoDialog(
         },
         sheetState = sheetState,
         shape = appSheetShape(),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        dragHandle = { BottomSheetDefaults.DragHandle() }
+        scrimColor = appSheetScrimColor(),
+        containerColor = appSheetContainerColor(),
+        dragHandle = { AppSheetDragHandle() }
     ) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
@@ -3274,8 +3276,9 @@ private fun BrowserNoticeDialog(
         },
         sheetState = sheetState,
         shape = appSheetShape(),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        dragHandle = { BottomSheetDefaults.DragHandle() }
+        scrimColor = appSheetScrimColor(),
+        containerColor = appSheetContainerColor(),
+        dragHandle = { AppSheetDragHandle() }
     ) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp),
@@ -3386,8 +3389,9 @@ private fun RecommendationDownloadDialog(
         },
         sheetState = sheetState,
         shape = appSheetShape(),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        dragHandle = { BottomSheetDefaults.DragHandle() }
+        scrimColor = appSheetScrimColor(),
+        containerColor = appSheetContainerColor(),
+        dragHandle = { AppSheetDragHandle() }
     ) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp),
@@ -3417,7 +3421,7 @@ private fun RecommendationDownloadDialog(
                             Text(stringResource(R.string.s075, progress), style = MaterialTheme.typography.bodyMedium)
                         } else {
                             // 连接中：不确定态波浪条，无限滚动
-                            LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth(), amplitude = 0.5f, wavelength = 24.dp)
+                            AppLoadingBar(modifier = Modifier.fillMaxWidth())
                             Text(stringResource(R.string.s076), style = MaterialTheme.typography.bodyMedium)
                         }
                     }
@@ -4246,8 +4250,9 @@ private fun BrowserToolboxSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = appSheetShape(),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        dragHandle = { BottomSheetDefaults.DragHandle() }
+        scrimColor = appSheetScrimColor(),
+        containerColor = appSheetContainerColor(),
+        dragHandle = { AppSheetDragHandle() }
     ) {
         Column(
             Modifier.fillMaxWidth()
@@ -4334,8 +4339,9 @@ private fun LinkMenuSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = appSheetShape(),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        dragHandle = { BottomSheetDefaults.DragHandle() }
+        scrimColor = appSheetScrimColor(),
+        containerColor = appSheetContainerColor(),
+        dragHandle = { AppSheetDragHandle() }
     ) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp),
@@ -4387,8 +4393,9 @@ private fun SelectionMenuSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = appSheetShape(),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        dragHandle = { BottomSheetDefaults.DragHandle() }
+        scrimColor = appSheetScrimColor(),
+        containerColor = appSheetContainerColor(),
+        dragHandle = { AppSheetDragHandle() }
     ) {
         Column(
             Modifier.fillMaxWidth()
@@ -5188,8 +5195,9 @@ private fun DownloadLogSheet(item: DownloadEntity, onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = appSheetShape(),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        dragHandle = { BottomSheetDefaults.DragHandle() }
+        scrimColor = appSheetScrimColor(),
+        containerColor = appSheetContainerColor(),
+        dragHandle = { AppSheetDragHandle() }
     ) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp),
@@ -5329,7 +5337,11 @@ private fun InstallProgressSheet(viewModel: BrowserViewModel) {
                 skipPartiallyExpanded = true,
                 confirmValueChange = { it != SheetValue.Hidden }
             ),
-            sheetGesturesEnabled = false
+            sheetGesturesEnabled = false,
+            shape = appSheetShape(),
+            containerColor = appSheetContainerColor(),
+            scrimColor = appSheetScrimColor(),
+            dragHandle = { AppSheetDragHandle() }
         ) {
             Column(
                 Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 28.dp),
@@ -5361,7 +5373,7 @@ private fun InstallProgressSheet(viewModel: BrowserViewModel) {
                         modifier = Modifier.padding(12.dp)
                     )
                 }
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                if (LocalCouiStyle.current) AppLoadingBar(modifier = Modifier.fillMaxWidth()) else LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 TextButton(
                     onClick = { viewModel.finishInstalling(attempt) },
                     modifier = Modifier.align(Alignment.End)
@@ -5581,8 +5593,9 @@ private fun InstallConfirmSheet(name: String, onConfirm: () -> Unit, onDismiss: 
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = appSheetShape(),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        dragHandle = { BottomSheetDefaults.DragHandle() }
+        scrimColor = appSheetScrimColor(),
+        containerColor = appSheetContainerColor(),
+        dragHandle = { AppSheetDragHandle() }
     ) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp),
@@ -6429,8 +6442,9 @@ private fun AppDialog(
         onDismissRequest = dismiss,
         sheetState = sheetState,
         shape = appSheetShape(),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        dragHandle = { BottomSheetDefaults.DragHandle() }
+        scrimColor = appSheetScrimColor(),
+        containerColor = appSheetContainerColor(),
+        dragHandle = { AppSheetDragHandle() }
     ) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp),
@@ -6527,8 +6541,9 @@ private fun ConfirmSheet(
         onDismissRequest = dismiss,
         sheetState = sheetState,
         shape = appSheetShape(),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        dragHandle = { BottomSheetDefaults.DragHandle() }
+        scrimColor = appSheetScrimColor(),
+        containerColor = appSheetContainerColor(),
+        dragHandle = { AppSheetDragHandle() }
     ) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp),
@@ -6640,8 +6655,9 @@ private fun FormSheet(
         onDismissRequest = dismiss,
         sheetState = sheetState,
         shape = appSheetShape(),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        dragHandle = { BottomSheetDefaults.DragHandle() }
+        scrimColor = appSheetScrimColor(),
+        containerColor = appSheetContainerColor(),
+        dragHandle = { AppSheetDragHandle() }
     ) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp),
@@ -7454,8 +7470,9 @@ private fun RootInstallConfirmSheet(onConfirm: () -> Unit, onDismiss: () -> Unit
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = appSheetShape(),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        dragHandle = { BottomSheetDefaults.DragHandle() }
+        scrimColor = appSheetScrimColor(),
+        containerColor = appSheetContainerColor(),
+        dragHandle = { AppSheetDragHandle() }
     ) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp),
@@ -7556,8 +7573,9 @@ private fun DarkReaderConfirmSheet(onConfirm: () -> Unit, onDismiss: () -> Unit)
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = appSheetShape(),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        dragHandle = { BottomSheetDefaults.DragHandle() }
+        scrimColor = appSheetScrimColor(),
+        containerColor = appSheetContainerColor(),
+        dragHandle = { AppSheetDragHandle() }
     ) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp),
@@ -7932,10 +7950,14 @@ private fun StorageScreen(
                             }
                         }
                         Spacer(Modifier.height(18.dp))
-                        LinearProgressIndicator(
-                            progress = { progressAnim.value.coerceIn(0f, 1f) },
-                            modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape)
-                        )
+                        if (LocalCouiStyle.current) {
+                            AppProgressBar(progress = progressAnim.value, modifier = Modifier.fillMaxWidth())
+                        } else {
+                            LinearProgressIndicator(
+                                progress = { progressAnim.value.coerceIn(0f, 1f) },
+                                modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape)
+                            )
+                        }
                         Spacer(Modifier.height(10.dp))
                         Text(
                             "${(progressAnim.value * 100).toInt()}%",
@@ -7983,10 +8005,14 @@ private fun StorageScreen(
                         )
                         if (current.deviceTotal > 0L) {
                             Spacer(Modifier.height(12.dp))
-                            LinearProgressIndicator(
-                                progress = { (current.appUsed.toFloat() / current.deviceTotal).coerceIn(0f, 1f) },
-                                modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape)
-                            )
+                            if (LocalCouiStyle.current) {
+                                AppProgressBar(progress = current.appUsed.toFloat() / current.deviceTotal, modifier = Modifier.fillMaxWidth())
+                            } else {
+                                LinearProgressIndicator(
+                                    progress = { (current.appUsed.toFloat() / current.deviceTotal).coerceIn(0f, 1f) },
+                                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape)
+                                )
+                            }
                             Spacer(Modifier.height(10.dp))
                             Text(
                                 stringResource(
@@ -8832,9 +8858,10 @@ private fun LanguageSheet(
         sheetState = sheetState,
         // 只圆角上两角：面板从底边升起、底边贴屏幕，底部不需要圆角
         shape = appSheetShape(),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        scrimColor = appSheetScrimColor(),
+        containerColor = appSheetContainerColor(),
         // 拖拽手柄（小横条）：告诉用户面板可以下拉关闭
-        dragHandle = { BottomSheetDefaults.DragHandle() }
+        dragHandle = { AppSheetDragHandle() }
     ) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp),
@@ -8997,8 +9024,9 @@ private fun AdvancedSettingsScreen(onDebug: () -> Unit, onBack: () -> Unit) {
             onDismissRequest = { showLinkDiagnostics = false },
             sheetState = sheetState,
             shape = appSheetShape(),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            dragHandle = { BottomSheetDefaults.DragHandle() }
+            scrimColor = appSheetScrimColor(),
+            containerColor = appSheetContainerColor(),
+            dragHandle = { AppSheetDragHandle() }
         ) {
             Column(
                 Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp),
@@ -9779,6 +9807,10 @@ private fun WavyProgressBar(
     strokeWidth: Dp = 4.dp,
     wavelength: Dp = 30.dp
 ) {
+    if (LocalCouiStyle.current) {
+        AppProgressBar(progress = progress, modifier = modifier, color = color)
+        return
+    }
     val animated by animateFloatAsState(
         targetValue = progress,
         animationSpec = WavyProgressIndicatorDefaults.ProgressAnimationSpec,
@@ -10033,8 +10065,9 @@ private fun AboutScreen(
             onDismissRequest = dismissContributors,
             sheetState = sheetState,
             shape = appSheetShape(),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            dragHandle = { BottomSheetDefaults.DragHandle() }
+            scrimColor = appSheetScrimColor(),
+            containerColor = appSheetContainerColor(),
+            dragHandle = { AppSheetDragHandle() }
         ) {
             Column(
                 Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp),
@@ -10141,8 +10174,9 @@ private fun ChoicePromptSheet(
         onDismissRequest = { finish(null) },
         sheetState = sheetState,
         shape = appSheetShape(),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        dragHandle = { BottomSheetDefaults.DragHandle() }
+        scrimColor = appSheetScrimColor(),
+        containerColor = appSheetContainerColor(),
+        dragHandle = { AppSheetDragHandle() }
     ) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp),
@@ -10247,8 +10281,9 @@ private fun AlertPromptSheet(
         onDismissRequest = { finish(false, null) },
         sheetState = sheetState,
         shape = appSheetShape(),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        dragHandle = { BottomSheetDefaults.DragHandle() }
+        scrimColor = appSheetScrimColor(),
+        containerColor = appSheetContainerColor(),
+        dragHandle = { AppSheetDragHandle() }
     ) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp),
@@ -10344,8 +10379,9 @@ private fun SponsorSheet(
         onDismissRequest = dismiss,
         sheetState = sheetState,
         shape = appSheetShape(),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        dragHandle = { BottomSheetDefaults.DragHandle() }
+        scrimColor = appSheetScrimColor(),
+        containerColor = appSheetContainerColor(),
+        dragHandle = { AppSheetDragHandle() }
     ) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp),
@@ -10521,8 +10557,9 @@ private fun UpdateSettingsSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = appSheetShape(),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        dragHandle = { BottomSheetDefaults.DragHandle() }
+        scrimColor = appSheetScrimColor(),
+        containerColor = appSheetContainerColor(),
+        dragHandle = { AppSheetDragHandle() }
     ) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp),
@@ -10712,8 +10749,9 @@ private fun SponsorDialog(onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = appSheetShape(),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        dragHandle = { BottomSheetDefaults.DragHandle() }
+        scrimColor = appSheetScrimColor(),
+        containerColor = appSheetContainerColor(),
+        dragHandle = { AppSheetDragHandle() }
     ) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp),
@@ -10899,8 +10937,9 @@ private fun UpdateBetaIntroDialog(release: ReleaseInfo, onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = appSheetShape(),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        dragHandle = { BottomSheetDefaults.DragHandle() }
+        scrimColor = appSheetScrimColor(),
+        containerColor = appSheetContainerColor(),
+        dragHandle = { AppSheetDragHandle() }
     ) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp),
@@ -10995,8 +11034,9 @@ private fun UpdateIntroDialog(
         sheetState = sheetState,
         // 只圆角上两角，底边贴屏幕不加圆角
         shape = appSheetShape(),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        dragHandle = { BottomSheetDefaults.DragHandle() }
+        scrimColor = appSheetScrimColor(),
+        containerColor = appSheetContainerColor(),
+        dragHandle = { AppSheetDragHandle() }
     ) {
         Column(
             // 整块可滚动，确保小屏幕上渠道和按钮仍可访问；日志保留独立滚动。
@@ -11351,10 +11391,8 @@ private fun UpgradeScreen(
                 }
                 Spacer(Modifier.height(24.dp))
                 if (phase == UpgradePhase.INSTALLING || (phase == UpgradePhase.CONNECTING && progress.downloadedBytes == 0L)) {
-                    LinearWavyProgressIndicator(
+                    AppLoadingBar(
                         modifier = Modifier.fillMaxWidth(),
-                        amplitude = 0.5f,
-                        wavelength = 24.dp,
                         color = Color.White,
                         trackColor = Color.White.copy(alpha = 0.2f)
                     )

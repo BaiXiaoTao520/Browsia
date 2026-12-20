@@ -234,10 +234,10 @@ class UpdateChecker(
         return ReleaseInfo(
             version = tag,
             notes = json.optString("body"),
-            // 两条通道都用「Zevi-版本号-arm64-v8a.apk」命名，
+            // 两条通道都用「Browsia-版本号-arm64-v8a.apk」命名，
             // latest/download 那条固定路径已不再指向正式包，只能按版本号拼确切地址
             downloadUrl = direct.ifBlank {
-                "https://github.com/BaiXiaoTao520/Browsia/releases/download/v$tag/Zevi-$tag-arm64-v8a.apk"
+                "https://github.com/BaiXiaoTao520/Browsia/releases/download/v$tag/Browsia-$tag-arm64-v8a.apk"
             }
         )
     }
@@ -287,7 +287,7 @@ class UpdateChecker(
                     .find(entry)?.groupValues?.get(1) ?: githubReleasePage(title)
             } else {
                 // 与 API 路径保持一致的版本化地址；latest/download 已不再指向正式包
-                "https://github.com/BaiXiaoTao520/Browsia/releases/download/v$version/Zevi-$version-arm64-v8a.apk"
+                "https://github.com/BaiXiaoTao520/Browsia/releases/download/v$version/Browsia-$version-arm64-v8a.apk"
             }
         )
     }

@@ -7,17 +7,26 @@
 package com.zex.zexbrowse.ui
 
 import android.util.LruCache
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.WavyProgressIndicatorDefaults
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
@@ -29,6 +38,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -39,6 +49,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -334,10 +345,103 @@ fun couiTypography(): Typography {
     )
 }
 
-/** 底部面板形状：COUI 使用超椭圆顶部圆角，MD3 保持原 28dp 圆角 */
+/** 底部面板形状：COUI 官方圆角 45dp，MD3 保持原 28dp 圆角 */
 @Composable
 fun appSheetShape(): Shape =
-    if (LocalCouiStyle.current) CouiTopRoundedShape(28.dp, 3f) else RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    if (LocalCouiStyle.current) CouiTopRoundedShape(45.dp, 3f) else RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+
+/** COUI 底部面板表面色：浅色纯白，深色官方 0xFF383838 */
+@Composable
+fun appSheetContainerColor(): Color =
+    if (LocalCouiStyle.current) {
+        if (LocalAppDark.current) Color(0xFF383838) else Color.White
+    } else MaterialTheme.colorScheme.surfaceContainerLow
+
+/** COUI 底部面板遮罩强度：浅色 0.2、深色 0.6（官方 CouiDialogDefaults.dimAmount） */
+@Composable
+fun appSheetScrimColor(): Color =
+    if (LocalCouiStyle.current) {
+        Color.Black.copy(alpha = if (LocalAppDark.current) 0.6f else 0.2f)
+    } else BottomSheetDefaults.ScrimColor
+
+/** COUI 底部面板拖动条：36×4dp 胶囊，距顶 12dp，浅/深色半透明黑/白 */
+@Composable
+fun AppSheetDragHandle() {
+    if (!LocalCouiStyle.current) {
+        BottomSheetDefaults.DragHandle()
+        return
+    }
+    val dark = LocalAppDark.current
+    Canvas(Modifier.fillMaxWidth().height(16.dp)) {
+        val w = 36.dp.toPx()
+        val h = 4.dp.toPx()
+        drawRoundRect(
+            color = if (dark) Color(0x40FFFFFF) else Color(0x29000000),
+            topLeft = Offset((size.width - w) / 2f, 12.dp.toPx()),
+            size = Size(w, h),
+            cornerRadius = CornerRadius(h / 2f)
+        )
+    }
+}
+
+/** COUI 不确定态加载条：4dp 细轨 + 胶囊滑块；MD3 保持原波浪指示器 */
+@Composable
+fun AppLoadingBar(
+    modifier: Modifier = Modifier,
+    color: Color? = null,
+    trackColor: Color? = null
+) {
+    if (!LocalCouiStyle.current) {
+        LinearWavyProgressIndicator(
+            modifier = modifier,
+            amplitude = 0.5f,
+            wavelength = 24.dp,
+            color = color ?: WavyProgressIndicatorDefaults.indicatorColor,
+            trackColor = trackColor ?: WavyProgressIndicatorDefaults.trackColor
+        )
+        return
+    }
+    val scheme = MaterialTheme.colorScheme
+    val fill = color ?: scheme.primary
+    val track = trackColor ?: if (color != null) color.copy(alpha = 0.2f) else scheme.onSurface.copy(alpha = 0.12f)
+    val transition = rememberInfiniteTransition(label = "couiLoadingBar")
+    val shift by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(1100, easing = LinearEasing)),
+        label = "couiLoadingShift"
+    )
+    Canvas(modifier.height(4.dp).clip(CouiCapsuleShape)) {
+        val h = size.height
+        val r = CornerRadius(h / 2f)
+        drawRoundRect(color = track, cornerRadius = r)
+        val seg = size.width * 0.35f
+        val x = (size.width + seg) * shift - seg
+        drawRoundRect(color = fill, topLeft = Offset(x, 0f), size = Size(seg, h), cornerRadius = r)
+    }
+}
+
+/** COUI 确定态进度条：4dp 细轨 + 胶囊填充；MD3 由调用方继续使用波浪条 */
+@Composable
+fun AppProgressBar(
+    progress: Float,
+    modifier: Modifier = Modifier,
+    color: Color? = null
+) {
+    val animated by animateFloatAsState(
+        targetValue = progress.coerceIn(0f, 1f),
+        animationSpec = tween(180),
+        label = "couiProgress"
+    )
+    val fill = color ?: MaterialTheme.colorScheme.primary
+    val track = if (color != null) color.copy(alpha = 0.24f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+    Canvas(modifier.height(4.dp).clip(CouiCapsuleShape)) {
+        val r = CornerRadius(size.height / 2f)
+        drawRoundRect(color = track, cornerRadius = r)
+        val w = size.width * animated
+        if (w > 0f) drawRoundRect(color = fill, size = Size(w, size.height), cornerRadius = r)
+    }
+}
 
 /**
  * 按当前主题风格切换开关：MD3 使用 Material Switch；COUI 使用官方 44×24 胶囊、18dp 滑块规格。
