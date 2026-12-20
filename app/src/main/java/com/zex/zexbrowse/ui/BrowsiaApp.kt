@@ -18,6 +18,12 @@ import io.github.suqi8.coui.kmp.basic.BasicComponent as CouiBasicComponent
 import io.github.suqi8.coui.kmp.preference.SwitchPreference as CouiSwitchPreference
 import io.github.suqi8.coui.kmp.preference.OverlayDropdownPreference as CouiOverlayDropdownPreference
 import io.github.suqi8.coui.kmp.preference.CheckboxPreference as CouiCheckboxPreference
+import io.github.suqi8.coui.kmp.overlay.OverlayDialog as CouiOverlayDialog
+import io.github.suqi8.coui.kmp.overlay.OverlayListPopup as CouiOverlayListPopup
+import io.github.suqi8.coui.kmp.basic.ListPopupColumn as CouiListPopupColumn
+import io.github.suqi8.coui.kmp.basic.DropdownImpl as CouiDropdownImpl
+import io.github.suqi8.coui.kmp.layout.DialogButtonBar as CouiDialogButtonBar
+import io.github.suqi8.coui.kmp.layout.DialogButtonBarAction as CouiDialogButtonBarAction
 import io.github.suqi8.coui.kmp.basic.Card as CouiCard
 import io.github.suqi8.coui.kmp.basic.CardListGroup as CouiCardListGroup
 import io.github.suqi8.coui.kmp.preference.ArrowPreference as CouiArrowPreference
@@ -558,10 +564,10 @@ private fun IncognitoHomeScreen(
             Spacer(Modifier.height(32.dp))
 
             // 搜索入口：在无痕环境下直接搜，结果落在无痕标签里
-            OutlinedTextField(
+            AppTextField(
                 value = query,
                 onValueChange = { query = it },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                modifier = Modifier.fillMaxWidth()
                     .onGloballyPositioned { coords ->
                         val pos = coords.positionInRoot()
                         searchTopPx = pos.y
@@ -578,27 +584,14 @@ private fun IncognitoHomeScreen(
                             scope.launch { scrollState.animateScrollTo(searchTop) }
                         }
                     },
-                placeholder = {
-                    Text(stringResource(R.string.incognito_search_hint), color = Color(0xFFA896C8))
-                },
+                label = stringResource(R.string.incognito_search_hint),
                 singleLine = true,
-                shape = RoundedCornerShape(28.dp),
                 leadingIcon = { Icon(Icons.Default.Search, null, tint = Color(0xFFB49BE8)) },
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(
                     onSearch = { if (query.isNotBlank()) onSearch(query.trim()) }
-                ),
-                colors = OutlinedTextFieldDefaults.colors(
-                    unfocusedBorderColor = Color(0xFF5B4A80),
-                    focusedBorderColor = Color(0xFFB49BE8),
-                    unfocusedContainerColor = Color(0xFF352550),
-                    focusedContainerColor = Color(0xFF352550),
-                    cursorColor = Color(0xFFD6C4FF),
-                    focusedTextColor = Color.White,
-                    unfocusedTextColor = Color.White
                 )
             )
-
             Spacer(Modifier.height(20.dp))
 
             Button(
@@ -4126,17 +4119,17 @@ private fun BookmarkDialog(initial: QuickSite? = null, onSubmit: (QuickSite) -> 
         onConfirm = { if (valid) onSubmit(QuickSite(title.trim(), url.trim(), title.trim().take(1))) },
         onDismiss = onDismiss
     ) {
-        OutlinedTextField(
-            title,
-            { title = it },
-            label = { Text(stringResource(R.string.s102)) },
+        AppTextField(
+            value = title,
+            onValueChange = { title = it },
+            label = stringResource(R.string.s102),
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
-        OutlinedTextField(
-            url,
-            { url = it },
-            label = { Text(stringResource(R.string.s103)) },
+        AppTextField(
+            value = url,
+            onValueChange = { url = it },
+            label = stringResource(R.string.s103),
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
@@ -6171,28 +6164,19 @@ private fun SettingsScreen(
                             searchBottom = pos.y + coords.size.height
                         }
                 ) {
-                OutlinedTextField(
+                AppTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    // 不写 height：让 M3 用自然高度（56dp）并在内部垂直居中，
-                    // leadingIcon 与占位文字才会与输入框中心线对齐
                     modifier = Modifier.fillMaxWidth()
                         .onFocusChanged { searchFocused = it.isFocused },
-                    placeholder = { Text(stringResource(R.string.s302), style = MaterialTheme.typography.bodyMedium) },
+                    label = stringResource(R.string.s302),
                     singleLine = true,
-                    shape = if (LocalCouiStyle.current) CouiCapsuleShape else RoundedCornerShape(18.dp),
                     leadingIcon = { Icon(Icons.Default.Search, stringResource(R.string.s214)) },
                     trailingIcon = {
                         if (searchQuery.isNotEmpty()) {
                             AppIconButton(onClick = { searchQuery = "" }) { Icon(appCloseIcon(), stringResource(R.string.s092)) }
                         }
-                    },
-                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = Color.Transparent,
-                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                    )
+                    }
                 )
                 }
             }
@@ -6582,6 +6566,68 @@ private fun AppDialog(
     }
     val iconContainer = if (destructive) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer
     val iconTint = if (destructive) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer
+    if (LocalCouiStyle.current) {
+        CouiOverlayDialog(
+            show = true,
+            onDismissRequest = onDismissRequest,
+            customContent = {
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Surface(
+                            modifier = Modifier.size(44.dp),
+                            color = iconContainer,
+                            shape = MaterialTheme.shapes.medium
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(icon, null, tint = iconTint, modifier = Modifier.size(22.dp))
+                            }
+                        }
+                        if (title != null) {
+                            Spacer(Modifier.width(14.dp))
+                            CompositionLocalProvider(
+                                LocalTextStyle provides MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+                            ) {
+                                Box(Modifier.weight(1f)) { title() }
+                            }
+                        }
+                    }
+                    if (text != null) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+                            shape = MaterialTheme.shapes.large,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh
+                        ) {
+                            CompositionLocalProvider(LocalTextStyle provides MaterialTheme.typography.bodyMedium) {
+                                Box(
+                                    Modifier.fillMaxWidth()
+                                        .heightIn(max = 320.dp)
+                                        .verticalScroll(rememberScrollState())
+                                        .padding(14.dp)
+                                ) { text() }
+                            }
+                        }
+                    }
+                    Row(
+                        Modifier.fillMaxWidth().padding(top = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (dismissButton != null) {
+                            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { dismissButton(onDismissRequest) }
+                            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { confirmButton() }
+                        } else {
+                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { confirmButton() }
+                        }
+                    }
+                }
+            },
+            content = {}
+        )
+        return
+    }
     AppBottomSheet(
         onDismissRequest = dismiss,
         sheetState = sheetState,
@@ -6681,6 +6727,21 @@ private fun ConfirmSheet(
     val accent = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
     val accentContainer = if (destructive) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer
     val onAccentContainer = if (destructive) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer
+    if (LocalCouiStyle.current) {
+        CouiOverlayDialog(
+            show = true,
+            title = title,
+            summary = message,
+            onDismissRequest = onDismiss,
+            content = {
+                CouiDialogButtonBar(
+                    negative = CouiDialogButtonBarAction(text = dismissText, onClick = onDismiss),
+                    positive = CouiDialogButtonBarAction(text = confirmText, recommended = true, onClick = onConfirm)
+                )
+            }
+        )
+        return
+    }
     AppBottomSheet(
         onDismissRequest = dismiss,
         sheetState = sheetState,
@@ -6794,6 +6855,33 @@ private fun FormSheet(
             runCatching { sheetState.hide() }
             onDismiss()
         }
+    }
+    if (LocalCouiStyle.current) {
+        CouiOverlayDialog(
+            show = true,
+            title = title,
+            summary = subtitle,
+            onDismissRequest = onDismiss,
+            customContent = {
+                Column(
+                    Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    content = content
+                )
+            },
+            content = {
+                CouiDialogButtonBar(
+                    negative = CouiDialogButtonBarAction(text = stringResource(R.string.s071), onClick = onDismiss),
+                    positive = CouiDialogButtonBarAction(
+                        text = confirmText,
+                        enabled = confirmEnabled,
+                        recommended = true,
+                        onClick = onConfirm
+                    )
+                )
+            }
+        )
+        return
     }
     AppBottomSheet(
         onDismissRequest = dismiss,
@@ -7085,6 +7173,45 @@ private fun CustomSearchEngineRow(
 ) {
     // 状态绑定到当前条目：列表按位置复用槽位时不会把上一行的展开状态带给另一行
     var menuExpanded by remember(engine) { mutableStateOf(false) }
+    if (LocalCouiStyle.current) {
+        Box {
+            CouiPreferenceCard(Modifier.padding(vertical = 1.dp)) {
+                CouiBasicComponent(
+                    title = engine.title,
+                    summary = engine.url,
+                    selected = selected,
+                    onClick = onSelect,
+                    startAction = if (selected) {
+                        { Icon(Icons.Default.Check, null) }
+                    } else null,
+                    endActions = {
+                        AppIconButton(onClick = { menuExpanded = true }) {
+                            Icon(appMoreIcon(), stringResource(R.string.s115))
+                        }
+                    }
+                )
+            }
+            CouiOverlayListPopup(show = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                CouiListPopupColumn {
+                    CouiDropdownImpl(
+                        text = stringResource(R.string.s323),
+                        optionSize = 2,
+                        isSelected = false,
+                        index = 0,
+                        onSelectedIndexChange = { menuExpanded = false; onEdit() }
+                    )
+                    CouiDropdownImpl(
+                        text = stringResource(R.string.s145),
+                        optionSize = 2,
+                        isSelected = false,
+                        index = 1,
+                        onSelectedIndexChange = { menuExpanded = false; onDelete() }
+                    )
+                }
+            }
+        }
+        return
+    }
     Box {
         ListItem(
             headlineContent = { Text(engine.title, maxLines = 1) },
@@ -7130,18 +7257,18 @@ private fun CustomSearchEngineDialog(
         onConfirm = { if (valid) onSubmit(CustomSearchEngine(title.trim(), url.trim())) },
         onDismiss = onDismiss
     ) {
-        OutlinedTextField(
-            title,
-            { title = it },
-            label = { Text(stringResource(R.string.s102)) },
+        AppTextField(
+            value = title,
+            onValueChange = { title = it },
+            label = stringResource(R.string.s102),
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
-        OutlinedTextField(
-            url,
-            { url = it },
-            label = { Text(stringResource(R.string.s325)) },
-            supportingText = { Text(stringResource(R.string.s326)) },
+        AppTextField(
+            value = url,
+            onValueChange = { url = it },
+            label = stringResource(R.string.s325),
+            supportingText = stringResource(R.string.s326),
             isError = url.isNotBlank() && !url.contains("{query}"),
             minLines = 2,
             modifier = Modifier.fillMaxWidth()
@@ -7405,6 +7532,45 @@ private fun CustomUserAgentScreen(
 @Composable
 private fun CustomUserAgentRow(agent: CustomUserAgent, selected: Boolean, onSelect: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
     var menuExpanded by remember { mutableStateOf(false) }
+    if (LocalCouiStyle.current) {
+        Box {
+            CouiPreferenceCard(Modifier.padding(vertical = 1.dp)) {
+                CouiBasicComponent(
+                    title = agent.title,
+                    summary = agent.ua,
+                    selected = selected,
+                    onClick = onSelect,
+                    startAction = if (selected) {
+                        { Icon(Icons.Default.Check, null) }
+                    } else null,
+                    endActions = {
+                        AppIconButton(onClick = { menuExpanded = true }) {
+                            Icon(appMoreIcon(), stringResource(R.string.s115))
+                        }
+                    }
+                )
+            }
+            CouiOverlayListPopup(show = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                CouiListPopupColumn {
+                    CouiDropdownImpl(
+                        text = stringResource(R.string.s323),
+                        optionSize = 2,
+                        isSelected = false,
+                        index = 0,
+                        onSelectedIndexChange = { menuExpanded = false; onEdit() }
+                    )
+                    CouiDropdownImpl(
+                        text = stringResource(R.string.s145),
+                        optionSize = 2,
+                        isSelected = false,
+                        index = 1,
+                        onSelectedIndexChange = { menuExpanded = false; onDelete() }
+                    )
+                }
+            }
+        }
+        return
+    }
     Box {
         ListItem(
             headlineContent = { Text(agent.title, maxLines = 1) },
@@ -7445,17 +7611,17 @@ private fun CustomUserAgentDialog(initial: CustomUserAgent? = null, onSubmit: (C
         onConfirm = { if (valid) onSubmit(CustomUserAgent(title.trim(), ua.trim())) },
         onDismiss = onDismiss
     ) {
-        OutlinedTextField(
-            title,
-            { title = it },
-            label = { Text(stringResource(R.string.s336)) },
+        AppTextField(
+            value = title,
+            onValueChange = { title = it },
+            label = stringResource(R.string.s336),
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
-        OutlinedTextField(
-            ua,
-            { ua = it },
-            label = { Text(stringResource(R.string.s337)) },
+        AppTextField(
+            value = ua,
+            onValueChange = { ua = it },
+            label = stringResource(R.string.s337),
             minLines = 4,
             modifier = Modifier.fillMaxWidth()
         )
@@ -8970,6 +9136,19 @@ private fun SelectionScreen(
 
 @Composable
 private fun ChoiceItem(title: String, selected: Boolean, onClick: () -> Unit) {
+    if (LocalCouiStyle.current) {
+        CouiPreferenceCard(Modifier.padding(vertical = 1.dp)) {
+            CouiBasicComponent(
+                title = title,
+                selected = selected,
+                onClick = onClick,
+                endIcon = if (selected) {
+                    { Icon(Icons.Default.Check, null) }
+                } else null
+            )
+        }
+        return
+    }
     // 卡片式单选：此前是裸 ListItem，在一堆卡片页面里显得扁平。
     // 选中时用 primaryContainer 强调，未选中用 surfaceContainerHigh，
     // 右侧勾只在选中时出现，减少视觉噪音
@@ -10002,13 +10181,13 @@ private fun DownloadDialog(url: String, onDownload: (String) -> Unit, onDismiss:
                 Spacer(Modifier.height(12.dp))
                 // 文件名可编辑：部分站点（网盘跳转、需登录的下载入口）拿不到真实文件名，
                 // 此时用户可手动修正，避免落盘成 download.aspx 这类无意义名字。
-                OutlinedTextField(
+                AppTextField(
                     value = fileName,
                     onValueChange = { fileName = it },
-                    label = { Text(stringResource(R.string.s395)) },
+                    label = stringResource(R.string.s395),
                     singleLine = true,
                     isError = !DownloadTarget.isValidName(fileName),
-                    supportingText = { if (!DownloadTarget.isValidName(fileName)) Text(stringResource(R.string.dl_err_invalid_name)) },
+                    supportingText = if (!DownloadTarget.isValidName(fileName)) stringResource(R.string.dl_err_invalid_name) else null,
                     modifier = Modifier.fillMaxWidth()
                 )
                 if (sizeBytes > 0L) {
@@ -10572,7 +10751,7 @@ private fun AlertPromptSheet(
                 }
             }
             if (isText) {
-                OutlinedTextField(
+                AppTextField(
                     value = input,
                     onValueChange = { input = it },
                     singleLine = true,
