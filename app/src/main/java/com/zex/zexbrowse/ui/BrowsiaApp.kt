@@ -18,6 +18,9 @@ import io.github.suqi8.coui.kmp.basic.BasicComponent as CouiBasicComponent
 import io.github.suqi8.coui.kmp.preference.SwitchPreference as CouiSwitchPreference
 import io.github.suqi8.coui.kmp.preference.OverlayDropdownPreference as CouiOverlayDropdownPreference
 import io.github.suqi8.coui.kmp.preference.CheckboxPreference as CouiCheckboxPreference
+import io.github.suqi8.coui.kmp.basic.DropdownItem as CouiDropdownItem
+import io.github.suqi8.coui.kmp.overlay.OverlayNavigationPopupMenu as CouiNavigationPopupMenu
+import io.github.suqi8.coui.kmp.overlay.OverlayLoadingDialog as CouiLoadingDialog
 import io.github.suqi8.coui.kmp.overlay.OverlayDialog as CouiOverlayDialog
 import io.github.suqi8.coui.kmp.overlay.OverlayListPopup as CouiOverlayListPopup
 import io.github.suqi8.coui.kmp.basic.ListPopupColumn as CouiListPopupColumn
@@ -99,6 +102,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -1751,22 +1755,24 @@ private fun PageContent(
                 resetToHome()
             }
         )
-        Page.BROWSER -> BrowserScreen(
-            viewModel = browserViewModel,
-            isCurrentVisit = isCurrentVisit,
-            settings = settings,
-            settingsStore = settingsStore,
-            darkTheme = darkTheme,
-            onTabs = { incognito -> onTabsEntryIncognitoChange(incognito); onTabsIncognitoChange(incognito); navigate(Page.TABS) },
-            onIncognitoHome = { navigate(Page.INCOGNITO) },
-            onDownloads = { navigate(Page.DOWNLOADS) },
-            onSettings = { navigate(Page.SETTINGS) },
-            onOpenDarkReader = { navigate(Page.DARK_READER) },
-            // 关掉最后一个标签（或点叉号）后回首页，而不是停在新建的 about 空白页；
-            // 无痕环境同样回首页（首页会自动按当前模式进无痕入口）
-            onAllTabsClosed = resetToHome,
-            onReturnHomeImmediately = resetToHomeImmediately
-        )
+        Page.BROWSER -> CompositionLocalProvider(LocalCouiOpaqueOverlay provides true) {
+            BrowserScreen(
+                viewModel = browserViewModel,
+                isCurrentVisit = isCurrentVisit,
+                settings = settings,
+                settingsStore = settingsStore,
+                darkTheme = darkTheme,
+                onTabs = { incognito -> onTabsEntryIncognitoChange(incognito); onTabsIncognitoChange(incognito); navigate(Page.TABS) },
+                onIncognitoHome = { navigate(Page.INCOGNITO) },
+                onDownloads = { navigate(Page.DOWNLOADS) },
+                onSettings = { navigate(Page.SETTINGS) },
+                onOpenDarkReader = { navigate(Page.DARK_READER) },
+                // 关掉最后一个标签（或点叉号）后回首页，而不是停在新建的 about 空白页；
+                // 无痕环境同样回首页（首页会自动按当前模式进无痕入口）
+                onAllTabsClosed = resetToHome,
+                onReturnHomeImmediately = resetToHomeImmediately
+            )
+        }
         Page.TABS -> TabOverview(
             viewModel = browserViewModel,
             incognitoOnly = tabsIncognito,
@@ -2094,7 +2100,15 @@ private fun appDeleteIcon(): androidx.compose.ui.graphics.vector.ImageVector =
  * @param onSettings 进入设置页
  */
 @Composable
-private fun HomeHeader(onMenu: () -> Unit) {
+private fun HomeHeader(
+    onMenu: () -> Unit,
+    menuExpanded: Boolean = false,
+    onMenuDismiss: () -> Unit = {},
+    onTabs: () -> Unit = {},
+    tabCount: Int = 0,
+    onHistory: () -> Unit = {},
+    onSettings: () -> Unit = {}
+) {
     Row(
         Modifier.fillMaxWidth().padding(top = 12.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -2109,10 +2123,35 @@ private fun HomeHeader(onMenu: () -> Unit) {
             Spacer(Modifier.height(2.dp))
             ClockText()
         }
-        // 顶栏只留一个竖三点：标签、历史、扩展、设置统一收进菜单，
-        // 右侧不再挤四个图标，首页看起来更干净
-        AppIconButton(onClick = onMenu) {
-            AppIcon(appMoreIcon(), stringResource(R.string.home_menu_title), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        // 顶栏只留一个竖三点：标签、历史、设置统一收进菜单
+        Box {
+            AppIconButton(onClick = onMenu) {
+                AppIcon(appMoreIcon(), stringResource(R.string.home_menu_title), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (LocalCouiStyle.current) {
+                val items = listOf(
+                    CouiDropdownItem(
+                        text = stringResource(R.string.home_menu_tabs),
+                        icon = { modifier -> AppIcon(Icons.Default.Tab, null, modifier) },
+                        onClick = onTabs
+                    ),
+                    CouiDropdownItem(
+                        text = stringResource(R.string.home_menu_history),
+                        icon = { modifier -> AppIcon(Icons.Default.History, null, modifier) },
+                        onClick = onHistory
+                    ),
+                    CouiDropdownItem(
+                        text = stringResource(R.string.home_menu_settings),
+                        icon = { modifier -> AppIcon(Icons.Default.Settings, null, modifier) },
+                        onClick = onSettings
+                    )
+                )
+                CouiNavigationPopupMenu(
+                    show = menuExpanded,
+                    items = items,
+                    onDismissRequest = onMenuDismiss
+                )
+            }
         }
     }
 }
@@ -2432,7 +2471,15 @@ private fun HomeScreen(settings: BrowserSettings, searchHistory: List<String>, o
                 .padding(horizontal = 20.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            HomeHeader(onMenu = { showMenu = true })
+            HomeHeader(
+                onMenu = { showMenu = true },
+                menuExpanded = showMenu,
+                onMenuDismiss = { showMenu = false },
+                onTabs = { showMenu = false; onTabs() },
+                tabCount = tabCount,
+                onHistory = { showMenu = false; onHistory() },
+                onSettings = { showMenu = false; onSettings() }
+            )
 
             // 搜索框：毛玻璃卡片样式（半透明底 + 描边 + 聚焦发光环）。
             // 点击输入框之外的任意位置会先清掉焦点，光晕随之熄灭。
@@ -2547,7 +2594,7 @@ private fun HomeScreen(settings: BrowserSettings, searchHistory: List<String>, o
         )
     }
 
-    if (showMenu) {
+    if (showMenu && !LocalCouiStyle.current) {
         HomeMenuSheet(
             onTabs = onTabs,
             tabCount = tabCount,
@@ -2728,18 +2775,24 @@ private fun AppRecommendationsScreen(
             when (state) {
                 // 探测中：形变指示器自带官方容器背景（圆形色块），
                 // 不传 polygons 即使用官方的 7 种默认形状序列
-                RecommendScreenState.LOADING -> Box(
-                    Modifier.fillMaxSize().padding(padding),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        AppLoadingSpinner(size = 64.dp)
-                        Spacer(Modifier.height(20.dp))
-                        Text(
-                            stringResource(R.string.recommend_loading),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                RecommendScreenState.LOADING -> {
+                    if (LocalCouiStyle.current) {
+                        Box(Modifier.fillMaxSize().padding(padding))
+                    } else {
+                        Box(
+                            Modifier.fillMaxSize().padding(padding),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                AppLoadingSpinner(size = 64.dp)
+                                Spacer(Modifier.height(20.dp))
+                                Text(
+                                    stringResource(R.string.recommend_loading),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
                     }
                 }
                 // 不通：给出提示与重试入口
@@ -2762,8 +2815,14 @@ private fun AppRecommendationsScreen(
                             textAlign = TextAlign.Center
                         )
                         Spacer(Modifier.height(18.dp))
-                        FilledTonalButton(onClick = { probeAttempt++ }) {
-                            Text(stringResource(R.string.recommend_retry))
+                        if (LocalCouiStyle.current) {
+                            AppButton(onClick = { probeAttempt++ }) {
+                                Text(stringResource(R.string.recommend_retry))
+                            }
+                        } else {
+                            FilledTonalButton(onClick = { probeAttempt++ }) {
+                                Text(stringResource(R.string.recommend_retry))
+                            }
                         }
                     }
                 }
@@ -2811,6 +2870,13 @@ private fun AppRecommendationsScreen(
             }
         }
     }
+    if (LocalCouiStyle.current) {
+        CouiLoadingDialog(
+            show = screenState == RecommendScreenState.LOADING,
+            text = stringResource(R.string.recommend_loading),
+            onDismissRequest = onBack
+        )
+    }
 }
 
 /**
@@ -2855,6 +2921,7 @@ private fun RecommendCategoryScreen(
                 )
             }
         } else {
+            val coui = LocalCouiStyle.current
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
@@ -2865,9 +2932,43 @@ private fun RecommendCategoryScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                items(apps.size) { index ->
-                    val app = apps[index]
-                    RecommendationCard(app = app, iconIndex = index) { detail = app }
+                if (coui) {
+                    item {
+                        CouiCard(modifier = Modifier.fillMaxWidth()) {
+                            CouiCardListGroup {
+                                apps.forEach { app ->
+                                    item {
+                                        CouiBasicComponent(
+                                            title = app.displayName,
+                                            summary = app.summary,
+                                            onClick = { detail = app },
+                                            startAction = {
+                                                AppIcon(
+                                                    app.icon,
+                                                    null,
+                                                    tint = CouiTheme.colorScheme.primary,
+                                                    modifier = Modifier.size(24.dp)
+                                                )
+                                            },
+                                            endActions = {
+                                                AppIcon(
+                                                    Icons.Default.KeyboardArrowRight,
+                                                    null,
+                                                    tint = CouiTheme.colorScheme.labelTertiary,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    items(apps.size) { index ->
+                        val app = apps[index]
+                        RecommendationCard(app = app, iconIndex = index) { detail = app }
+                    }
                 }
             }
         }
@@ -3293,6 +3394,35 @@ private fun RecommendationInfoDialog(
     onDownload: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    if (LocalCouiStyle.current) {
+        CouiAlertDialog(
+            title = app.displayName,
+            summary = app.summary,
+            confirmText = if (app.isApk) stringResource(R.string.dl_title) else stringResource(R.string.dl_open_browser),
+            onConfirm = onDownload,
+            dismissText = stringResource(R.string.s071),
+            onDismiss = onDismiss,
+            body = {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.large,
+                    color = CouiTheme.colorScheme.cardPressed,
+                    contentColor = CouiTheme.colorScheme.labelPrimary
+                ) {
+                    Text(
+                        app.description.ifBlank { app.summary },
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 280.dp)
+                            .verticalScroll(rememberScrollState())
+                            .padding(14.dp)
+                    )
+                }
+            }
+        )
+        return
+    }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     // 「取消」需要主动收起面板：先播完隐藏动画再销毁，否则会被立刻从组合中摘下
     val scope = rememberCoroutineScope()
@@ -3396,6 +3526,17 @@ private fun BrowserNoticeDialog(
     onOpen: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    if (LocalCouiStyle.current) {
+        CouiAlertDialog(
+            title = stringResource(notice.title),
+            summary = stringResource(notice.content),
+            confirmText = stringResource(notice.confirmLabel),
+            onConfirm = onOpen,
+            dismissText = stringResource(R.string.s071),
+            onDismiss = onDismiss
+        )
+        return
+    }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     var isDismissing by remember { mutableStateOf(false) }
@@ -3509,6 +3650,36 @@ private fun RecommendationDownloadDialog(
     // 取消是用户主动行为，不是失败：只把真正的失败当成错误原因展示
     val cancelled = record?.status == "cancelled"
     val failed = record?.status == "failed" || record?.status == "hash_mismatch"
+    if (LocalCouiStyle.current) {
+        CouiAlertDialog(
+            title = stringResource(R.string.s072, app.displayName),
+            confirmText = stringResource(if (finished) R.string.s077 else R.string.btn_bg_download),
+            onConfirm = if (finished) onInstall else onDismiss,
+            dismissText = stringResource(if (finished) R.string.btn_close else R.string.s078),
+            onDismiss = onDismiss,
+            onDismissButtonClick = if (finished) onDismiss else onCancel,
+            body = {
+                when {
+                    finished -> Text(stringResource(R.string.s073), style = MaterialTheme.typography.bodyMedium)
+                    failed || cancelled -> Text(
+                        record?.errorMessage?.ifBlank { stringResource(R.string.dl_status_failed) } ?: stringResource(R.string.dl_status_failed),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    else -> {
+                        val progress = record?.progress ?: 0
+                        if (progress > 0) {
+                            WavyProgressBar(progress = progress / 100f, modifier = Modifier.fillMaxWidth())
+                            Text(stringResource(R.string.s075, progress), style = MaterialTheme.typography.bodyMedium)
+                        } else {
+                            AppLoadingBar(modifier = Modifier.fillMaxWidth())
+                            Text(stringResource(R.string.s076), style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+            }
+        )
+        return
+    }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     var isDismissing by remember { mutableStateOf(false) }
@@ -3684,6 +3855,15 @@ private fun ShieldBadge(
         SecurityScanner.RiskLevel.DANGEROUS -> assessment.reason(context).ifBlank { context.getString(R.string.risk_dangerous) }
     }
     // compact 时一并缩交互区：IconButton 默认最小 48dp，在 48dp 容器里会顶满甚至溢出
+    if (LocalCouiStyle.current) {
+        Box(
+            Modifier.size(if (compact) 36.dp else 40.dp).clip(CircleShape).clickable(onClick = onClick),
+            contentAlignment = Alignment.Center
+        ) {
+            AppIcon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(if (compact) 20.dp else 22.dp))
+        }
+        return
+    }
     AppIconButton(onClick = onClick, modifier = Modifier.size(if (compact) 36.dp else 40.dp), material = false) {
         AppIcon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(if (compact) 20.dp else 22.dp))
     }
@@ -3704,6 +3884,19 @@ private fun SecurityDetailDialog(
         SecurityScanner.RiskLevel.INSECURE -> context.getString(R.string.risk_insecure)
         SecurityScanner.RiskLevel.SUSPICIOUS -> context.getString(R.string.risk_suspicious)
         SecurityScanner.RiskLevel.DANGEROUS -> context.getString(R.string.risk_dangerous)
+    }
+    if (LocalCouiStyle.current) {
+        val detail = assessment.detail(context).ifBlank {
+            if (assessment.level == SecurityScanner.RiskLevel.SAFE) context.getString(R.string.risk_no_risk) else ""
+        }
+        CouiAlertDialog(
+            title = title,
+            summary = listOf(host, detail).filter { it.isNotBlank() }.joinToString("\n"),
+            confirmText = stringResource(R.string.s087),
+            onConfirm = onDismiss,
+            onDismiss = onDismiss
+        )
+        return
     }
     AppDialog(
         onDismissRequest = onDismiss,
@@ -3740,6 +3933,18 @@ private fun RiskySiteDialog(
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
+    if (LocalCouiStyle.current) {
+        val detail = assessment.detail(context).ifBlank { stringResource(R.string.risk_default_detail) }
+        CouiAlertDialog(
+            title = assessment.reason(context).ifBlank { stringResource(R.string.risk_default_title) },
+            summary = listOf(host, detail).filter { it.isNotBlank() }.joinToString("\n"),
+            confirmText = stringResource(R.string.s063),
+            onConfirm = onBack,
+            dismissText = stringResource(R.string.s090),
+            onDismiss = onProceed
+        )
+        return
+    }
     AppDialog(
         onDismissRequest = onBack,
         icon = Icons.Rounded.Phishing,
@@ -4963,6 +5168,32 @@ private fun BrowserScreen(
         }
     }
 
+    val openDarkReaderSettings: () -> Unit = openSettings@{
+        if (!isCurrentVisit()) return@openSettings
+        if (!darkTheme) {
+            Toast.makeText(
+                context,
+                context.getString(R.string.toolbox_darkreader_light_only),
+                Toast.LENGTH_SHORT
+            ).show()
+            return@openSettings
+        }
+        val url = runCatching {
+            val application = context.applicationContext as com.zex.zexbrowse.BrowsiaApplication
+            application.ensureDarkExtension()
+            application.darkReaderOptionsUrl()
+        }.getOrNull()
+        if (url != null) {
+            viewModel.openDarkReaderPage(url)
+            onOpenDarkReader()
+        } else {
+            Toast.makeText(
+                context,
+                context.getString(R.string.toolbox_darkreader_no_page),
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
     AppScaffold(
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
         topBar = {
@@ -5017,10 +5248,94 @@ private fun BrowserScreen(
                             }
                         }
                     )
-                    // 工具栏全部收进这个入口：底部不再常驻一排按钮，
-                    // 网页可视高度整块让出来，操作集中在一个面板里
-                    AppIconButton(onClick = { showToolbox = true }, material = false) {
-                        AppIcon(appMoreIcon(), stringResource(R.string.toolbox_title))
+                    // 工具栏全部收进这个入口：COUI 使用官方导航弹出菜单
+                    Box {
+                        AppIconButton(onClick = { showToolbox = true }, material = false) {
+                            AppIcon(appMoreIcon(), stringResource(R.string.toolbox_title))
+                        }
+                        if (couiTopBar) {
+                            val canBack = selectedTab?.canGoBack == true || selectedTab?.restrictedEngine != null || selectedTab?.fakeSite != null
+                            val canForward = selectedTab?.canGoForward == true
+                            val isLoading = selectedTab?.loading == true
+                            val isBookmarked = bookmarked
+                            val isDesktop = selectedTab?.session?.settings?.userAgentOverride?.contains("X11") == true
+                            val toolboxItems = listOf(
+                                CouiDropdownItem(
+                                    text = stringResource(R.string.action_back),
+                                    enabled = canBack,
+                                    icon = { modifier -> AppIcon(appBackIcon(), null, modifier) },
+                                    onClick = { viewModel.back(onAllTabsClosed) }
+                                ),
+                                CouiDropdownItem(
+                                    text = stringResource(R.string.action_forward),
+                                    enabled = canForward,
+                                    icon = { modifier -> AppIcon(Icons.Default.ArrowForward, null, modifier) },
+                                    onClick = { viewModel.forward() }
+                                ),
+                                if (isLoading) {
+                                    CouiDropdownItem(
+                                        text = stringResource(R.string.action_stop_loading),
+                                        icon = { modifier -> AppIcon(appCloseIcon(), null, modifier) },
+                                        onClick = { viewModel.stopLoading() }
+                                    )
+                                } else {
+                                    CouiDropdownItem(
+                                        text = stringResource(R.string.s112),
+                                        icon = { modifier -> AppIcon(Icons.Default.Refresh, null, modifier) },
+                                        onClick = { viewModel.reload() }
+                                    )
+                                },
+                                CouiDropdownItem(
+                                    text = stringResource(R.string.s113),
+                                    icon = { modifier -> AppIcon(appAddIcon(), null, modifier) },
+                                    onClick = { showNewTabDialog = true }
+                                ),
+                                CouiDropdownItem(
+                                    text = stringResource(R.string.s114),
+                                    icon = { modifier -> AppIcon(Icons.Default.Tab, null, modifier) },
+                                    onClick = { onTabs(selectedTab?.incognito == true) }
+                                ),
+                                CouiDropdownItem(
+                                    text = stringResource(R.string.s116),
+                                    selected = isDesktop,
+                                    icon = { modifier -> AppIcon(Icons.Default.Computer, null, modifier) },
+                                    onClick = { viewModel.toggleDesktopUserAgent() }
+                                ),
+                                CouiDropdownItem(
+                                    text = stringResource(if (isBookmarked) R.string.s097 else R.string.s099),
+                                    icon = { modifier -> AppIcon(if (isBookmarked) Icons.Default.BookmarkRemove else Icons.Default.BookmarkAdd, null, modifier) },
+                                    onClick = toggleBookmark
+                                ),
+                                CouiDropdownItem(
+                                    text = stringResource(R.string.s117),
+                                    icon = { modifier -> AppIcon(Icons.Default.Download, null, modifier) },
+                                    onClick = onDownloads
+                                ),
+                                CouiDropdownItem(
+                                    text = stringResource(R.string.s118),
+                                    icon = { modifier -> AppIcon(Icons.Default.Settings, null, modifier) },
+                                    onClick = onSettings
+                                ),
+                                CouiDropdownItem(
+                                    text = stringResource(R.string.toolbox_darkreader),
+                                    enabled = settings.forceDarkWeb,
+                                    icon = { modifier ->
+                                        AppIcon(
+                                            painterResource(if (darkTheme) R.drawable.darkreader_icon_dark else R.drawable.darkreader_icon_light),
+                                            null,
+                                            modifier
+                                        )
+                                    },
+                                    onClick = openDarkReaderSettings
+                                )
+                            )
+                            CouiNavigationPopupMenu(
+                                show = showToolbox,
+                                items = toolboxItems,
+                                onDismissRequest = { showToolbox = false },
+                                materialBlur = !LocalCouiOpaqueOverlay.current
+                            )
+                        }
                     }
                 }
             }
@@ -5177,7 +5492,7 @@ private fun BrowserScreen(
             }
         }
     }
-    if (showToolbox) {
+    if (showToolbox && !LocalCouiStyle.current) {
         BrowserToolboxSheet(
             canGoBack = selectedTab?.canGoBack == true || selectedTab?.restrictedEngine != null || selectedTab?.fakeSite != null,
             canGoForward = selectedTab?.canGoForward == true,
@@ -5197,34 +5512,7 @@ private fun BrowserScreen(
             onSettings = onSettings,
             darkReaderEnabled = settings.forceDarkWeb,
             darkTheme = darkTheme,
-            onDarkReaderSettings = openSettings@{
-                if (!isCurrentVisit()) return@openSettings
-                // 浅色模式下内置扩展不会启用，设置页也打不开：
-                // 这里直接给提示，不再等待注册，避免点了半天没反应
-                if (!darkTheme) {
-                    Toast.makeText(
-                        context,
-                        context.getString(R.string.toolbox_darkreader_light_only),
-                        Toast.LENGTH_SHORT
-                    ).show()
-                    return@openSettings
-                }
-                val url = runCatching {
-                    val application = context.applicationContext as com.zex.zexbrowse.BrowsiaApplication
-                    application.ensureDarkExtension()
-                    application.darkReaderOptionsUrl()
-                }.getOrNull()
-                if (url != null) {
-                    viewModel.openDarkReaderPage(url)
-                    onOpenDarkReader()
-                } else {
-                    Toast.makeText(
-                        context,
-                        context.getString(R.string.toolbox_darkreader_no_page),
-                        Toast.LENGTH_SHORT
-                    ).show()
-                }
-            },
+            onDarkReaderSettings = openDarkReaderSettings,
             onDismiss = { showToolbox = false }
         )
     }
@@ -7003,6 +7291,56 @@ private fun resolveColorScheme(settings: BrowserSettings, dark: Boolean, context
 }
 
 /**
+ * COUI 官方悬浮对话框封装：标题/摘要居中，正文放在 customContent，按钮统一使用 DialogButtonBar 胶囊按钮。
+ */
+@Composable
+private fun CouiAlertDialog(
+    title: String? = null,
+    summary: String? = null,
+    confirmText: String? = null,
+    onConfirm: (() -> Unit)? = null,
+    confirmEnabled: Boolean = true,
+    dismissText: String? = null,
+    onDismiss: (() -> Unit)? = null,
+    onDismissButtonClick: (() -> Unit)? = onDismiss,
+    body: (@Composable ColumnScope.() -> Unit)? = null
+) {
+    CouiOverlayDialog(
+        show = true,
+        title = title,
+        summary = summary,
+        onDismissRequest = onDismiss ?: onConfirm ?: {},
+        materialBlur = !LocalCouiOpaqueOverlay.current,
+        customContent = if (body != null) {
+            {
+                CompositionLocalProvider(LocalContentColor provides CouiTheme.colorScheme.labelPrimary) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        content = body
+                    )
+                }
+            }
+        } else null,
+        content = {
+            CouiDialogButtonBar(
+                negative = dismissText?.let { text ->
+                    CouiDialogButtonBarAction(text = text, onClick = { onDismissButtonClick?.invoke() })
+                },
+                positive = confirmText?.let { text ->
+                    CouiDialogButtonBarAction(
+                        text = text,
+                        enabled = confirmEnabled,
+                        recommended = true,
+                        onClick = { onConfirm?.invoke() }
+                    )
+                }
+            )
+        }
+    )
+}
+
+/**
  * 统一的应用内对话框外壳。
  *
  * 参数与 AlertDialog 对齐，调用方写法完全不变，只是容器从居中对话框换成底部面板。
@@ -7042,6 +7380,7 @@ private fun AppDialog(
         CouiOverlayDialog(
             show = true,
             onDismissRequest = onDismissRequest,
+            materialBlur = !LocalCouiOpaqueOverlay.current,
             customContent = {
                 CompositionLocalProvider(LocalContentColor provides couiColors.labelPrimary) {
                     Column(
@@ -7225,6 +7564,7 @@ private fun ConfirmSheet(
             title = title,
             summary = message,
             onDismissRequest = onDismiss,
+            materialBlur = !LocalCouiOpaqueOverlay.current,
             content = {
                 CouiDialogButtonBar(
                     negative = CouiDialogButtonBarAction(text = dismissText, onClick = onDismiss),
@@ -7354,6 +7694,7 @@ private fun FormSheet(
             title = title,
             summary = subtitle,
             onDismissRequest = onDismiss,
+            materialBlur = !LocalCouiOpaqueOverlay.current,
             customContent = {
                 CompositionLocalProvider(LocalContentColor provides CouiTheme.colorScheme.labelPrimary) {
                     Column(
@@ -10901,6 +11242,87 @@ private fun AboutScreen(
                 }
             }
 
+            if (LocalCouiStyle.current) {
+                val scheme = CouiTheme.colorScheme
+                CouiCard(modifier = Modifier.fillMaxWidth()) {
+                    CouiCardListGroup {
+                        pendingUpgrade?.let { release ->
+                            item {
+                                CouiArrowPreference(
+                                    title = stringResource(R.string.upgrade_completed_title),
+                                    summary = stringResource(R.string.upgrade_version, release.version),
+                                    onClick = { onStartUpgrade(release) },
+                                    startAction = { AppIcon(Icons.Default.SystemUpdate, null, tint = scheme.primary, modifier = Modifier.size(24.dp)) }
+                                )
+                            }
+                        }
+                        item {
+                            CouiArrowPreference(
+                                title = stringResource(R.string.s403),
+                                summary = stringResource(R.string.about_github_sub),
+                                onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/BaiXiaoTao520/Browsia"))) },
+                                startAction = { AppIcon(painterResource(R.drawable.ic_github), null, modifier = Modifier.size(24.dp)) }
+                            )
+                        }
+                        if (MirrorChyan.isAvailable) {
+                            item {
+                                CouiArrowPreference(
+                                    title = stringResource(R.string.mirrorchyan_download),
+                                    summary = stringResource(R.string.mirrorchyan_download_sub),
+                                    onClick = { openInBrowser(context, MirrorChyan.projectUrl()) },
+                                    startAction = { AppIcon(Icons.Rounded.Speed, null, tint = scheme.primary, modifier = Modifier.size(24.dp)) }
+                                )
+                            }
+                        }
+                        item {
+                            CouiArrowPreference(
+                                title = stringResource(R.string.s285),
+                                summary = stringResource(R.string.about_contributors_sub),
+                                onClick = {
+                                    val request = ++contributorsRequest
+                                    contributors = null
+                                    contributorsLoading = true
+                                    scope.launch {
+                                        val result = runCatching { UpdateChecker().contributors() }.getOrElse { emptyList() }
+                                        if (contributorsRequest == request) {
+                                            contributors = result
+                                            contributorsLoading = false
+                                        }
+                                    }
+                                },
+                                startAction = { AppIcon(Icons.Rounded.Groups, null, tint = scheme.primary, modifier = Modifier.size(24.dp)) }
+                            )
+                        }
+                        item {
+                            CouiArrowPreference(
+                                title = stringResource(R.string.about_sponsors),
+                                summary = stringResource(R.string.about_sponsors_sub),
+                                onClick = {
+                                    showSponsors = true
+                                    if (sponsors == null) loadSponsors()
+                                },
+                                startAction = { AppIcon(Icons.Rounded.Favorite, null, tint = scheme.primary, modifier = Modifier.size(24.dp)) }
+                            )
+                        }
+                        item {
+                            CouiArrowPreference(
+                                title = stringResource(R.string.s406),
+                                summary = stringResource(R.string.s407),
+                                onClick = onSponsor,
+                                startAction = { AppIcon(Icons.Rounded.VolunteerActivism, null, tint = scheme.primary, modifier = Modifier.size(24.dp)) }
+                            )
+                        }
+                        item {
+                            CouiArrowPreference(
+                                title = stringResource(R.string.update_settings_title),
+                                summary = stringResource(R.string.update_settings_sub),
+                                onClick = { showUpdateSheet = true },
+                                startAction = { AppIcon(Icons.Default.SystemUpdate, null, tint = scheme.primary, modifier = Modifier.size(24.dp)) }
+                            )
+                        }
+                    }
+                }
+            } else {
             pendingUpgrade?.let { release ->
                 SettingsEntry(
                     title = stringResource(R.string.upgrade_completed_title),
@@ -10979,6 +11401,7 @@ private fun AboutScreen(
                 horizontalPadding = 0.dp,
                 colorIndex = 4
             )
+            }
         }
     }
 
@@ -11018,6 +11441,46 @@ private fun AboutScreen(
 
     val dismissContributors = { contributorsRequest++; contributors = null; contributorsLoading = false }
     if (contributors != null || contributorsLoading) {
+        if (LocalCouiStyle.current) {
+            val list = contributors
+            CouiAlertDialog(
+                title = stringResource(R.string.s285),
+                summary = stringResource(R.string.about_contributors_sub),
+                confirmText = stringResource(R.string.s127),
+                onConfirm = dismissContributors,
+                onDismiss = dismissContributors,
+                body = {
+                    when {
+                        list == null -> Box(Modifier.fillMaxWidth().padding(vertical = 16.dp), contentAlignment = Alignment.Center) {
+                            AppLoadingSpinner(size = 40.dp)
+                        }
+                        list.isEmpty() -> Text(stringResource(R.string.s412), style = MaterialTheme.typography.bodyMedium)
+                        else -> Column(
+                            Modifier.fillMaxWidth().heightIn(max = 320.dp).verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            list.forEach { contributor ->
+                                val homepage = "https://github.com/${contributor.name}"
+                                Row(
+                                    Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small)
+                                        .clickable { openInBrowser(context, homepage) }
+                                        .padding(vertical = 6.dp, horizontal = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    AsyncImage(model = contributor.avatarUrl, contentDescription = contributor.name, modifier = Modifier.size(40.dp).clip(MaterialTheme.shapes.small), contentScale = ContentScale.Crop)
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(contributor.name)
+                                        Text(stringResource(R.string.s413, contributor.contributions), style = MaterialTheme.typography.bodySmall, color = CouiTheme.colorScheme.labelSecondary)
+                                    }
+                                    AppIcon(Icons.Default.OpenInNew, null, modifier = Modifier.size(18.dp), tint = CouiTheme.colorScheme.labelSecondary)
+                                }
+                            }
+                        }
+                    }
+                }
+            )
+        } else {
         // 与推荐、更新说明等其他面板保持同一种形式：上两角圆角、拖拽横条、
         // 点遮罩收起；名单较长时列表内部自己滚，不会把面板撑满屏幕。
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -11080,6 +11543,7 @@ private fun AboutScreen(
                     Text(stringResource(R.string.s127))
                 }
             }
+        }
         }
     }
 
@@ -11334,6 +11798,56 @@ private fun SponsorSheet(
     onRefresh: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    if (LocalCouiStyle.current) {
+        CouiAlertDialog(
+            title = stringResource(R.string.about_sponsors),
+            summary = stringResource(R.string.about_sponsors_sub),
+            confirmText = if (attempted) stringResource(R.string.s112) else null,
+            confirmEnabled = !loading,
+            onConfirm = onRefresh,
+            dismissText = if (attempted) stringResource(R.string.s079) else null,
+            onDismiss = onDismiss,
+            body = {
+                when {
+                    !attempted -> Column(
+                        Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        AppLoadingSpinner(size = 40.dp)
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            stringResource(R.string.sponsors_loading),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = CouiTheme.colorScheme.labelSecondary,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                    !AfdianSponsor.isAvailable -> Text(
+                        stringResource(R.string.sponsors_unavailable),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = CouiTheme.colorScheme.labelSecondary
+                    )
+                    failed -> Text(
+                        stringResource(R.string.sponsors_failed),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = CouiTheme.colorScheme.error
+                    )
+                    sponsors.isNullOrEmpty() -> Text(
+                        stringResource(R.string.sponsors_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = CouiTheme.colorScheme.labelSecondary
+                    )
+                    else -> Column(
+                        Modifier.fillMaxWidth().heightIn(max = 320.dp).verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        sponsors.orEmpty().forEach { sponsor -> SponsorRow(sponsor) }
+                    }
+                }
+            }
+        )
+        return
+    }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     val dismiss: () -> Unit = {
@@ -11905,6 +12419,49 @@ private fun UpdateBetaIntroDialog(release: ReleaseInfo, onDismiss: () -> Unit) {
     }
     // 预发布常常没上传 assets 直链，退到该版本的 tag 页面，至少让用户能自己点开
     val target = release.downloadUrl.ifBlank { "https://github.com/BaiXiaoTao520/Browsia/releases/tag/v${release.version}" }
+    if (LocalCouiStyle.current) {
+        CouiAlertDialog(
+            title = stringResource(R.string.s426, release.version),
+            confirmText = stringResource(R.string.update_beta_download),
+            onConfirm = {
+                openInBrowser(context, target)
+                onDismiss()
+            },
+            dismissText = stringResource(R.string.update_later),
+            onDismiss = onDismiss,
+            body = {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.tertiaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer
+                ) {
+                    Text(
+                        stringResource(R.string.update_beta_warning),
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.fillMaxWidth().padding(14.dp)
+                    )
+                }
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.large,
+                    color = CouiTheme.colorScheme.cardPressed,
+                    contentColor = CouiTheme.colorScheme.labelPrimary
+                ) {
+                    Text(
+                        release.notes.ifBlank { stringResource(R.string.s427) },
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 200.dp)
+                            .verticalScroll(rememberScrollState())
+                            .padding(14.dp)
+                    )
+                }
+            }
+        )
+        return
+    }
     AppBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -11998,6 +12555,56 @@ private fun UpdateIntroDialog(
             runCatching { sheetState.hide() }
             onDismiss()
         }
+    }
+    if (LocalCouiStyle.current) {
+        CouiAlertDialog(
+            title = stringResource(R.string.s426, release.version),
+            confirmText = stringResource(R.string.s069),
+            confirmEnabled = effectiveUrl.isNotBlank(),
+            onConfirm = onStartDownload,
+            dismissText = stringResource(R.string.update_later),
+            onDismiss = onDismiss,
+            body = {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.large,
+                    color = CouiTheme.colorScheme.cardPressed,
+                    contentColor = CouiTheme.colorScheme.labelPrimary
+                ) {
+                    Text(
+                        release.notes.ifBlank { stringResource(R.string.s427) },
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 200.dp)
+                            .verticalScroll(rememberScrollState())
+                            .padding(14.dp)
+                    )
+                }
+                if (effectiveUrl.isBlank() && !MirrorChyan.isAvailable && release.fyhubPath.isBlank()) {
+                    Text(stringResource(R.string.s428), style = MaterialTheme.typography.bodySmall, color = CouiTheme.colorScheme.error)
+                }
+                if (release.fyhubPath.isNotBlank()) {
+                    FyHubChannelCard(onClick = {
+                        openSelfBrowser(context, FyHubMirror.verifyPageUrl(release.fyhubPath))
+                        onDismiss()
+                    })
+                }
+                if (MirrorChyan.isAvailable) {
+                    MirrorChyanChannelCard(onClick = {
+                        openInBrowser(context, MirrorChyan.projectUrl())
+                        onDismiss()
+                    })
+                }
+                if (effectiveUrl.isNotBlank()) {
+                    BrowserDownloadChannelCard(onClick = {
+                        openInBrowser(context, effectiveUrl)
+                        onDismiss()
+                    })
+                }
+            }
+        )
+        return
     }
     // 改为底部面板：与语言选择保持一致，四角圆角、带拖拽小横条、
     // 高度按内容自适应（更新日志限高、内部可滚动），不再弹一个满屏对话框。
@@ -12417,7 +13024,16 @@ private fun UpgradeScreen(
                         onClick = { abandonDownload() },
                         modifier = Modifier.weight(1f).height(52.dp),
                         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                        colors = if (LocalCouiStyle.current) {
+                            ButtonDefaults.outlinedButtonColors(
+                                containerColor = Color.White.copy(alpha = 0.16f),
+                                contentColor = Color.White,
+                                disabledContainerColor = Color.White.copy(alpha = 0.08f),
+                                disabledContentColor = Color.White.copy(alpha = 0.38f)
+                            )
+                        } else {
+                            ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                        }
                     ) {
                         AppIcon(appDeleteIcon(), null, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(6.dp))
@@ -12445,7 +13061,16 @@ private fun UpgradeScreen(
                         onClick = { abandonDownload() },
                         modifier = Modifier.weight(1f).height(52.dp),
                         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                        colors = if (LocalCouiStyle.current) {
+                            ButtonDefaults.outlinedButtonColors(
+                                containerColor = Color.White.copy(alpha = 0.16f),
+                                contentColor = Color.White,
+                                disabledContainerColor = Color.White.copy(alpha = 0.08f),
+                                disabledContentColor = Color.White.copy(alpha = 0.38f)
+                            )
+                        } else {
+                            ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                        }
                     ) {
                         AppIcon(appDeleteIcon(), null, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(6.dp))
@@ -12475,7 +13100,16 @@ private fun UpgradeScreen(
                         enabled = downloadedFile != null,
                         modifier = Modifier.weight(1f).height(52.dp),
                         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                        colors = if (LocalCouiStyle.current) {
+                            ButtonDefaults.outlinedButtonColors(
+                                containerColor = Color.White.copy(alpha = 0.16f),
+                                contentColor = Color.White,
+                                disabledContainerColor = Color.White.copy(alpha = 0.08f),
+                                disabledContentColor = Color.White.copy(alpha = 0.38f)
+                            )
+                        } else {
+                            ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                        }
                     ) {
                         AppIcon(appCloseIcon(), null, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(6.dp))
