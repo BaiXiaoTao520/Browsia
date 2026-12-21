@@ -144,8 +144,7 @@ jobs:
             echo "除本次运行外没有其它记录，无需删除"
             exit 0
           fi
-          SKIP="$KEEP_RUNS"
-          DOOMED="$(echo "$OTHERS" | tail -n +"$SKIP")"
+          DOOMED="$(echo "$OTHERS" | awk -v keep="$KEEP_RUNS" 'NR > keep')"
           if [ -z "$DOOMED" ]; then
             echo "数量未超过保留上限 $KEEP_RUNS，无需删除"
             exit 0
