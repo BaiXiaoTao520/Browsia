@@ -2386,20 +2386,9 @@ private fun HomeScreen(settings: BrowserSettings, searchHistory: List<String>, o
                 inputYRange = if (searchBottom > searchTop) searchTop..searchBottom else null
             )
     ) {
-        // 首页全屏动态着色器背景：支持流动动画，低版本自动回退径向渐变
-        val shaderColors = if (vibrant) {
-            vibrantPalette
-        } else {
-            listOf(
-                MaterialTheme.colorScheme.primaryContainer,
-                MaterialTheme.colorScheme.tertiaryContainer,
-                MaterialTheme.colorScheme.secondaryContainer,
-                MaterialTheme.colorScheme.primary
-            )
-        }
+        // 首页全屏 HyperOS 3 动态着色器背景（使用官方 OS3 预设配色）
         HomeShaderBackground(
             modifier = Modifier.fillMaxSize(),
-            colors = shaderColors,
             baseColor = appPageBackground(),
             dark = LocalAppDark.current
         )
@@ -7248,6 +7237,7 @@ private fun CouiAlertDialog(
     onDismiss: (() -> Unit)? = null,
     onDismissButtonClick: (() -> Unit)? = onDismiss,
     danger: Boolean = false,
+    compact: Boolean = false,
     body: (@Composable ColumnScope.() -> Unit)? = null
 ) {
     CouiOverlayDialog(
@@ -7260,8 +7250,8 @@ private fun CouiAlertDialog(
             {
                 CompositionLocalProvider(LocalContentColor provides CouiTheme.colorScheme.labelPrimary) {
                     Column(
-                        Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 4.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        Modifier.fillMaxWidth().padding(horizontal = if (compact) 16.dp else 20.dp).padding(top = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 10.dp),
                         content = body
                     )
                 }
@@ -12475,6 +12465,7 @@ private fun UpdateBetaIntroDialog(release: ReleaseInfo, onDismiss: () -> Unit) {
             },
             dismissText = stringResource(R.string.update_later),
             onDismiss = onDismiss,
+            compact = true,
             body = {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
@@ -12485,7 +12476,7 @@ private fun UpdateBetaIntroDialog(release: ReleaseInfo, onDismiss: () -> Unit) {
                     Text(
                         stringResource(R.string.update_beta_warning),
                         style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.fillMaxWidth().padding(14.dp)
+                        modifier = Modifier.fillMaxWidth().padding(12.dp)
                     )
                 }
                 Surface(
@@ -12499,9 +12490,9 @@ private fun UpdateBetaIntroDialog(release: ReleaseInfo, onDismiss: () -> Unit) {
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(max = 200.dp)
+                            .heightIn(max = 160.dp)
                             .verticalScroll(rememberScrollState())
-                            .padding(14.dp)
+                            .padding(12.dp)
                     )
                 }
             }
@@ -12582,6 +12573,13 @@ private fun UpdateBetaIntroDialog(release: ReleaseInfo, onDismiss: () -> Unit) {
     }
 }
 
+private data class CouiChannelRow(
+    val title: String,
+    val subtitle: String,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val onClick: () -> Unit
+)
+
 /** 发现新版本的简介窗口：底部面板形式，展示更新说明并提供下载入口 */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -12610,6 +12608,7 @@ private fun UpdateIntroDialog(
             onConfirm = onStartDownload,
             dismissText = stringResource(R.string.update_later),
             onDismiss = onDismiss,
+            compact = true,
             body = {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
@@ -12622,31 +12621,77 @@ private fun UpdateIntroDialog(
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(max = 200.dp)
+                            .heightIn(max = 160.dp)
                             .verticalScroll(rememberScrollState())
-                            .padding(14.dp)
+                            .padding(12.dp)
                     )
                 }
                 if (effectiveUrl.isBlank() && !MirrorChyan.isAvailable && release.fyhubPath.isBlank()) {
                     Text(stringResource(R.string.s428), style = MaterialTheme.typography.bodySmall, color = CouiTheme.colorScheme.error)
                 }
-                if (release.fyhubPath.isNotBlank()) {
-                    FyHubChannelCard(onClick = {
-                        openSelfBrowser(context, FyHubMirror.verifyPageUrl(release.fyhubPath))
-                        onDismiss()
-                    })
+                val channels = buildList {
+                    if (release.fyhubPath.isNotBlank()) {
+                        add(
+                            CouiChannelRow(
+                                title = stringResource(R.string.fyhub_channel),
+                                subtitle = stringResource(R.string.fyhub_channel_sub),
+                                icon = Icons.Rounded.CloudDownload,
+                                onClick = {
+                                    openSelfBrowser(context, FyHubMirror.verifyPageUrl(release.fyhubPath))
+                                    onDismiss()
+                                }
+                            )
+                        )
+                    }
+                    if (MirrorChyan.isAvailable) {
+                        add(
+                            CouiChannelRow(
+                                title = stringResource(R.string.mirrorchyan_download),
+                                subtitle = stringResource(R.string.mirrorchyan_download_sub),
+                                icon = Icons.Rounded.Speed,
+                                onClick = {
+                                    openInBrowser(context, MirrorChyan.projectUrl())
+                                    onDismiss()
+                                }
+                            )
+                        )
+                    }
+                    if (effectiveUrl.isNotBlank()) {
+                        add(
+                            CouiChannelRow(
+                                title = stringResource(R.string.browser_download),
+                                subtitle = stringResource(R.string.browser_download_sub),
+                                icon = Icons.Rounded.Public,
+                                onClick = {
+                                    openInBrowser(context, effectiveUrl)
+                                    onDismiss()
+                                }
+                            )
+                        )
+                    }
                 }
-                if (MirrorChyan.isAvailable) {
-                    MirrorChyanChannelCard(onClick = {
-                        openInBrowser(context, MirrorChyan.projectUrl())
-                        onDismiss()
-                    })
-                }
-                if (effectiveUrl.isNotBlank()) {
-                    BrowserDownloadChannelCard(onClick = {
-                        openInBrowser(context, effectiveUrl)
-                        onDismiss()
-                    })
+                if (channels.isNotEmpty()) {
+                    CouiCard(modifier = Modifier.fillMaxWidth()) {
+                        CouiCardListGroup {
+                            channels.forEachIndexed { index, row ->
+                                item {
+                                    CouiArrowPreference(
+                                        title = row.title,
+                                        summary = row.subtitle,
+                                        onClick = row.onClick,
+                                        startAction = {
+                                            AppIcon(
+                                                row.icon,
+                                                null,
+                                                tint = couiOptionColor(row.title),
+                                                modifier = Modifier.size(22.dp)
+                                            )
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         )
