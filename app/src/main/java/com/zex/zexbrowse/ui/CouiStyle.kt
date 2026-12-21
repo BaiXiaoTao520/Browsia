@@ -212,6 +212,9 @@ internal enum class CouiDialogActionStyle { None, Primary, Secondary }
 
 internal val LocalCouiDialogActionStyle = staticCompositionLocalOf { CouiDialogActionStyle.None }
 
+/** 网页（WebView）等无法被 Compose 背景录制的页面：COUI 浮层改为不透明回退，避免灰边与透明穿透。 */
+internal val LocalCouiOpaqueOverlay = staticCompositionLocalOf { false }
+
 private class CouiBackdropProvider(private val backdrop: Backdrop) : MaterialBackdropProvider {
     override fun materialBackdrop(spec: MaterialBackdropSpec, shape: Shape): Modifier =
         if (isRuntimeShaderSupported()) {
@@ -566,6 +569,7 @@ fun AppSearchField(
             },
             onExpandedChange = {},
             expanded = false,
+            insideMargin = DpSize(0.dp, 6.dp),
             modifier = modifier
         ) {}
     } else {
@@ -1005,9 +1009,10 @@ fun AppBottomSheet(
         CouiOverlayDialog(
             show = true,
             onDismissRequest = onDismissRequest,
+            materialBlur = !LocalCouiOpaqueOverlay.current,
             customContent = {
                 CompositionLocalProvider(LocalContentColor provides CouiTheme.colorScheme.labelPrimary) {
-                    Column(Modifier.fillMaxWidth(), content = content)
+                    Column(Modifier.fillMaxWidth().padding(top = 8.dp), content = content)
                 }
             },
             content = {}
