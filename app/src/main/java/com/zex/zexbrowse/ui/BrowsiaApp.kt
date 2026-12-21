@@ -17,7 +17,7 @@ import io.github.suqi8.coui.kmp.icon.extended.More
 import io.github.suqi8.coui.kmp.basic.BasicComponent as CouiBasicComponent
 import io.github.suqi8.coui.kmp.preference.SwitchPreference as CouiSwitchPreference
 import io.github.suqi8.coui.kmp.preference.OverlayDropdownPreference as CouiOverlayDropdownPreference
-import io.github.suqi8.coui.kmp.preference.CheckboxPreference as CouiCheckboxPreference
+import io.github.suqi8.coui.kmp.basic.Checkbox as CouiCheckbox
 import io.github.suqi8.coui.kmp.basic.DropdownItem as CouiDropdownItem
 import io.github.suqi8.coui.kmp.overlay.OverlayNavigationPopupMenu as CouiNavigationPopupMenu
 import io.github.suqi8.coui.kmp.overlay.OverlayLoadingDialog as CouiLoadingDialog
@@ -229,6 +229,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.DropdownMenu
@@ -1525,6 +1526,7 @@ fun BrowsiaApp(incomingUrl: String? = null, incomingUrlSeq: Long = 0L, onIncomin
         CouiThemeScope(enabled = couiStyle, dark = useDarkTheme, seedColor = MaterialTheme.colorScheme.primary) {
         CouiRootScaffold(enabled = couiStyle) {
         Surface(color = MaterialTheme.colorScheme.background) {
+            CompositionLocalProvider(LocalCouiOpaqueOverlay provides (page == Page.BROWSER)) {
             Box(Modifier.fillMaxSize()) {
                 // 页面跳转动效：前进时新页从右滑入、旧页向左滑出；后退时相反。
                 key(browserExitReset) {
@@ -1668,6 +1670,7 @@ fun BrowsiaApp(incomingUrl: String? = null, incomingUrlSeq: Long = 0L, onIncomin
                     // 拒绝会立刻回调并销毁面板，动画无从播放，保持原样
                     dismissButton = { _ -> AppTextButton(onClick = { finishMic(false, true) }) { Text(stringResource(R.string.s048)) } }
                 )
+            }
             }
         }
         }
@@ -2373,6 +2376,17 @@ private fun HomeScreen(settings: BrowserSettings, searchHistory: List<String>, o
     var searchTop by remember { mutableStateOf(0f) }
     var searchBottom by remember { mutableStateOf(0f) }
 
+    // 无限循环的相位：驱动顶部色缓慢往复（仅 MD3 使用）
+    val gradientTransition = rememberInfiniteTransition(label = "homeHeaderGradient")
+    val gradientPhase by gradientTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 6_500, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "homeHeaderGradientPhase"
+    )
     // 缤纷色彩：首页顶部换成三色淡彩呼吸，而不是单一色相
     val vibrant = isVibrantTheme(settings.colorTheme) && !LocalCouiStyle.current
 
@@ -2386,12 +2400,59 @@ private fun HomeScreen(settings: BrowserSettings, searchHistory: List<String>, o
                 inputYRange = if (searchBottom > searchTop) searchTop..searchBottom else null
             )
     ) {
-        // 首页全屏 HyperOS 3 动态着色器背景（使用官方 OS3 预设配色）
-        HomeShaderBackground(
-            modifier = Modifier.fillMaxSize(),
-            baseColor = appPageBackground(),
-            dark = LocalAppDark.current
-        )
+        if (LocalCouiStyle.current) {
+            // COUI 风格首页：HyperOS 3 官方动态着色器背景（仅 COUI 使用）
+            HomeShaderBackground(
+                modifier = Modifier.fillMaxSize(),
+                baseColor = appPageBackground(),
+                dark = LocalAppDark.current
+            )
+        } else {
+            // MD3 风格首页：恢复原有氛围色竖向渐变
+            val surfaceColor = appPageBackground()
+            val primaryTone = MaterialTheme.colorScheme.primaryContainer
+            val tertiaryTone = MaterialTheme.colorScheme.tertiaryContainer
+            val secondaryTone = MaterialTheme.colorScheme.secondaryContainer
+            val topTone: Color
+            val midTone: Color
+            val lowTone: Color
+            if (vibrant) {
+                val pal = vibrantPalette
+                val size = pal.size
+                val pos = gradientPhase * size
+                fun paletteAt(offset: Float): Color {
+                    val p = (pos + offset) % size
+                    val i = p.toInt().coerceIn(0, size - 1)
+                    val frac = p - i
+                    return androidx.compose.ui.graphics.lerp(pal[i], pal[(i + 1) % size], frac)
+                }
+                topTone = paletteAt(0f)
+                midTone = paletteAt(size / 3f)
+                lowTone = paletteAt(size * 2f / 3f)
+            } else {
+                topTone = androidx.compose.ui.graphics.lerp(primaryTone, tertiaryTone, gradientPhase * 0.5f)
+                midTone = androidx.compose.ui.graphics.lerp(tertiaryTone, secondaryTone, gradientPhase * 0.5f)
+                lowTone = androidx.compose.ui.graphics.lerp(secondaryTone, primaryTone, gradientPhase)
+            }
+            val topAlpha = if (vibrant) 0.42f else 0.80f
+            val midAlpha = if (vibrant) 0.26f else 0.45f
+            val lowAlpha = if (vibrant) 0.14f else 0.22f
+            val tailAlpha = if (vibrant) 0.05f else 0.06f
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            0.00f to topTone.copy(alpha = topAlpha),
+                            0.18f to midTone.copy(alpha = midAlpha),
+                            0.38f to lowTone.copy(alpha = lowAlpha),
+                            0.62f to androidx.compose.ui.graphics.lerp(lowTone, surfaceColor, 0.5f).copy(alpha = tailAlpha),
+                            0.82f to surfaceColor.copy(alpha = 0.35f),
+                            1.00f to surfaceColor
+                        )
+                    )
+            )
+        }
 
         Column(
             // 内容整体可滚动：书签多、系统字体放大时底部也不会不可达
@@ -7161,11 +7222,22 @@ private fun SettingsEntryWithPainter(
 @Composable
 private fun CheckRow(title: String, checked: Boolean, changed: (Boolean) -> Unit) {
     if (LocalCouiStyle.current) {
-        CouiPreferenceCard {
-            CouiCheckboxPreference(
-                title = title,
-                checked = checked,
-                onCheckedChange = { changed(it) }
+        Row(
+            Modifier.fillMaxWidth()
+                .clickable { changed(!checked) }
+                .padding(vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                title,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyMedium,
+                color = CouiTheme.colorScheme.labelPrimary
+            )
+            Spacer(Modifier.width(12.dp))
+            CouiCheckbox(
+                state = if (checked) ToggleableState.On else ToggleableState.Off,
+                onClick = { changed(!checked) }
             )
         }
         return
@@ -7347,6 +7419,8 @@ private fun AppDialog(
     val iconTint = if (destructive) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer
     if (LocalCouiStyle.current) {
         val couiColors = CouiTheme.colorScheme
+        val accentContainer = if (destructive) couiColors.errorTextBg else couiColors.secondary
+        val accentTint = if (destructive) couiColors.error else couiColors.primary
         CouiOverlayDialog(
             show = true,
             onDismissRequest = onDismissRequest,
@@ -7354,36 +7428,35 @@ private fun AppDialog(
             customContent = {
                 CompositionLocalProvider(LocalContentColor provides couiColors.labelPrimary) {
                     Column(
-                        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Surface(
-                                modifier = Modifier.size(44.dp),
-                                color = iconContainer,
-                                shape = MaterialTheme.shapes.medium
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    AppIcon(icon, null, tint = iconTint, modifier = Modifier.size(22.dp))
-                                }
+                        Surface(
+                            modifier = Modifier.size(48.dp),
+                            color = accentContainer,
+                            shape = RoundedCornerShape(16.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                AppIcon(icon, null, tint = accentTint, modifier = Modifier.size(24.dp))
                             }
-                            if (title != null) {
-                                Spacer(Modifier.width(14.dp))
-                                CompositionLocalProvider(
-                                    LocalTextStyle provides MaterialTheme.typography.titleMedium.copy(
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = couiColors.labelPrimary
-                                    )
-                                ) {
-                                    Box(Modifier.weight(1f)) { title() }
-                                }
+                        }
+                        if (title != null) {
+                            CompositionLocalProvider(
+                                LocalTextStyle provides MaterialTheme.typography.titleMedium.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = couiColors.labelPrimary,
+                                    textAlign = TextAlign.Center
+                                )
+                            ) {
+                                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { title() }
                             }
                         }
                         if (text != null) {
                             Surface(
                                 modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
-                                shape = MaterialTheme.shapes.large,
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                shape = RoundedCornerShape(16.dp),
+                                color = couiColors.cardPressed,
                                 contentColor = couiColors.labelPrimary
                             ) {
                                 CompositionLocalProvider(
@@ -7391,41 +7464,48 @@ private fun AppDialog(
                                 ) {
                                     Box(
                                         Modifier.fillMaxWidth()
-                                            .heightIn(max = 320.dp)
+                                            .heightIn(max = 300.dp)
                                             .verticalScroll(rememberScrollState())
-                                            .padding(14.dp)
+                                            .padding(horizontal = 14.dp, vertical = 12.dp)
                                     ) { text() }
-                                }
-                            }
-                        }
-                        Row(
-                            Modifier.fillMaxWidth().padding(top = 4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            if (dismissButton != null) {
-                                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                                    CompositionLocalProvider(LocalCouiDialogActionStyle provides CouiDialogActionStyle.Secondary) {
-                                        dismissButton(onDismissRequest)
-                                    }
-                                }
-                                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                                    CompositionLocalProvider(LocalCouiDialogActionStyle provides CouiDialogActionStyle.Primary) {
-                                        confirmButton()
-                                    }
-                                }
-                            } else {
-                                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                    CompositionLocalProvider(LocalCouiDialogActionStyle provides CouiDialogActionStyle.Primary) {
-                                        confirmButton()
-                                    }
                                 }
                             }
                         }
                     }
                 }
             },
-            content = {}
+            content = {
+                Row(
+                    Modifier.fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .padding(top = 8.dp, bottom = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (dismissButton != null) {
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                            CompositionLocalProvider(LocalCouiDialogActionStyle provides CouiDialogActionStyle.Secondary) {
+                                dismissButton(onDismissRequest)
+                            }
+                        }
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                            CompositionLocalProvider(
+                                LocalCouiDialogActionStyle provides if (destructive) CouiDialogActionStyle.Danger else CouiDialogActionStyle.Primary
+                            ) {
+                                confirmButton()
+                            }
+                        }
+                    } else {
+                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            CompositionLocalProvider(
+                                LocalCouiDialogActionStyle provides if (destructive) CouiDialogActionStyle.Danger else CouiDialogActionStyle.Primary
+                            ) {
+                                confirmButton()
+                            }
+                        }
+                    }
+                }
+            }
         )
         return
     }
@@ -9720,15 +9800,34 @@ private fun NotificationSettingsScreen(onBack: () -> Unit) {
             // 用颜色区分状态，比一行灰字副标题更一目了然
             val statusActive = supported && notificationsEnabled && promotedEnabled
             val statusWarn = supported && !notificationsEnabled
-            val stateColor = when {
-                statusWarn -> MaterialTheme.colorScheme.error
-                statusActive -> MaterialTheme.colorScheme.primary
-                else -> MaterialTheme.colorScheme.onSurfaceVariant
+            val coui = LocalCouiStyle.current
+            val stateColor = if (coui) {
+                val c = CouiTheme.colorScheme
+                when {
+                    statusWarn -> c.error
+                    statusActive -> c.onPrimary
+                    else -> c.labelSecondary
+                }
+            } else {
+                when {
+                    statusWarn -> MaterialTheme.colorScheme.error
+                    statusActive -> MaterialTheme.colorScheme.primary
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                }
             }
-            val stateContainer = when {
-                statusWarn -> MaterialTheme.colorScheme.errorContainer
-                statusActive -> MaterialTheme.colorScheme.primaryContainer
-                else -> MaterialTheme.colorScheme.surfaceContainerHighest
+            val stateContainer = if (coui) {
+                val c = CouiTheme.colorScheme
+                when {
+                    statusWarn -> c.errorTextBg
+                    statusActive -> c.primary
+                    else -> c.cardPressed
+                }
+            } else {
+                when {
+                    statusWarn -> MaterialTheme.colorScheme.errorContainer
+                    statusActive -> MaterialTheme.colorScheme.primaryContainer
+                    else -> MaterialTheme.colorScheme.surfaceContainerHighest
+                }
             }
             val stateText = when {
                 !supported -> stringResource(R.string.notification_unsupported)
