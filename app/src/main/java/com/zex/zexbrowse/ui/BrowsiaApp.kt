@@ -2873,7 +2873,8 @@ private fun AppRecommendationsScreen(
     if (LocalCouiStyle.current) {
         CouiLoadingDialog(
             show = screenState == RecommendScreenState.LOADING,
-            text = stringResource(R.string.recommend_loading)
+            text = stringResource(R.string.recommend_loading),
+            onDismissRequest = onBack
         )
     }
 }
@@ -3655,7 +3656,8 @@ private fun RecommendationDownloadDialog(
             confirmText = stringResource(if (finished) R.string.s077 else R.string.btn_bg_download),
             onConfirm = if (finished) onInstall else onDismiss,
             dismissText = stringResource(if (finished) R.string.btn_close else R.string.s078),
-            onDismiss = if (finished) onDismiss else onCancel,
+            onDismiss = onDismiss,
+            onDismissButtonClick = if (finished) onDismiss else onCancel,
             body = {
                 when {
                     finished -> Text(stringResource(R.string.s073), style = MaterialTheme.typography.bodyMedium)
@@ -7300,6 +7302,7 @@ private fun CouiAlertDialog(
     confirmEnabled: Boolean = true,
     dismissText: String? = null,
     onDismiss: (() -> Unit)? = null,
+    onDismissButtonClick: (() -> Unit)? = onDismiss,
     body: (@Composable ColumnScope.() -> Unit)? = null
 ) {
     CouiOverlayDialog(
@@ -7322,7 +7325,7 @@ private fun CouiAlertDialog(
         content = {
             CouiDialogButtonBar(
                 negative = dismissText?.let { text ->
-                    CouiDialogButtonBarAction(text = text, onClick = { onDismiss?.invoke() })
+                    CouiDialogButtonBarAction(text = text, onClick = { onDismissButtonClick?.invoke() })
                 },
                 positive = confirmText?.let { text ->
                     CouiDialogButtonBarAction(
