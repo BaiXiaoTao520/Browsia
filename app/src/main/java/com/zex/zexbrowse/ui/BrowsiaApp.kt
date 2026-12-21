@@ -2373,19 +2373,6 @@ private fun HomeScreen(settings: BrowserSettings, searchHistory: List<String>, o
     var searchTop by remember { mutableStateOf(0f) }
     var searchBottom by remember { mutableStateOf(0f) }
 
-    // 无限循环的相位：驱动顶部色缓慢往复。
-    // 6.5 秒一趟：比原先的 14 秒快一倍，肉眼能明显看到颜色在流动，
-    // 但不至于快到像闪烁。
-    val gradientTransition = rememberInfiniteTransition(label = "homeHeaderGradient")
-    val gradientPhase by gradientTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 6_500, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "homeHeaderGradientPhase"
-    )
     // 缤纷色彩：首页顶部换成三色淡彩呼吸，而不是单一色相
     val vibrant = isVibrantTheme(settings.colorTheme) && !LocalCouiStyle.current
 
@@ -2399,68 +2386,23 @@ private fun HomeScreen(settings: BrowserSettings, searchHistory: List<String>, o
                 inputYRange = if (searchBottom > searchTop) searchTop..searchBottom else null
             )
     ) {
-        // 首页氛围色：整屏竖向渐变，起于主色、终于页面背景色。
-        // 三个关键点：
-        // 1) 铺满整屏而不是只铺顶部一条，否则中途会出现一条突兀的颜色边界（直线）；
-        // 2) 收尾色用 surface 而不是 Color.Transparent：透明是「透明黑」，
-        //    插值中途会泛灰，看上去像脏了一条；收尾到实色才能真正羽化进背景；
-        // 3) 用分段 colorStops 让衰减更缓，顶部柔和、底部彻底并入背景。
-        val surfaceColor = appPageBackground()
-        val primaryTone = MaterialTheme.colorScheme.primaryContainer
-        val tertiaryTone = MaterialTheme.colorScheme.tertiaryContainer
-        val secondaryTone = MaterialTheme.colorScheme.secondaryContainer
-        // 相位参与色相插值：两两颜色随相位缓慢靠拢再拉开，色相持续微变。
-        // 缤纷色彩下换成调色盘里的三色循环，得出真正的「多色」淡彩底，
-        // 而不是同一个色相变亮变暗。
-        val topTone: Color
-        val midTone: Color
-        val lowTone: Color
-        if (vibrant) {
-            // 相位均匀映射到调色盘：用小数位置在两色间 lerp，再做环绕混合。
-            // 不能用 (phase * size).toInt() 直接取整——那会把连续相位变成离散下标，
-            // 颜色只能一格格跳变，看起来就是「一卡一顿」。
-            val pal = vibrantPalette
-            val size = pal.size
-            val pos = gradientPhase * size
-            // 取相邻两色插值，保证色相连续变化
-            fun paletteAt(offset: Float): Color {
-                val p = (pos + offset) % size
-                val i = p.toInt().coerceIn(0, size - 1)
-                val frac = p - i
-                return androidx.compose.ui.graphics.lerp(pal[i], pal[(i + 1) % size], frac)
-            }
-            topTone = paletteAt(0f)
-            midTone = paletteAt(size / 3f)
-            lowTone = paletteAt(size * 2f / 3f)
+        // 首页全屏动态着色器背景：支持流动动画，低版本自动回退径向渐变
+        val shaderColors = if (vibrant) {
+            vibrantPalette
         } else {
-            // 非缤纷主题：两个端色随相位双向 interpolation，也是连续的，不会跳帧
-            topTone = androidx.compose.ui.graphics.lerp(primaryTone, tertiaryTone, gradientPhase * 0.5f)
-            midTone = androidx.compose.ui.graphics.lerp(tertiaryTone, secondaryTone, gradientPhase * 0.5f)
-            lowTone = androidx.compose.ui.graphics.lerp(secondaryTone, primaryTone, gradientPhase)
-        }
-        // 缤纷色彩下透明度整体压低：三色同时出现容易过艳，淡彩才耐看
-        val topAlpha = if (vibrant) 0.42f else 0.80f
-        val midAlpha = if (vibrant) 0.26f else 0.45f
-        val lowAlpha = if (vibrant) 0.14f else 0.22f
-        val tailAlpha = if (vibrant) 0.05f else 0.06f
-        if (!LocalCouiStyle.current) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(
-                        // 必须用连续多段 colorStops 一路衰减到 surface，
-                        // 中途不能出现硬边：分段越密，过渡越看不出「线」
-                        Brush.verticalGradient(
-                            0.00f to topTone.copy(alpha = topAlpha),
-                            0.18f to midTone.copy(alpha = midAlpha),
-                            0.38f to lowTone.copy(alpha = lowAlpha),
-                            0.62f to androidx.compose.ui.graphics.lerp(lowTone, surfaceColor, 0.5f).copy(alpha = tailAlpha),
-                            0.82f to surfaceColor.copy(alpha = 0.35f),
-                            1.00f to surfaceColor
-                        )
-                    )
+            listOf(
+                MaterialTheme.colorScheme.primaryContainer,
+                MaterialTheme.colorScheme.tertiaryContainer,
+                MaterialTheme.colorScheme.secondaryContainer,
+                MaterialTheme.colorScheme.primary
             )
         }
+        HomeShaderBackground(
+            modifier = Modifier.fillMaxSize(),
+            colors = shaderColors,
+            baseColor = appPageBackground(),
+            dark = LocalAppDark.current
+        )
 
         Column(
             // 内容整体可滚动：书签多、系统字体放大时底部也不会不可达
