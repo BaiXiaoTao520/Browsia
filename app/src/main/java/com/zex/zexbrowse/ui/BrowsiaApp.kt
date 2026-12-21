@@ -6021,6 +6021,42 @@ private fun InstallProgressSheet(viewModel: BrowserViewModel) {
     // 安装进行中的面板：安装器是异步的，这里用不确定态进度条表示「正在进行」
     val installing by viewModel.installing.collectAsState()
     installing?.let { attempt ->
+        if (LocalCouiStyle.current) {
+            val c = CouiTheme.colorScheme
+            CouiOverlayDialog(
+                show = true,
+                title = stringResource(R.string.install_in_progress_title),
+                onDismissRequest = {},
+                materialBlur = !LocalCouiOpaqueOverlay.current,
+                customContent = {
+                    CompositionLocalProvider(LocalContentColor provides c.labelPrimary) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp),
+                            color = c.cardPressed
+                        ) {
+                            Column(
+                                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Text(attempt.name, style = MaterialTheme.typography.bodyMedium, color = c.labelPrimary)
+                                AppLoadingBar(modifier = Modifier.fillMaxWidth())
+                            }
+                        }
+                    }
+                },
+                content = {
+                    CouiDialogButtonBar(
+                        negative = CouiDialogButtonBarAction(
+                            text = stringResource(R.string.s071),
+                            onClick = { viewModel.finishInstalling(attempt) }
+                        ),
+                        positive = null
+                    )
+                }
+            )
+            return@let
+        }
         AppBottomSheet(
             // 安装进行中不让误触关闭：点外部、下滑都不收起，只留「取消」按钮
             onDismissRequest = {},
@@ -6280,6 +6316,47 @@ private fun InstallConfirmSheet(name: String, onConfirm: () -> Unit, onDismiss: 
     val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
+    if (LocalCouiStyle.current) {
+        val c = CouiTheme.colorScheme
+        CouiOverlayDialog(
+            show = true,
+            title = stringResource(R.string.install_button),
+            summary = stringResource(R.string.install_sheet_body),
+            onDismissRequest = onDismiss,
+            materialBlur = !LocalCouiOpaqueOverlay.current,
+            customContent = {
+                CompositionLocalProvider(LocalContentColor provides c.labelPrimary) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        color = c.cardPressed
+                    ) {
+                        Text(
+                            name,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = c.labelPrimary,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)
+                        )
+                    }
+                }
+            },
+            content = {
+                CouiDialogButtonBar(
+                    negative = CouiDialogButtonBarAction(text = stringResource(R.string.s071), onClick = onDismiss),
+                    positive = CouiDialogButtonBarAction(
+                        text = stringResource(R.string.install_button),
+                        recommended = true,
+                        onClick = {
+                            onConfirm()
+                            onDismiss()
+                        }
+                    )
+                )
+            }
+        )
+        return
+    }
     AppBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -7419,8 +7496,6 @@ private fun AppDialog(
     val iconTint = if (destructive) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer
     if (LocalCouiStyle.current) {
         val couiColors = CouiTheme.colorScheme
-        val accentContainer = if (destructive) couiColors.errorTextBg else couiColors.secondary
-        val accentTint = if (destructive) couiColors.error else couiColors.primary
         CouiOverlayDialog(
             show = true,
             onDismissRequest = onDismissRequest,
@@ -7432,15 +7507,6 @@ private fun AppDialog(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Surface(
-                            modifier = Modifier.size(48.dp),
-                            color = accentContainer,
-                            shape = RoundedCornerShape(16.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                AppIcon(icon, null, tint = accentTint, modifier = Modifier.size(24.dp))
-                            }
-                        }
                         if (title != null) {
                             CompositionLocalProvider(
                                 LocalTextStyle provides MaterialTheme.typography.titleMedium.copy(
@@ -9637,6 +9703,93 @@ private fun AdBlockScreen(
         else MaterialTheme.colorScheme.onSurfaceVariant
     val countText = blockedCount?.getOrNull()?.toString() ?: "--"
 
+    if (LocalCouiStyle.current) {
+        val countTitle = when {
+            blockedCount == null -> stringResource(R.string.ad_block_count_loading)
+            blockedCount.isFailure -> stringResource(R.string.ad_block_count_error)
+            else -> stringResource(R.string.ad_block_count_value, countText)
+        }
+        val countSummary = when {
+            blockedCount?.isFailure == true -> stringResource(R.string.s437)
+            enabled -> stringResource(R.string.ad_block_count_hint)
+            else -> stringResource(R.string.ad_block_count_hint_off)
+        }
+        SelectionScreen(stringResource(R.string.ad_block_title), onBack) {
+            item {
+                CouiCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
+                    CouiCardListGroup {
+                        item {
+                            CouiSwitchPreference(
+                                title = stringResource(R.string.ad_block_switch_title),
+                                summary = stringResource(if (enabled) R.string.ad_block_on else R.string.ad_block_off),
+                                checked = enabled,
+                                onCheckedChange = setAdBlock,
+                                startAction = {
+                                    AppIcon(
+                                        if (enabled) Icons.Rounded.GppGood else Icons.Rounded.GppBad,
+                                        null,
+                                        tint = couiOptionColor("adblock_switch"),
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                }
+                            )
+                        }
+                        item {
+                            CouiBasicComponent(
+                                title = countTitle,
+                                summary = countSummary,
+                                onClick = if (blockedCount?.isFailure == true) onRetryCount else null,
+                                startAction = {
+                                    AppIcon(
+                                        Icons.Rounded.VerifiedUser,
+                                        null,
+                                        tint = couiOptionColor("adblock_count"),
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+            item {
+                CouiCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
+                    CouiCardListGroup {
+                        item {
+                            CouiBasicComponent(
+                                title = stringResource(R.string.ad_block_switch_title),
+                                summary = stringResource(R.string.ad_block_switch_sub),
+                                startAction = {
+                                    AppIcon(Icons.Rounded.VerifiedUser, null, tint = couiOptionColor("adblock_info"), modifier = Modifier.size(24.dp))
+                                }
+                            )
+                        }
+                        item {
+                            CouiBasicComponent(
+                                title = stringResource(R.string.s364),
+                                summary = stringResource(R.string.ad_block_how_it_works),
+                                startAction = {
+                                    AppIcon(Icons.Rounded.Policy, null, tint = couiOptionColor("adblock_how"), modifier = Modifier.size(24.dp))
+                                }
+                            )
+                        }
+                        item {
+                            CouiBasicComponent(
+                                title = stringResource(R.string.ad_block_tip_title),
+                                summary = stringResource(R.string.ad_block_tip),
+                                startAction = {
+                                    AppIcon(Icons.Rounded.Info, null, tint = couiOptionColor("adblock_tip"), modifier = Modifier.size(24.dp))
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+            item { Spacer(Modifier.height(12.dp)) }
+        }
+        return
+    }
+
     SelectionScreen(stringResource(R.string.ad_block_title), onBack) {
         // 主状态卡：拦截次数 + 开关
         item {
@@ -11172,17 +11325,96 @@ private fun DownloadDialog(url: String, onDownload: (String) -> Unit, onDismiss:
         .getOrDefault(encodedName)
     val initialName = DownloadFileName.readable(decodedName).ifBlank { "download" }
     var fileName by remember(url) { mutableStateOf(initialName) }
+    var userEdited by remember(url) { mutableStateOf(false) }
     var resolving by remember(url) { mutableStateOf(DownloadFileName.isGeneric(initialName)) }
     LaunchedEffect(url) {
         if (!DownloadFileName.isGeneric(initialName)) return@LaunchedEffect
         val resolved = DownloadFileName.resolve(url)
-        if (resolved != null) fileName = resolved
+        if (resolved != null && !userEdited) fileName = resolved
         resolving = false
     }
     // 文件大小：下载前先探一次，让用户知道要占多少空间。
     // 拿不到（网盘入口页、服务器不给 Content-Length）就保持 0，不显示这一行。
     var sizeBytes by remember(url) { mutableStateOf(0L) }
     LaunchedEffect(url) { sizeBytes = DownloadFileName.resolveSize(url) }
+    if (LocalCouiStyle.current) {
+        val c = CouiTheme.colorScheme
+        CouiOverlayDialog(
+            show = true,
+            title = stringResource(R.string.s393),
+            onDismissRequest = onDismiss,
+            materialBlur = !LocalCouiOpaqueOverlay.current,
+            customContent = {
+                CompositionLocalProvider(LocalContentColor provides c.labelPrimary) {
+                    Column(
+                        Modifier.fillMaxWidth()
+                            .heightIn(max = 420.dp)
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp)
+                            .padding(top = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        AppTextField(
+                            value = fileName,
+                            onValueChange = { fileName = it; userEdited = true },
+                            label = stringResource(R.string.s395),
+                            singleLine = true,
+                            isError = !DownloadTarget.isValidName(fileName),
+                            supportingText = if (!DownloadTarget.isValidName(fileName)) stringResource(R.string.dl_err_invalid_name) else null,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        if (resolving) {
+                            Text(
+                                stringResource(R.string.s394),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = c.labelSecondary,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                        CouiCard(modifier = Modifier.fillMaxWidth()) {
+                            CouiCardListGroup {
+                                if (sizeBytes > 0L) {
+                                    item {
+                                        CouiBasicComponent(
+                                            title = stringResource(R.string.dl_file_size, formatBytes(context, sizeBytes)),
+                                            startAction = {
+                                                AppIcon(Icons.Default.Storage, null, tint = couiOptionColor("download_size"), modifier = Modifier.size(22.dp))
+                                            }
+                                        )
+                                    }
+                                }
+                                item {
+                                    CouiBasicComponent(
+                                        title = stringResource(R.string.s397),
+                                        onClick = {
+                                            copyDownloadLink(context, url)
+                                            Toast.makeText(context, context.getString(R.string.toast_link_copied), Toast.LENGTH_SHORT).show()
+                                        },
+                                        startAction = {
+                                            AppIcon(Icons.Default.ContentCopy, null, tint = couiOptionColor("copy_download_link"), modifier = Modifier.size(22.dp))
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            content = {
+                CouiDialogButtonBar(
+                    negative = CouiDialogButtonBarAction(text = stringResource(R.string.s071), onClick = onDismiss),
+                    positive = CouiDialogButtonBarAction(
+                        text = stringResource(R.string.s069),
+                        enabled = !resolving && DownloadTarget.isValidName(fileName),
+                        recommended = true,
+                        onClick = { onDownload(fileName) }
+                    )
+                )
+            }
+        )
+        return
+    }
     AppDialog(
         onDismissRequest = onDismiss,
         icon = Icons.Default.Download,
@@ -11198,7 +11430,7 @@ private fun DownloadDialog(url: String, onDownload: (String) -> Unit, onDismiss:
                 // 此时用户可手动修正，避免落盘成 download.aspx 这类无意义名字。
                 AppTextField(
                     value = fileName,
-                    onValueChange = { fileName = it },
+                    onValueChange = { fileName = it; userEdited = true },
                     label = stringResource(R.string.s395),
                     singleLine = true,
                     isError = !DownloadTarget.isValidName(fileName),

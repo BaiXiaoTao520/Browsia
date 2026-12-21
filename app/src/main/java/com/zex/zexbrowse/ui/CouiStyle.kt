@@ -859,8 +859,7 @@ fun AppOutlinedButton(
     content: @Composable RowScope.() -> Unit
 ) {
     if (LocalCouiStyle.current) {
-        val isDefaultOutlined = colors.containerColor == Color.Transparent &&
-            colors.contentColor == MaterialTheme.colorScheme.primary
+        val isDefaultOutlined = colors.containerColor == Color.Transparent
         val couiColors = if (isDefaultOutlined) {
             CouiButtonDefaults.buttonColors()
         } else {
