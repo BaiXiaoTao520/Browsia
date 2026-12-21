@@ -229,7 +229,7 @@ internal val LocalCouiBackdrop = staticCompositionLocalOf<LayerBackdrop?> { null
 internal val LocalCouiScrollBehavior = staticCompositionLocalOf<ScrollBehavior?> { null }
 
 /** COUI 弹窗里的动作按钮样式：透明文字 / 次级胶囊 / 主按钮胶囊。 */
-internal enum class CouiDialogActionStyle { None, Primary, Secondary }
+internal enum class CouiDialogActionStyle { None, Primary, Secondary, Danger }
 
 internal val LocalCouiDialogActionStyle = staticCompositionLocalOf { CouiDialogActionStyle.None }
 
@@ -805,6 +805,7 @@ fun AppButton(
     content: @Composable RowScope.() -> Unit
 ) {
     if (LocalCouiStyle.current) {
+        val actionStyle = LocalCouiDialogActionStyle.current
         val primary = MaterialTheme.colorScheme.primary
         val onPrimary = MaterialTheme.colorScheme.onPrimary
         val onSurface = MaterialTheme.colorScheme.onSurface
@@ -812,20 +813,30 @@ fun AppButton(
             colors.contentColor == onPrimary &&
             colors.disabledContainerColor == onSurface.copy(alpha = 0.12f) &&
             colors.disabledContentColor == onSurface.copy(alpha = 0.38f)
-        val couiColors = if (isDefaultPrimary) {
-            CouiButtonDefaults.buttonColorsPrimary()
-        } else {
-            CouiButtonDefaults.buttonColors(
-                color = colors.containerColor,
-                disabledColor = colors.disabledContainerColor,
-                contentColor = colors.contentColor,
-                disabledContentColor = colors.disabledContentColor
+        val couiColors = when (actionStyle) {
+            CouiDialogActionStyle.Primary -> CouiButtonDefaults.buttonColorsPrimary()
+            CouiDialogActionStyle.Secondary -> CouiButtonDefaults.buttonColors()
+            CouiDialogActionStyle.Danger -> CouiButtonDefaults.buttonColors(
+                color = MaterialTheme.colorScheme.error,
+                disabledColor = MaterialTheme.colorScheme.error.copy(alpha = 0.3f),
+                contentColor = MaterialTheme.colorScheme.onError,
+                disabledContentColor = MaterialTheme.colorScheme.onError.copy(alpha = 0.5f)
             )
+            CouiDialogActionStyle.None -> if (isDefaultPrimary) {
+                CouiButtonDefaults.buttonColorsPrimary()
+            } else {
+                CouiButtonDefaults.buttonColors(
+                    color = colors.containerColor,
+                    disabledColor = colors.disabledContainerColor,
+                    contentColor = colors.contentColor,
+                    disabledContentColor = colors.disabledContentColor
+                )
+            }
         }
         val resolvedContent = if (enabled) couiColors.contentColor else couiColors.disabledContentColor
         CouiButton(
             onClick = onClick,
-            modifier = modifier,
+            modifier = if (actionStyle == CouiDialogActionStyle.None) modifier else modifier.fillMaxWidth(),
             enabled = enabled,
             colors = couiColors,
             content = {
@@ -896,6 +907,12 @@ fun AppTextButton(
         val couiColors = when (actionStyle) {
             CouiDialogActionStyle.Primary -> CouiButtonDefaults.buttonColorsPrimary()
             CouiDialogActionStyle.Secondary -> CouiButtonDefaults.buttonColors()
+            CouiDialogActionStyle.Danger -> CouiButtonDefaults.buttonColors(
+                color = MaterialTheme.colorScheme.error,
+                disabledColor = MaterialTheme.colorScheme.error.copy(alpha = 0.3f),
+                contentColor = MaterialTheme.colorScheme.onError,
+                disabledContentColor = MaterialTheme.colorScheme.onError.copy(alpha = 0.5f)
+            )
             CouiDialogActionStyle.None -> CouiButtonDefaults.buttonColors(
                 color = Color.Transparent,
                 disabledColor = Color.Transparent,
@@ -906,7 +923,7 @@ fun AppTextButton(
         val resolvedContent = if (enabled) couiColors.contentColor else couiColors.disabledContentColor
         CouiButton(
             onClick = onClick,
-            modifier = modifier,
+            modifier = if (actionStyle == CouiDialogActionStyle.None) modifier else modifier.fillMaxWidth(),
             enabled = enabled,
             minWidth = if (actionStyle == CouiDialogActionStyle.None) 0.dp else CouiButtonDefaults.MinWidth,
             insideMargin = if (actionStyle == CouiDialogActionStyle.None) contentPadding else CouiButtonDefaults.InsideMargin,
