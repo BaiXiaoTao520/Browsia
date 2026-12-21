@@ -14,9 +14,9 @@ on:
         default: "1"
         type: string
       keep_runs:
-        description: "保留最新的 Actions 运行记录数量，更早的会被删除"
+        description: "保留最新的 Actions 运行记录数量（至少为 1，填 0 会直接报错并拒绝清理）"
         required: true
-        default: "10"
+        default: "1"
         type: string
       confirm:
         description: "大写 YES = 真正删除，大写 NO = 仅预演，其它值直接报错"
@@ -54,15 +54,29 @@ jobs:
             echo "仅仓库创建者可以执行清理"
             exit 1
           fi
-          # 保留数量必须是非负整数，避免空值或手滑输入被当成异常值
+          # 保留数量必须是规范的非负整数（不允许前导零），避免空值或手滑输入被当成异常值
           for value in "$KEEP_RELEASES" "$KEEP_RUNS"; do
             case "$value" in
-              ''|*[!0-9]*)
+              0|[1-9]*)
+                case "$value" in
+                  *[!0-9]*)
+                    echo "保留数量必须是非负整数，当前输入：$value"
+                    exit 1
+                    ;;
+                esac
+                ;;
+              *)
                 echo "保留数量必须是非负整数，当前输入：$value"
                 exit 1
                 ;;
             esac
           done
+          # Actions 运行记录至少保留 1 条（当前清理运行本身），填 0 直接拒绝整个清理任务，
+          # 避免把工作流运行记录连同清理流程自身一起清空。
+          if [ "$KEEP_RUNS" -lt 1 ]; then
+            echo "保留 Actions 运行记录数量不能为 0，拒绝清理工作流"
+            exit 1
+          fi
           echo "将保留最新 $KEEP_RELEASES 个 Release（含 tag）"
           echo "将保留最新 $KEEP_RUNS 条 Actions 运行记录"
           # 只接受大写 YES / NO 两种取值：删除不可恢复，
@@ -127,17 +141,14 @@ jobs:
           fi
           echo "共 $(echo "$ALL" | wc -l) 条运行记录（含本次运行）"
           # 本次运行无法删除、也不占用保留名额，先把它排除再按保留数切分：
-          # 保留 KEEP_RUNS 条（含本次），因此剩余的里只留 KEEP_RUNS-1 条。
-          # KEEP_RUNS=0 时从第 1 行开删（全删），至少本次运行会因无法删除而留下。
+          # KEEP_RUNS 至少为 1（校验步骤已拒绝 0），保留 KEEP_RUNS 条（含本次），
+          # 因此剩余的里只留 KEEP_RUNS-1 条。
           OTHERS="$(echo "$ALL" | grep -vx "$CURRENT_RUN_ID" || true)"
           if [ -z "$OTHERS" ]; then
             echo "除本次运行外没有其它记录，无需删除"
             exit 0
           fi
           SKIP="$KEEP_RUNS"
-          if [ "$SKIP" -lt 1 ]; then
-            SKIP=1
-          fi
           DOOMED="$(echo "$OTHERS" | tail -n +"$SKIP")"
           if [ -z "$DOOMED" ]; then
             echo "数量未超过保留上限 $KEEP_RUNS，无需删除"
