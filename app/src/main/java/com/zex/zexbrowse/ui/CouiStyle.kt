@@ -195,6 +195,27 @@ import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
 
+/** COUI 选项图标配色：按序号/标识从固定调色盘取色，深浅模式各一套。 */
+@Composable
+internal fun couiOptionColor(key: Any?): Color {
+    val dark = LocalAppDark.current
+    val lightPalette = listOf(
+        Color(0xFF1E88E5), Color(0xFF43A047), Color(0xFFF57C00), Color(0xFF8E24AA),
+        Color(0xFFD81B60), Color(0xFF00897B), Color(0xFFE64A19), Color(0xFF3949AB)
+    )
+    val darkPalette = listOf(
+        Color(0xFF64B5F6), Color(0xFF81C784), Color(0xFFFFB74D), Color(0xFFBA68C8),
+        Color(0xFFF06292), Color(0xFF4DB6AC), Color(0xFFFF8A65), Color(0xFF7986CB)
+    )
+    val palette = if (dark) darkPalette else lightPalette
+    val raw = when (key) {
+        is Int -> key
+        else -> key?.hashCode() ?: 0
+    }
+    val index = ((raw % palette.size) + palette.size) % palette.size
+    return palette[index]
+}
+
 /** 当前是否使用 COUI（ColorOS 17）主题风格 */
 internal val LocalCouiStyle = staticCompositionLocalOf { false }
 

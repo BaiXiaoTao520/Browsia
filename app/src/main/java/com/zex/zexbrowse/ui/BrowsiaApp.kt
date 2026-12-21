@@ -1518,7 +1518,7 @@ fun BrowsiaApp(incomingUrl: String? = null, incomingUrlSeq: Long = 0L, onIncomin
         typography = Typography()
     ) {
         CompositionLocalProvider(
-            LocalVibrantTheme provides isVibrantTheme(settings.colorTheme),
+            LocalVibrantTheme provides (isVibrantTheme(settings.colorTheme) && !couiStyle),
             LocalCouiStyle provides couiStyle,
             LocalAppDark provides useDarkTheme
         ) {
@@ -2132,17 +2132,17 @@ private fun HomeHeader(
                 val items = listOf(
                     CouiDropdownItem(
                         text = stringResource(R.string.home_menu_tabs),
-                        icon = { modifier -> AppIcon(Icons.Default.Tab, null, modifier) },
+                        icon = { modifier -> AppIcon(Icons.Default.Tab, null, modifier, tint = couiOptionColor("tabs")) },
                         onClick = onTabs
                     ),
                     CouiDropdownItem(
                         text = stringResource(R.string.home_menu_history),
-                        icon = { modifier -> AppIcon(Icons.Default.History, null, modifier) },
+                        icon = { modifier -> AppIcon(Icons.Default.History, null, modifier, tint = couiOptionColor("history")) },
                         onClick = onHistory
                     ),
                     CouiDropdownItem(
                         text = stringResource(R.string.home_menu_settings),
-                        icon = { modifier -> AppIcon(Icons.Default.Settings, null, modifier) },
+                        icon = { modifier -> AppIcon(Icons.Default.Settings, null, modifier, tint = couiOptionColor("settings")) },
                         onClick = onSettings
                     )
                 )
@@ -2373,21 +2373,8 @@ private fun HomeScreen(settings: BrowserSettings, searchHistory: List<String>, o
     var searchTop by remember { mutableStateOf(0f) }
     var searchBottom by remember { mutableStateOf(0f) }
 
-    // 无限循环的相位：驱动顶部色缓慢往复。
-    // 6.5 秒一趟：比原先的 14 秒快一倍，肉眼能明显看到颜色在流动，
-    // 但不至于快到像闪烁。
-    val gradientTransition = rememberInfiniteTransition(label = "homeHeaderGradient")
-    val gradientPhase by gradientTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 6_500, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "homeHeaderGradientPhase"
-    )
     // 缤纷色彩：首页顶部换成三色淡彩呼吸，而不是单一色相
-    val vibrant = isVibrantTheme(settings.colorTheme)
+    val vibrant = isVibrantTheme(settings.colorTheme) && !LocalCouiStyle.current
 
     Box(
         Modifier
@@ -2399,68 +2386,23 @@ private fun HomeScreen(settings: BrowserSettings, searchHistory: List<String>, o
                 inputYRange = if (searchBottom > searchTop) searchTop..searchBottom else null
             )
     ) {
-        // 首页氛围色：整屏竖向渐变，起于主色、终于页面背景色。
-        // 三个关键点：
-        // 1) 铺满整屏而不是只铺顶部一条，否则中途会出现一条突兀的颜色边界（直线）；
-        // 2) 收尾色用 surface 而不是 Color.Transparent：透明是「透明黑」，
-        //    插值中途会泛灰，看上去像脏了一条；收尾到实色才能真正羽化进背景；
-        // 3) 用分段 colorStops 让衰减更缓，顶部柔和、底部彻底并入背景。
-        val surfaceColor = appPageBackground()
-        val primaryTone = MaterialTheme.colorScheme.primaryContainer
-        val tertiaryTone = MaterialTheme.colorScheme.tertiaryContainer
-        val secondaryTone = MaterialTheme.colorScheme.secondaryContainer
-        // 相位参与色相插值：两两颜色随相位缓慢靠拢再拉开，色相持续微变。
-        // 缤纷色彩下换成调色盘里的三色循环，得出真正的「多色」淡彩底，
-        // 而不是同一个色相变亮变暗。
-        val topTone: Color
-        val midTone: Color
-        val lowTone: Color
-        if (vibrant) {
-            // 相位均匀映射到调色盘：用小数位置在两色间 lerp，再做环绕混合。
-            // 不能用 (phase * size).toInt() 直接取整——那会把连续相位变成离散下标，
-            // 颜色只能一格格跳变，看起来就是「一卡一顿」。
-            val pal = vibrantPalette
-            val size = pal.size
-            val pos = gradientPhase * size
-            // 取相邻两色插值，保证色相连续变化
-            fun paletteAt(offset: Float): Color {
-                val p = (pos + offset) % size
-                val i = p.toInt().coerceIn(0, size - 1)
-                val frac = p - i
-                return androidx.compose.ui.graphics.lerp(pal[i], pal[(i + 1) % size], frac)
-            }
-            topTone = paletteAt(0f)
-            midTone = paletteAt(size / 3f)
-            lowTone = paletteAt(size * 2f / 3f)
+        // 首页全屏动态着色器背景：支持流动动画，低版本自动回退径向渐变
+        val shaderColors = if (vibrant) {
+            vibrantPalette
         } else {
-            // 非缤纷主题：两个端色随相位双向 interpolation，也是连续的，不会跳帧
-            topTone = androidx.compose.ui.graphics.lerp(primaryTone, tertiaryTone, gradientPhase * 0.5f)
-            midTone = androidx.compose.ui.graphics.lerp(tertiaryTone, secondaryTone, gradientPhase * 0.5f)
-            lowTone = androidx.compose.ui.graphics.lerp(secondaryTone, primaryTone, gradientPhase)
-        }
-        // 缤纷色彩下透明度整体压低：三色同时出现容易过艳，淡彩才耐看
-        val topAlpha = if (vibrant) 0.42f else 0.80f
-        val midAlpha = if (vibrant) 0.26f else 0.45f
-        val lowAlpha = if (vibrant) 0.14f else 0.22f
-        val tailAlpha = if (vibrant) 0.05f else 0.06f
-        if (!LocalCouiStyle.current) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(
-                        // 必须用连续多段 colorStops 一路衰减到 surface，
-                        // 中途不能出现硬边：分段越密，过渡越看不出「线」
-                        Brush.verticalGradient(
-                            0.00f to topTone.copy(alpha = topAlpha),
-                            0.18f to midTone.copy(alpha = midAlpha),
-                            0.38f to lowTone.copy(alpha = lowAlpha),
-                            0.62f to androidx.compose.ui.graphics.lerp(lowTone, surfaceColor, 0.5f).copy(alpha = tailAlpha),
-                            0.82f to surfaceColor.copy(alpha = 0.35f),
-                            1.00f to surfaceColor
-                        )
-                    )
+            listOf(
+                MaterialTheme.colorScheme.primaryContainer,
+                MaterialTheme.colorScheme.tertiaryContainer,
+                MaterialTheme.colorScheme.secondaryContainer,
+                MaterialTheme.colorScheme.primary
             )
         }
+        HomeShaderBackground(
+            modifier = Modifier.fillMaxSize(),
+            colors = shaderColors,
+            baseColor = appPageBackground(),
+            dark = LocalAppDark.current
+        )
 
         Column(
             // 内容整体可滚动：书签多、系统字体放大时底部也不会不可达
@@ -2874,7 +2816,8 @@ private fun AppRecommendationsScreen(
         CouiLoadingDialog(
             show = screenState == RecommendScreenState.LOADING,
             text = stringResource(R.string.recommend_loading),
-            onDismissRequest = onBack
+            // 加载中禁止点击外部或返回误触退出
+            onDismissRequest = null
         )
     }
 }
@@ -2946,7 +2889,7 @@ private fun RecommendCategoryScreen(
                                                 AppIcon(
                                                     app.icon,
                                                     null,
-                                                    tint = CouiTheme.colorScheme.primary,
+                                                    tint = couiOptionColor(app.displayName),
                                                     modifier = Modifier.size(24.dp)
                                                 )
                                             },
@@ -3792,7 +3735,7 @@ private fun AppRecommendationEntry(vibrant: Boolean, onClick: () -> Unit) {
                         summary = stringResource(R.string.s081),
                         onClick = onClick,
                         startAction = {
-                            AppIcon(Icons.Rounded.Apps, null, tint = scheme.primary, modifier = Modifier.size(24.dp))
+                            AppIcon(Icons.Rounded.Apps, null, tint = couiOptionColor("recommend"), modifier = Modifier.size(24.dp))
                         }
                     )
                 }
@@ -4516,11 +4459,12 @@ private fun BookmarkManageRow(site: QuickSite, onEdit: () -> Unit, onDelete: () 
                     title = site.title,
                     summary = site.url,
                     startAction = {
+                        val badgeColor = couiOptionColor(site.title)
                         Box(
-                            Modifier.size(32.dp).clip(CircleShape).background(scheme.primary.copy(alpha = 0.16f)),
+                            Modifier.size(32.dp).clip(CircleShape).background(badgeColor.copy(alpha = 0.16f)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(site.icon, style = MaterialTheme.typography.titleSmall, color = scheme.primary)
+                            Text(site.icon, style = MaterialTheme.typography.titleSmall, color = badgeColor)
                         }
                     },
                     endActions = {
@@ -7024,7 +6968,7 @@ private fun CouiSettingsGroup(rows: List<CouiSettingsRowData>) {
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp)
     ) {
         CouiCardListGroup {
-            rows.forEach { row ->
+            rows.forEachIndexed { index, row ->
                 item {
                     CouiArrowPreference(
                         title = row.title,
@@ -7034,7 +6978,7 @@ private fun CouiSettingsGroup(rows: List<CouiSettingsRowData>) {
                             AppIcon(
                                 row.icon,
                                 null,
-                                tint = if (row.accent) scheme.error else scheme.primary,
+                                tint = if (row.accent) scheme.error else couiOptionColor(index),
                                 modifier = Modifier.size(24.dp)
                             )
                         }
@@ -7065,7 +7009,7 @@ private fun CouiPreferenceCard(
  */@Composable
 private fun SettingsEntry(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit, horizontalPadding: androidx.compose.ui.unit.Dp = 10.dp, accent: Boolean = false, colorIndex: Int = 0, enabled: Boolean = true) {
     if (LocalCouiStyle.current) {
-        val tint = if (accent) CouiTheme.colorScheme.error else CouiTheme.colorScheme.primary
+        val tint = if (accent) CouiTheme.colorScheme.error else couiOptionColor(title)
         CouiPreferenceCard() {
             CouiArrowPreference(
                 title = title,
@@ -7303,6 +7247,7 @@ private fun CouiAlertDialog(
     dismissText: String? = null,
     onDismiss: (() -> Unit)? = null,
     onDismissButtonClick: (() -> Unit)? = onDismiss,
+    danger: Boolean = false,
     body: (@Composable ColumnScope.() -> Unit)? = null
 ) {
     CouiOverlayDialog(
@@ -7323,19 +7268,54 @@ private fun CouiAlertDialog(
             }
         } else null,
         content = {
-            CouiDialogButtonBar(
-                negative = dismissText?.let { text ->
-                    CouiDialogButtonBarAction(text = text, onClick = { onDismissButtonClick?.invoke() })
-                },
-                positive = confirmText?.let { text ->
-                    CouiDialogButtonBarAction(
-                        text = text,
-                        enabled = confirmEnabled,
-                        recommended = true,
-                        onClick = { onConfirm?.invoke() }
-                    )
+            if (danger) {
+                Row(
+                    Modifier.fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .padding(top = 8.dp, bottom = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (dismissText != null) {
+                        AppButton(
+                            onClick = { onDismissButtonClick?.invoke() },
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                        ) {
+                            Text(dismissText)
+                        }
+                    }
+                    if (confirmText != null) {
+                        AppButton(
+                            onClick = { onConfirm?.invoke() },
+                            enabled = confirmEnabled,
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.error,
+                                contentColor = MaterialTheme.colorScheme.onError
+                            )
+                        ) {
+                            Text(confirmText)
+                        }
+                    }
                 }
-            )
+            } else {
+                CouiDialogButtonBar(
+                    negative = dismissText?.let { text ->
+                        CouiDialogButtonBarAction(text = text, onClick = { onDismissButtonClick?.invoke() })
+                    },
+                    positive = confirmText?.let { text ->
+                        CouiDialogButtonBarAction(
+                            text = text,
+                            enabled = confirmEnabled,
+                            recommended = true,
+                            onClick = { onConfirm?.invoke() }
+                        )
+                    }
+                )
+            }
         }
     )
 }
@@ -8281,9 +8261,9 @@ private fun UserAgentCard(
                         summary = subtitle,
                         selected = selected,
                         onClick = onClick,
-                        startAction = { AppIcon(icon, null) },
+                        startAction = { AppIcon(icon, null, tint = couiOptionColor(title), modifier = Modifier.size(24.dp)) },
                         endIcon = if (selected) {
-                            { AppIcon(Icons.Default.Check, null) }
+                            { AppIcon(Icons.Default.Check, null, tint = CouiTheme.colorScheme.primary) }
                         } else null
                     )
                 }
@@ -8691,6 +8671,39 @@ private fun RootInstallConfirmSheet(onConfirm: () -> Unit, onDismiss: () -> Unit
             remaining -= 1
         }
     }
+    if (LocalCouiStyle.current) {
+        CouiAlertDialog(
+            title = stringResource(R.string.root_install_warning_title),
+            summary = stringResource(R.string.root_install_warning_subtitle),
+            confirmText = if (remaining > 0) remaining.toString() else stringResource(R.string.root_install_enable),
+            confirmEnabled = remaining == 0,
+            onConfirm = {
+                if (remaining == 0) {
+                    onConfirm()
+                    onDismiss()
+                }
+            },
+            dismissText = stringResource(R.string.root_install_cancel),
+            onDismiss = onDismiss,
+            danger = true,
+            body = {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f),
+                    contentColor = CouiTheme.colorScheme.labelPrimary
+                ) {
+                    Text(
+                        stringResource(R.string.root_install_warning_body),
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp)
+                            .verticalScroll(rememberScrollState()).padding(14.dp)
+                    )
+                }
+            }
+        )
+        return
+    }
     AppBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -8793,6 +8806,39 @@ private fun DarkReaderConfirmSheet(onConfirm: () -> Unit, onDismiss: () -> Unit)
             delay(1000)
             remaining -= 1
         }
+    }
+    if (LocalCouiStyle.current) {
+        CouiAlertDialog(
+            title = stringResource(R.string.dark_confirm_title),
+            summary = stringResource(R.string.dark_confirm_subtitle),
+            confirmText = if (remaining > 0) remaining.toString() else stringResource(R.string.dark_confirm_enable),
+            confirmEnabled = remaining == 0,
+            onConfirm = {
+                if (remaining == 0) {
+                    onConfirm()
+                    onDismiss()
+                }
+            },
+            dismissText = stringResource(R.string.dark_confirm_cancel),
+            onDismiss = onDismiss,
+            danger = true,
+            body = {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.large,
+                    color = CouiTheme.colorScheme.cardPressed,
+                    contentColor = CouiTheme.colorScheme.labelPrimary
+                ) {
+                    Text(
+                        stringResource(R.string.dark_confirm_body),
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp)
+                            .verticalScroll(rememberScrollState()).padding(14.dp)
+                    )
+                }
+            }
+        )
+        return
     }
     AppBottomSheet(
         onDismissRequest = onDismiss,
@@ -10644,7 +10690,7 @@ private fun ThemeSettingCard(
                 selectedIndex = selectedIndex,
                 title = title,
                 summary = subtitle,
-                startAction = { AppIcon(icon, null) },
+                startAction = { AppIcon(icon, null, tint = couiOptionColor(title), modifier = Modifier.size(24.dp)) },
                 onSelectedIndexChange = { index -> options.getOrNull(index)?.let { onSelect(it.first) } }
             )
         }
@@ -10732,7 +10778,7 @@ private fun ColorThemeCard(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (coui) {
-                    AppIcon(Icons.Rounded.Palette, null, tint = scheme.onSurface, modifier = Modifier.size(24.dp))
+                    AppIcon(Icons.Rounded.Palette, null, tint = couiOptionColor("theme_color"), modifier = Modifier.size(24.dp))
                     Spacer(Modifier.width(16.dp))
                 } else {
                     Box(
@@ -10836,7 +10882,7 @@ private fun SettingsInfoCard(
             CouiBasicComponent(
                 title = title,
                 summary = subtitle,
-                startAction = { AppIcon(icon, null, tint = CouiTheme.colorScheme.primary, modifier = Modifier.size(24.dp)) }
+                startAction = { AppIcon(icon, null, tint = couiOptionColor(title), modifier = Modifier.size(24.dp)) }
             )
         }
         return
@@ -10903,7 +10949,7 @@ private fun SettingsNavCard(
                 title = title,
                 summary = subtitle,
                 onClick = onClick,
-                startAction = { AppIcon(icon, null, tint = CouiTheme.colorScheme.primary, modifier = Modifier.size(24.dp)) }
+                startAction = { AppIcon(icon, null, tint = couiOptionColor(title), modifier = Modifier.size(24.dp)) }
             )
         }
         return
@@ -10973,7 +11019,7 @@ private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onCheck
                 title = title,
                 summary = subtitle,
                 startAction = if (leading != null) {
-                    { AppIcon(leading, null, tint = CouiTheme.colorScheme.primary, modifier = Modifier.size(24.dp)) }
+                    { AppIcon(leading, null, tint = couiOptionColor(title), modifier = Modifier.size(24.dp)) }
                 } else null
             )
         }
@@ -11252,7 +11298,7 @@ private fun AboutScreen(
                                     title = stringResource(R.string.upgrade_completed_title),
                                     summary = stringResource(R.string.upgrade_version, release.version),
                                     onClick = { onStartUpgrade(release) },
-                                    startAction = { AppIcon(Icons.Default.SystemUpdate, null, tint = scheme.primary, modifier = Modifier.size(24.dp)) }
+                                    startAction = { AppIcon(Icons.Default.SystemUpdate, null, tint = couiOptionColor("upgrade"), modifier = Modifier.size(24.dp)) }
                                 )
                             }
                         }
@@ -11270,7 +11316,7 @@ private fun AboutScreen(
                                     title = stringResource(R.string.mirrorchyan_download),
                                     summary = stringResource(R.string.mirrorchyan_download_sub),
                                     onClick = { openInBrowser(context, MirrorChyan.projectUrl()) },
-                                    startAction = { AppIcon(Icons.Rounded.Speed, null, tint = scheme.primary, modifier = Modifier.size(24.dp)) }
+                                    startAction = { AppIcon(Icons.Rounded.Speed, null, tint = couiOptionColor("mirror"), modifier = Modifier.size(24.dp)) }
                                 )
                             }
                         }
@@ -11290,7 +11336,7 @@ private fun AboutScreen(
                                         }
                                     }
                                 },
-                                startAction = { AppIcon(Icons.Rounded.Groups, null, tint = scheme.primary, modifier = Modifier.size(24.dp)) }
+                                startAction = { AppIcon(Icons.Rounded.Groups, null, tint = couiOptionColor("contributors"), modifier = Modifier.size(24.dp)) }
                             )
                         }
                         item {
@@ -11301,7 +11347,7 @@ private fun AboutScreen(
                                     showSponsors = true
                                     if (sponsors == null) loadSponsors()
                                 },
-                                startAction = { AppIcon(Icons.Rounded.Favorite, null, tint = scheme.primary, modifier = Modifier.size(24.dp)) }
+                                startAction = { AppIcon(Icons.Rounded.Favorite, null, tint = couiOptionColor("sponsors"), modifier = Modifier.size(24.dp)) }
                             )
                         }
                         item {
@@ -11309,7 +11355,7 @@ private fun AboutScreen(
                                 title = stringResource(R.string.s406),
                                 summary = stringResource(R.string.s407),
                                 onClick = onSponsor,
-                                startAction = { AppIcon(Icons.Rounded.VolunteerActivism, null, tint = scheme.primary, modifier = Modifier.size(24.dp)) }
+                                startAction = { AppIcon(Icons.Rounded.VolunteerActivism, null, tint = couiOptionColor("support"), modifier = Modifier.size(24.dp)) }
                             )
                         }
                         item {
@@ -11317,7 +11363,7 @@ private fun AboutScreen(
                                 title = stringResource(R.string.update_settings_title),
                                 summary = stringResource(R.string.update_settings_sub),
                                 onClick = { showUpdateSheet = true },
-                                startAction = { AppIcon(Icons.Default.SystemUpdate, null, tint = scheme.primary, modifier = Modifier.size(24.dp)) }
+                                startAction = { AppIcon(Icons.Default.SystemUpdate, null, tint = couiOptionColor("update"), modifier = Modifier.size(24.dp)) }
                             )
                         }
                     }
@@ -12360,7 +12406,7 @@ private fun ChannelCard(
                 summary = subtitle,
                 onClick = onClick,
                 startAction = {
-                    AppIcon(icon, null, tint = CouiTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+                    AppIcon(icon, null, tint = couiOptionColor(title), modifier = Modifier.size(24.dp))
                 }
             )
         }

@@ -16,7 +16,7 @@ import org.json.JSONObject
 data class FyHubAsset(
     /** 已去掉 v 前缀的版本号，如 12.5.0 */
     val version: String,
-    /** 站点给的下载路径，形如 /Browsia/v12.5.0/app-release.apk */
+    /** 站点给的下载路径，形如 /browsia/v12.5.0/app-release.apk */
     val downloadPath: String,
     /** 资产摘要，形如 2c7c...（已去掉 sha256: 前缀） */
     val sha256: String
@@ -40,8 +40,8 @@ object FyHubMirror {
 
     private const val BASE = "https://fyhub.cn"
 
-    /** 本应用在该站的项目标识，见 GET /api/public/v1/projects（需镜像站先更名为 Browsia） */
-    const val PROJECT_ID = "Browsia"
+    /** 本应用在该站的项目标识，见 GET /api/public/v1/projects */
+    const val PROJECT_ID = "browsia"
 
     /** 项目页 */
     fun projectUrl(): String = "$BASE/$PROJECT_ID/"
