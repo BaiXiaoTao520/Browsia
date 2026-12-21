@@ -4460,6 +4460,56 @@ private fun ToolboxCard(
     iconRes: Int? = null,
     onClick: () -> Unit
 ) {
+    if (LocalCouiStyle.current) {
+        val scheme = CouiTheme.colorScheme
+        val tint = if (enabled) scheme.labelPrimary else scheme.labelTertiary
+        CouiCard(
+            modifier = modifier,
+            insideMargin = PaddingValues(vertical = 14.dp, horizontal = 8.dp),
+            onClick = if (enabled) onClick else null
+        ) {
+            Column(
+                Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Box {
+                    if (iconRes != null) {
+                        Image(
+                            painter = painterResource(iconRes),
+                            contentDescription = null,
+                            modifier = Modifier.size(24.dp),
+                            alpha = if (enabled) 1f else 0.4f
+                        )
+                    } else {
+                        AppIcon(icon, null, modifier = Modifier.size(24.dp), tint = tint)
+                    }
+                    if (badge != null) {
+                        Surface(
+                            modifier = Modifier.align(Alignment.TopEnd).offset(x = 12.dp, y = (-10).dp),
+                            shape = CircleShape,
+                            color = scheme.primary
+                        ) {
+                            Text(
+                                badge,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = scheme.onPrimary,
+                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = tint,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        return
+    }
     val tint = if (enabled) MaterialTheme.colorScheme.onSurface
     else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
     Surface(
@@ -6587,21 +6637,12 @@ private fun CouiSettingsScreen(
     val searchState = rememberTopAppBarSearchState(active = searching)
     val pageListState = rememberLazyListState()
     val colors = CouiTheme.colorScheme
-    val collapsed by remember {
-        androidx.compose.runtime.derivedStateOf {
-            pageListState.firstVisibleItemIndex > 0 || pageListState.firstVisibleItemScrollOffset > 96
-        }
-    }
     AppScaffold(
         topBar = {
             val backdrop = LocalCouiBackdrop.current
             val scrollBehavior = LocalCouiScrollBehavior.current
-            Box(
-                Modifier.fillMaxWidth()
-                    .animateContentSize()
-                    .background(if (backdrop != null) Color.Transparent else colors.backgroundWithCard)
-            ) {
-                if (backdrop != null) {
+            val glow: (@Composable BoxScope.() -> Unit)? = if (backdrop != null) {
+                {
                     TopAppBarGlow(
                         backdrop = backdrop,
                         scrollOffsetPx = { scrollBehavior?.state?.glowScrollOffsetPx ?: 0f },
@@ -6610,70 +6651,37 @@ private fun CouiSettingsScreen(
                         enabled = true
                     )
                 }
-                Column(Modifier.fillMaxWidth().statusBarsPadding()) {
-                    Row(
-                        Modifier.fillMaxWidth()
-                            .padding(start = 4.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        androidx.compose.animation.AnimatedVisibility(visible = !searching) {
-                            AppIconButton(onClick = onBack) {
-                                AppIcon(appBackIcon(), stringResource(R.string.s063))
-                            }
-                        }
-                        Column(Modifier.weight(1f)) {
-                            androidx.compose.animation.AnimatedVisibility(
-                                visible = !collapsed && !searching,
-                                enter = fadeIn() + expandVertically(),
-                                exit = fadeOut() + shrinkVertically()
-                            ) {
-                                Text(
-                                    stringResource(R.string.s059),
-                                    style = MaterialTheme.typography.headlineMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = colors.labelPrimary,
-                                    modifier = Modifier.padding(start = 8.dp, top = 8.dp, bottom = 4.dp)
-                                )
-                            }
-                            CouiSearchBar(
-                                inputField = {
-                                    CouiInputField(
-                                        query = searchQuery,
-                                        onQueryChange = onSearchQueryChange,
-                                        onSearch = {},
-                                        expanded = searching,
-                                        onExpandedChange = {
-                                            searching = it
-                                            if (!it) onSearchQueryChange("")
-                                        },
-                                        modifier = Modifier.fillMaxWidth(),
-                                        label = stringResource(R.string.s302)
-                                    )
-                                },
-                                onExpandedChange = {
-                                    searching = it
-                                    if (!it) onSearchQueryChange("")
-                                },
-                                expanded = searching,
-                                insideMargin = DpSize(if (searching) 16.dp else 0.dp, 0.dp),
-                                modifier = Modifier.fillMaxWidth(),
-                                outsideEndAction = if (searching) {
-                                    {
-                                        CouiCancelButton(
-                                            onClick = {
-                                                searching = false
-                                                onSearchQueryChange("")
-                                            },
-                                            text = stringResource(R.string.s071)
-                                        )
-                                    }
-                                } else null,
-                                content = {}
-                            )
-                        }
+            } else null
+            CouiTopAppBar(
+                title = stringResource(R.string.s059),
+                color = if (glow != null) Color.Transparent else colors.backgroundWithCard,
+                scrollBehavior = scrollBehavior,
+                expandedHeight = 116.dp,
+                largeTitleFontSize = 40.sp,
+                titlePadding = 24.dp,
+                largeTitleBottomMargin = 18.dp,
+                fadeLargeTitleOnCollapse = true,
+                searchState = searchState,
+                glow = glow,
+                navigationIcon = {
+                    AppIconButton(onClick = onBack) {
+                        AppIcon(appBackIcon(), stringResource(R.string.s063))
                     }
+                },
+                bottomContent = {
+                    CouiTopAppBarSearchBar(
+                        query = searchQuery,
+                        onQueryChange = onSearchQueryChange,
+                        expanded = searching,
+                        onExpandedChange = {
+                            searching = it
+                            if (!it) onSearchQueryChange("")
+                        },
+                        cancelText = stringResource(R.string.s071),
+                        label = stringResource(R.string.s302)
+                    )
                 }
-            }
+            )
         }
     ) { padding ->
         Box(Modifier.fillMaxSize()) {
