@@ -186,9 +186,10 @@ internal fun ColorThemeGrid(
     onPick: (ColorTheme) -> Unit,
     onEditCustom: () -> Unit
 ) {
-    val currentTheme = ColorTheme.entries.firstOrNull { it.name.equals(current, ignoreCase = true) } ?: ColorTheme.DYNAMIC
+    val rawCurrent = ColorTheme.entries.firstOrNull { it.name.equals(current, ignoreCase = true) } ?: ColorTheme.DYNAMIC
+    val currentTheme = if (LocalCouiStyle.current && rawCurrent == ColorTheme.VIBRANT) ColorTheme.DYNAMIC else rawCurrent
     val customSeed = parseColorOrNull(customHex) ?: defaultCustomSeed
-    val items = ColorTheme.entries.toList()
+    val items = ColorTheme.entries.filter { !(LocalCouiStyle.current && it == ColorTheme.VIBRANT) }
     FlowRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
