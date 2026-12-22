@@ -18,7 +18,7 @@ permissions:
 jobs:
   mirrorchyan:
     if: ${{ github.repository_owner == 'BaiXiaoTao520' }}
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: MirrorChyan/release-note-action@v1
         with:
