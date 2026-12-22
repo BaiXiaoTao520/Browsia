@@ -7,6 +7,7 @@
 package com.zex.zexbrowse.data
 
 import android.content.Context
+import android.os.Build
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -173,6 +174,18 @@ abstract class BrowserDatabase : RoomDatabase() {
     }
 }
 
+/**
+ * 默认主题风格：OPPO / realme / 一加（ColorOS / OxygenOS 系）机型默认使用 COUI 风格，
+ * 其余机型默认使用 MD3。用户可在通用设置中随时切换，切换结果会写入设置并覆盖默认值。
+ */
+fun defaultThemeStyle(): String {
+    val oemBrands = setOf("oppo", "realme", "oneplus", "oplus")
+    val isColorOsDevice = sequenceOf(Build.MANUFACTURER, Build.BRAND)
+        .mapNotNull { it?.trim()?.lowercase() }
+        .any { it in oemBrands }
+    return if (isColorOsDevice) "coui" else "md3"
+}
+
 data class BrowserSettings(
     val darkMode: String = "system",
     val forceDarkWeb: Boolean = false,
@@ -229,7 +242,7 @@ data class BrowserSettings(
     /** 颜色主题：dynamic / olive / velvet / mist / glacier / dusk / titanium / forest / custom */
     val colorTheme: String = "dynamic",
     /** 主题风格：md3（Material Design 3）/ coui（COUI，ColorOS 17 风格） */
-    val themeStyle: String = "md3",
+    val themeStyle: String = defaultThemeStyle(),
     /** 自定义颜色主题的主色，格式 #AARRGGBB 或 #RRGGBB */
     val customColor: String = ""
 )
@@ -359,7 +372,7 @@ class SettingsStore(private val context: Context) {
             adBlockEnabled = preferences[adBlockEnabledKey] ?: true,
             language = preferences[languageKey] ?: "system",
             colorTheme = preferences[colorThemeKey] ?: "dynamic",
-            themeStyle = preferences[themeStyleKey] ?: "md3",
+            themeStyle = preferences[themeStyleKey] ?: defaultThemeStyle(),
             customColor = preferences[customColorKey] ?: ""
         )
     }
