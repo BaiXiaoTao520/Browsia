@@ -94,6 +94,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -313,6 +314,8 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -6036,10 +6039,17 @@ private fun InstallProgressSheet(viewModel: BrowserViewModel) {
                             color = c.cardPressed
                         ) {
                             Column(
-                                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Text(attempt.name, style = MaterialTheme.typography.bodyMedium, color = c.labelPrimary)
+                                Text(
+                                    attempt.name,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = c.labelPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Clip,
+                                    modifier = Modifier.fillMaxWidth().basicMarquee()
+                                )
                                 AppLoadingBar(modifier = Modifier.fillMaxWidth())
                             }
                         }
@@ -6336,7 +6346,12 @@ private fun InstallConfirmSheet(name: String, onConfirm: () -> Unit, onDismiss: 
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = c.labelPrimary,
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)
+                            maxLines = 1,
+                            overflow = TextOverflow.Clip,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .basicMarquee()
+                                .padding(horizontal = 16.dp, vertical = 14.dp)
                         )
                     }
                 }
@@ -6557,7 +6572,8 @@ private fun DownloadRecordCard(item: DownloadEntity, clock: State<Long>, selecte
                     remember(item.fileName, item.id) { originalFileName(item.fileName, item.id) },
                     style = MaterialTheme.typography.bodyMedium,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Clip,
+                    modifier = Modifier.basicMarquee()
                 )
                 // 状态行：完成且无错误时不显示任何状态文字（不写「下载成功」）；
                 // 失败直接给出原因（如「服务器返回 HTTP 404」），不再让用户去「更多 → 查看日志」里找；
@@ -11326,6 +11342,12 @@ private fun DownloadDialog(url: String, onDownload: (String) -> Unit, onDismiss:
     val initialName = DownloadFileName.readable(decodedName).ifBlank { "download" }
     var fileName by remember(url) { mutableStateOf(initialName) }
     var userEdited by remember(url) { mutableStateOf(false) }
+    var editingFileName by remember(url) { mutableStateOf(false) }
+    var fileNameFieldFocused by remember(url) { mutableStateOf(false) }
+    val fileNameFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(editingFileName) {
+        if (editingFileName) runCatching { fileNameFocusRequester.requestFocus() }
+    }
     var resolving by remember(url) { mutableStateOf(DownloadFileName.isGeneric(initialName)) }
     LaunchedEffect(url) {
         if (!DownloadFileName.isGeneric(initialName)) return@LaunchedEffect
@@ -11350,20 +11372,66 @@ private fun DownloadDialog(url: String, onDownload: (String) -> Unit, onDismiss:
                         Modifier.fillMaxWidth()
                             .heightIn(max = 420.dp)
                             .verticalScroll(rememberScrollState())
-                            .padding(horizontal = 16.dp)
+                            .padding(horizontal = 20.dp)
                             .padding(top = 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        AppTextField(
-                            value = fileName,
-                            onValueChange = { fileName = it; userEdited = true },
-                            label = stringResource(R.string.s395),
-                            singleLine = true,
-                            isError = !DownloadTarget.isValidName(fileName),
-                            supportingText = if (!DownloadTarget.isValidName(fileName)) stringResource(R.string.dl_err_invalid_name) else null,
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                        if (editingFileName) {
+                            AppTextField(
+                                value = fileName,
+                                onValueChange = { fileName = it; userEdited = true },
+                                label = stringResource(R.string.s395),
+                                singleLine = true,
+                                isError = !DownloadTarget.isValidName(fileName),
+                                supportingText = if (!DownloadTarget.isValidName(fileName)) stringResource(R.string.dl_err_invalid_name) else null,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .focusRequester(fileNameFocusRequester)
+                                    .onFocusChanged { state ->
+                                        if (state.isFocused) {
+                                            fileNameFieldFocused = true
+                                        } else if (fileNameFieldFocused && editingFileName) {
+                                            fileNameFieldFocused = false
+                                            editingFileName = false
+                                        }
+                                    }
+                            )
+                        } else {
+                            Surface(
+                                onClick = {
+                                    fileNameFieldFocused = false
+                                    editingFileName = true
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(16.dp),
+                                color = c.cardPressed
+                            ) {
+                                Row(
+                                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            stringResource(R.string.s395),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = c.labelSecondary
+                                        )
+                                        Spacer(Modifier.height(2.dp))
+                                        Text(
+                                            fileName,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = c.labelPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Clip,
+                                            modifier = Modifier.fillMaxWidth().basicMarquee()
+                                        )
+                                    }
+                                    Spacer(Modifier.width(10.dp))
+                                    AppIcon(Icons.Default.Edit, null, tint = c.labelSecondary, modifier = Modifier.size(18.dp))
+                                }
+                            }
+                        }
                         if (resolving) {
                             Text(
                                 stringResource(R.string.s394),
@@ -13445,7 +13513,7 @@ private fun UpgradeScreen(
                     AppOutlinedButton(
                         onClick = { abandonDownload() },
                         modifier = Modifier.weight(1f).height(52.dp),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
+                        border = if (LocalCouiStyle.current) null else BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
                         colors = if (LocalCouiStyle.current) {
                             ButtonDefaults.outlinedButtonColors(
                                 containerColor = Color.White.copy(alpha = 0.16f),
@@ -13482,7 +13550,7 @@ private fun UpgradeScreen(
                     AppOutlinedButton(
                         onClick = { abandonDownload() },
                         modifier = Modifier.weight(1f).height(52.dp),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
+                        border = if (LocalCouiStyle.current) null else BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
                         colors = if (LocalCouiStyle.current) {
                             ButtonDefaults.outlinedButtonColors(
                                 containerColor = Color.White.copy(alpha = 0.16f),
@@ -13521,7 +13589,7 @@ private fun UpgradeScreen(
                         onClick = { downloadedFile?.let { exit(it.absolutePath) } },
                         enabled = downloadedFile != null,
                         modifier = Modifier.weight(1f).height(52.dp),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
+                        border = if (LocalCouiStyle.current) null else BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
                         colors = if (LocalCouiStyle.current) {
                             ButtonDefaults.outlinedButtonColors(
                                 containerColor = Color.White.copy(alpha = 0.16f),
