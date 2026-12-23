@@ -7046,12 +7046,20 @@ private fun CouiSettingsScreen(
                 fadeLargeTitleOnCollapse = true,
                 searchState = searchState,
                 glow = glow,
-                navigationIcon = if (searching) {
-                    {}
-                } else {
-                    {
-                        AppIconButton(onClick = onBack) {
-                            AppIcon(appBackIcon(), stringResource(R.string.s063))
+                navigationIcon = {
+                    // 严格使用官方顶栏返回图标写法：普通 IconButton + 主题图标色，
+                    // 不使用带材质圆环的 AppIconButton；进入搜索时淡出收回，退出搜索时淡入恢复
+                    AnimatedVisibility(
+                        visible = !searching,
+                        enter = fadeIn(),
+                        exit = fadeOut()
+                    ) {
+                        IconButton(onClick = onBack) {
+                            AppIcon(
+                                appBackIcon(),
+                                stringResource(R.string.s063),
+                                tint = colors.labelPrimary
+                            )
                         }
                     }
                 },
