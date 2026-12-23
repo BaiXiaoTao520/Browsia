@@ -465,7 +465,7 @@ private val IncognitoBarBackground = Color(0xFF2A1B45)
 private val IncognitoTopBarColor = Color(0xFFEDE6FA)
 
 /** 联系我们的跳转地址 */
-private const val CONTACT_URL = "https://vcnnh777kajg.feishu.cn/share/base/form/shrcne3WmOYE7OR3uaGx1qfkvyh"
+private const val CONTACT_URL = "https://qun.qq.com/universal-share/share?ac=1&authKey=hZ2q1pC54m7mYuZzrTkYZtjPGTtBXO%2BZBvcY8FDTKkSsZqzLOieav7wtZxCLEOnL&busi_data=eyJncm91cENvZGUiOiIxMTQwODg3OTA5IiwidG9rZW4iOiJKaWpjVUt5NzhYTHF6Q1FQM05DZzBRVkNsSlVXRTN3eTFHeW5VVzVVWXhPZUtrcE1uWUs1cWNPMkNNWWFsS3I0IiwidWluIjoiMTUzNzUxNTI1NiJ9&data=6uDKqznlAQ_oGsQEm_Yc-WvzilXpVQ1m1emyBOJOOTE6_7aRH_VbDB8lCUadtXmBpgHul2oeKGOHUQtQ3qKOKg&svctype=4&tempid=h5_group_info"
 
 /** 书签序列化：每行「标题|网址」，与 DataStore 中的存储格式一致 */
 private fun encodeBookmarks(sites: List<QuickSite>): String =
@@ -7012,6 +7012,11 @@ private fun CouiSettingsScreen(
     val searchState = rememberTopAppBarSearchState(active = searching)
     val pageListState = rememberLazyListState()
     val colors = CouiTheme.colorScheme
+    // 系统返回键优先退出搜索，而不是直接返回上一页
+    BackHandler(enabled = searching) {
+        searching = false
+        onSearchQueryChange("")
+    }
     AppScaffold(
         topBar = {
             val backdrop = LocalCouiBackdrop.current
@@ -7038,23 +7043,30 @@ private fun CouiSettingsScreen(
                 fadeLargeTitleOnCollapse = true,
                 searchState = searchState,
                 glow = glow,
-                navigationIcon = {
-                    AppIconButton(onClick = onBack) {
-                        AppIcon(appBackIcon(), stringResource(R.string.s063))
+                navigationIcon = if (searching) {
+                    {}
+                } else {
+                    {
+                        AppIconButton(onClick = onBack) {
+                            AppIcon(appBackIcon(), stringResource(R.string.s063))
+                        }
                     }
                 },
                 bottomContent = {
-                    CouiTopAppBarSearchBar(
-                        query = searchQuery,
-                        onQueryChange = onSearchQueryChange,
-                        expanded = searching,
-                        onExpandedChange = {
-                            searching = it
-                            if (!it) onSearchQueryChange("")
-                        },
-                        cancelText = stringResource(R.string.s071),
-                        label = stringResource(R.string.s302)
-                    )
+                    // 按搜索态重建搜索栏，避免取消按钮在展开/收起过渡中残留半透明残影
+                    key(searching) {
+                        CouiTopAppBarSearchBar(
+                            query = searchQuery,
+                            onQueryChange = onSearchQueryChange,
+                            expanded = searching,
+                            onExpandedChange = {
+                                searching = it
+                                if (!it) onSearchQueryChange("")
+                            },
+                            cancelText = stringResource(R.string.s071),
+                            label = stringResource(R.string.s302)
+                        )
+                    }
                 }
             )
         }
@@ -11783,7 +11795,14 @@ private fun AboutScreen(
             // 点击跳转网页，应用内不参与分发。
             // rid 未注入时整体不展示，避免跳到 ?rid= 空参数页
             if (MirrorChyan.isAvailable) {
-                MirrorChyanChannelCard(onClick = { openInBrowser(context, MirrorChyan.projectUrl()) })
+                SettingsEntry(
+                    title = stringResource(R.string.mirrorchyan_download),
+                    subtitle = stringResource(R.string.mirrorchyan_download_sub),
+                    icon = Icons.Rounded.Speed,
+                    onClick = { openInBrowser(context, MirrorChyan.projectUrl()) },
+                    horizontalPadding = 0.dp,
+                    colorIndex = 1
+                )
             }
             SettingsEntry(
                 title = stringResource(R.string.s285),
@@ -11803,7 +11822,7 @@ private fun AboutScreen(
                     }
                 },
                 horizontalPadding = 0.dp,
-                colorIndex = 1
+                colorIndex = 2
             )
             // Browsia 赞助者：只列爱发电上的赞助记录，点开底部面板查看
             SettingsEntry(
@@ -11815,7 +11834,7 @@ private fun AboutScreen(
                     if (sponsors == null) loadSponsors()
                 },
                 horizontalPadding = 0.dp,
-                colorIndex = 2
+                colorIndex = 3
             )
             // 赞助与支持：自愿原则，点开说明面板后再决定是否前往
             SettingsEntry(
@@ -11824,7 +11843,7 @@ private fun AboutScreen(
                 icon = Icons.Rounded.VolunteerActivism,
                 onClick = onSponsor,
                 horizontalPadding = 0.dp,
-                colorIndex = 3
+                colorIndex = 4
             )
             // 自动检查与手动检查合并为一个入口，点开底部面板后再分别操作：
             // 页面上并排两个与「更新」相关的卡片会显得重复
@@ -11834,7 +11853,7 @@ private fun AboutScreen(
                 icon = Icons.Default.SystemUpdate,
                 onClick = { showUpdateSheet = true },
                 horizontalPadding = 0.dp,
-                colorIndex = 4
+                colorIndex = 5
             )
             }
         }
