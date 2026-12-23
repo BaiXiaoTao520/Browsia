@@ -14,7 +14,6 @@ import io.github.suqi8.coui.kmp.icon.extended.Back
 import io.github.suqi8.coui.kmp.icon.extended.Close
 import io.github.suqi8.coui.kmp.icon.extended.Delete
 import io.github.suqi8.coui.kmp.icon.extended.More
-import io.github.suqi8.coui.kmp.effect.LocalCOUIMaterialEffectEnabled
 import io.github.suqi8.coui.kmp.basic.BasicComponent as CouiBasicComponent
 import io.github.suqi8.coui.kmp.preference.SwitchPreference as CouiSwitchPreference
 import io.github.suqi8.coui.kmp.preference.OverlayDropdownPreference as CouiOverlayDropdownPreference
@@ -7064,22 +7063,18 @@ private fun CouiSettingsScreen(
                     }
                 },
                 bottomContent = {
-                    // 按搜索态重建搜索栏，并关闭搜索栏材质离屏层，避免取消按钮在展开/收起过渡中残留圆形残影
-                    key(searching) {
-                        CompositionLocalProvider(LocalCOUIMaterialEffectEnabled provides false) {
-                            CouiTopAppBarSearchBar(
-                                query = searchQuery,
-                                onQueryChange = onSearchQueryChange,
-                                expanded = searching,
-                                onExpandedChange = {
-                                    searching = it
-                                    if (!it) onSearchQueryChange("")
-                                },
-                                cancelText = stringResource(R.string.s071),
-                                label = stringResource(R.string.s302)
-                            )
-                        }
-                    }
+                    // 保持 COUI 官方 TopAppBarSearchBar 的透明材质胶囊效果，不关闭材质层
+                    CouiTopAppBarSearchBar(
+                        query = searchQuery,
+                        onQueryChange = onSearchQueryChange,
+                        expanded = searching,
+                        onExpandedChange = {
+                            searching = it
+                            if (!it) onSearchQueryChange("")
+                        },
+                        cancelText = stringResource(R.string.s071),
+                        label = stringResource(R.string.s302)
+                    )
                 }
             )
         }
