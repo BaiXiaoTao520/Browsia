@@ -11,6 +11,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.os.SystemClock
 import androidx.annotation.MainThread
+import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.zex.zexbrowse.data.DownloadEntity
@@ -22,6 +23,7 @@ import com.zex.zexbrowse.data.BrowserDatabase
 import com.zex.zexbrowse.data.CUSTOM_SEARCH_PREFIX
 import com.zex.zexbrowse.data.HistoryEntity
 import com.zex.zexbrowse.download.DownloadFileName
+import com.zex.zexbrowse.download.DownloadTarget
 import com.zex.zexbrowse.download.DownloadScheduler
 import com.zex.zexbrowse.download.InternalDownloadFiles
 import com.zex.zexbrowse.download.createInternalTarget
@@ -1613,30 +1615,48 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
             .replace(Regex("[\\\\/:*?\"<>|]"), "_")
             .take(120)
             .ifBlank { "download-${System.currentTimeMillis()}" }
+        val app = getApplication<Application>()
+        val useExternal = browserSettings.downloadDirectoryMode == "external"
+        val externalTreeUri = browserSettings.externalDownloadTreeUri
         viewModelScope.launch(Dispatchers.IO) {
-            val directory = File(getApplication<Application>().filesDir, "downloads")
             val id = UUID.randomUUID().toString()
             val targetName = downloadTargetName(name, id)
+            val directory = File(app.filesDir, "downloads")
+            val externalDirectory = if (useExternal && externalTreeUri.isNotBlank()) {
+                runCatching { DocumentFile.fromTreeUri(app, Uri.parse(externalTreeUri)) }.getOrNull()
+            } else null
             InternalDownloadFiles.whileUsing(File(directory, targetName)) {
-                var allocated: File? = null
+                var allocatedUri: Uri? = null
                 var saved = false
                 try {
                     val bytes = response.body?.use { input ->
-                        check(directory.isDirectory || directory.mkdirs() || directory.isDirectory)
-                        val target = createInternalTarget(directory, targetName)
-                        allocated = target
-                        target.outputStream().use { input.copyTo(it) }
+                        val output = if (externalDirectory != null) {
+                            val target = externalDirectory.createFile(blobMimeType(targetName), targetName)
+                                ?: error(app.getString(R.string.dl_err_cannot_create_ext))
+                            allocatedUri = target.uri
+                            app.contentResolver.openOutputStream(target.uri)
+                                ?: error(app.getString(R.string.dl_err_cannot_create_ext))
+                        } else {
+                            check(directory.isDirectory || directory.mkdirs() || directory.isDirectory) {
+                                app.getString(R.string.dl_err_cannot_create_int)
+                            }
+                            val target = createInternalTarget(directory, targetName)
+                            allocatedUri = Uri.fromFile(target)
+                            target.outputStream()
+                        }
+                        output.use { out -> input.copyTo(out) }
                     } ?: 0L
                     check(bytes > 0L) { "Empty blob response" }
                     ensureActive()
                     // Keep the insert and the ownership handoff together if the scope is cancelled.
                     withContext(NonCancellable) {
+                        val uri = checkNotNull(allocatedUri)
                         database.downloadDao().save(
                             DownloadEntity(
                                 id = id,
                                 fileName = name,
                                 sourceUrl = response.uri,
-                                targetUri = Uri.fromFile(checkNotNull(allocated)).toString(),
+                                targetUri = uri.toString(),
                                 status = "completed",
                                 progress = 100,
                                 downloadedBytes = bytes,
@@ -1651,10 +1671,21 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
                 } catch (error: Exception) {
                     android.util.Log.w("ZexDownload", "blob 下载写入失败 uri=${response.uri}", error)
                 } finally {
-                    if (!saved) allocated?.let { runCatching { it.delete() } }
+                    if (!saved) allocatedUri?.let { uri ->
+                        runCatching { DownloadTarget.delete(app, uri) }
+                    }
                 }
             }
         }
+    }
+
+    private fun blobMimeType(fileName: String): String = when {
+        fileName.endsWith(".apk", true) -> "application/vnd.android.package-archive"
+        fileName.endsWith(".pdf", true) -> "application/pdf"
+        fileName.endsWith(".zip", true) -> "application/zip"
+        else -> android.webkit.MimeTypeMap.getSingleton()
+            .getMimeTypeFromExtension(fileName.substringAfterLast('.', "").lowercase())
+            ?: "application/octet-stream"
     }
 
     private fun isRealFileDownload(response: WebResponse): Boolean {
