@@ -7054,7 +7054,7 @@ private fun CouiSettingsScreen(
                         enter = fadeIn(),
                         exit = fadeOut()
                     ) {
-                        IconButton(onClick = onBack) {
+                        IconButton(onClick = onBack, enabled = !searching) {
                             AppIcon(
                                 appBackIcon(),
                                 stringResource(R.string.s063),
