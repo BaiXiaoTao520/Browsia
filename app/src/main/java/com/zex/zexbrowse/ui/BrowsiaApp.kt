@@ -14,6 +14,7 @@ import io.github.suqi8.coui.kmp.icon.extended.Back
 import io.github.suqi8.coui.kmp.icon.extended.Close
 import io.github.suqi8.coui.kmp.icon.extended.Delete
 import io.github.suqi8.coui.kmp.icon.extended.More
+import io.github.suqi8.coui.kmp.effect.LocalCOUIMaterialEffectEnabled
 import io.github.suqi8.coui.kmp.basic.BasicComponent as CouiBasicComponent
 import io.github.suqi8.coui.kmp.preference.SwitchPreference as CouiSwitchPreference
 import io.github.suqi8.coui.kmp.preference.OverlayDropdownPreference as CouiOverlayDropdownPreference
@@ -3797,13 +3798,15 @@ private fun AppRecommendationEntry(vibrant: Boolean, onClick: () -> Unit) {
         return
     }
     val shape = MaterialTheme.shapes.extraLarge
+    val cardBrush = expressiveCardBrush()
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        shape = shape
+        shape = shape,
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent)
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp),
+            Modifier.fillMaxWidth().background(cardBrush).padding(horizontal = 18.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // 图标小方块背景
@@ -6910,7 +6913,7 @@ private fun SettingsScreen(
                 // 放大镜图标与占位文字就与输入框中心线错位。
                 Box(
                     Modifier.fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                        .padding(horizontal = 12.dp, vertical = 4.dp)
                         // 记录输入框在根坐标系中的纵向范围，供点外检测用。
                         // 必须与 dismissFocusOnOutsideTap 里的 localToRoot 同一基准。
                         .onGloballyPositioned { coords ->
@@ -7053,19 +7056,21 @@ private fun CouiSettingsScreen(
                     }
                 },
                 bottomContent = {
-                    // 按搜索态重建搜索栏，避免取消按钮在展开/收起过渡中残留半透明残影
+                    // 按搜索态重建搜索栏，并关闭搜索栏材质离屏层，避免取消按钮在展开/收起过渡中残留圆形残影
                     key(searching) {
-                        CouiTopAppBarSearchBar(
-                            query = searchQuery,
-                            onQueryChange = onSearchQueryChange,
-                            expanded = searching,
-                            onExpandedChange = {
-                                searching = it
-                                if (!it) onSearchQueryChange("")
-                            },
-                            cancelText = stringResource(R.string.s071),
-                            label = stringResource(R.string.s302)
-                        )
+                        CompositionLocalProvider(LocalCOUIMaterialEffectEnabled provides false) {
+                            CouiTopAppBarSearchBar(
+                                query = searchQuery,
+                                onQueryChange = onSearchQueryChange,
+                                expanded = searching,
+                                onExpandedChange = {
+                                    searching = it
+                                    if (!it) onSearchQueryChange("")
+                                },
+                                cancelText = stringResource(R.string.s071),
+                                label = stringResource(R.string.s302)
+                            )
+                        }
                     }
                 }
             )
