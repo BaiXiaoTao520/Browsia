@@ -1611,18 +1611,48 @@ fun BrowsiaApp(incomingUrl: String? = null, incomingUrlSeq: Long = 0L, onIncomin
                 )
             }
             if (showFirstRunStorageHint && startupUpdate == null) {
-                AppDialog(
-                    onDismissRequest = { showFirstRunStorageHint = false; scope.launch { settingsStore.storageHintShown(true) } },
-                    icon = Icons.Rounded.Folder,
-                    title = { Text(stringResource(R.string.s038)) },
-                    text = { Text(stringResource(R.string.s039)) },
+                val dismissStorageHint: () -> Unit = {
+                    showFirstRunStorageHint = false
+                    scope.launch { settingsStore.storageHintShown(true) }
+                }
+                if (LocalCouiStyle.current) {
+                    // COUI 官方悬浮对话框：标题与说明居中展示，底部胶囊按钮栏
+                    CouiOverlayDialog(
+                        show = true,
+                        title = stringResource(R.string.s038),
+                        summary = stringResource(R.string.s039),
+                        onDismissRequest = dismissStorageHint,
+                        materialBlur = !LocalCouiOpaqueOverlay.current,
+                        content = {
+                            CouiDialogButtonBar(
+                                negative = CouiDialogButtonBarAction(
+                                    text = stringResource(R.string.s041),
+                                    onClick = dismissStorageHint
+                                ),
+                                positive = CouiDialogButtonBarAction(
+                                    text = stringResource(R.string.s040),
+                                    recommended = true,
+                                    onClick = {
+                                        dismissStorageHint()
+                                        externalDirPicker.launch(null)
+                                    }
+                                )
+                            )
+                        }
+                    )
+                } else {
+                    AppDialog(
+                        onDismissRequest = dismissStorageHint,
+                        icon = Icons.Rounded.Folder,
+                        title = { Text(stringResource(R.string.s038)) },
+                        text = { Text(stringResource(R.string.s039)) },
                         confirmButton = { AppTextButton(onClick = {
-                            showFirstRunStorageHint = false
-                            scope.launch { settingsStore.storageHintShown(true) }
+                            dismissStorageHint()
                             externalDirPicker.launch(null)
                         }) { Text(stringResource(R.string.s040)) } },
-                    dismissButton = { dismiss -> AppTextButton(onClick = dismiss) { Text(stringResource(R.string.s041)) } }
-                )
+                        dismissButton = { dismiss -> AppTextButton(onClick = dismiss) { Text(stringResource(R.string.s041)) } }
+                    )
+                }
             }
             // 首启引导第二弹：外部存储提示处理完（或无需提示）后询问是否设为默认浏览器
             if (showDefaultBrowserPrompt && startupUpdate == null && !showFirstRunStorageHint) {
@@ -1631,19 +1661,45 @@ fun BrowsiaApp(incomingUrl: String? = null, incomingUrlSeq: Long = 0L, onIncomin
                     showDefaultBrowserPrompt = false
                     scope.launch { settingsStore.defaultBrowserHintShown(true) }
                 }
-                AppDialog(
-                    onDismissRequest = dismissDefaultBrowserPrompt,
-                    icon = Icons.Rounded.Public,
-                    title = { Text(stringResource(R.string.s042)) },
-                    text = { Text(stringResource(R.string.s043)) },
-                    confirmButton = {
-                        AppButton(onClick = {
-                            dismissDefaultBrowserPrompt()
-                            requestDefaultBrowser()
-                        }) { Text(stringResource(R.string.s044)) }
-                    },
-                    dismissButton = { dismiss -> AppTextButton(onClick = dismiss) { Text(stringResource(R.string.s041)) } }
-                )
+                if (LocalCouiStyle.current) {
+                    CouiOverlayDialog(
+                        show = true,
+                        title = stringResource(R.string.s042),
+                        summary = stringResource(R.string.s043),
+                        onDismissRequest = dismissDefaultBrowserPrompt,
+                        materialBlur = !LocalCouiOpaqueOverlay.current,
+                        content = {
+                            CouiDialogButtonBar(
+                                negative = CouiDialogButtonBarAction(
+                                    text = stringResource(R.string.s041),
+                                    onClick = dismissDefaultBrowserPrompt
+                                ),
+                                positive = CouiDialogButtonBarAction(
+                                    text = stringResource(R.string.s044),
+                                    recommended = true,
+                                    onClick = {
+                                        dismissDefaultBrowserPrompt()
+                                        requestDefaultBrowser()
+                                    }
+                                )
+                            )
+                        }
+                    )
+                } else {
+                    AppDialog(
+                        onDismissRequest = dismissDefaultBrowserPrompt,
+                        icon = Icons.Rounded.Public,
+                        title = { Text(stringResource(R.string.s042)) },
+                        text = { Text(stringResource(R.string.s043)) },
+                        confirmButton = {
+                            AppButton(onClick = {
+                                dismissDefaultBrowserPrompt()
+                                requestDefaultBrowser()
+                            }) { Text(stringResource(R.string.s044)) }
+                        },
+                        dismissButton = { dismiss -> AppTextButton(onClick = dismiss) { Text(stringResource(R.string.s041)) } }
+                    )
+                }
             }
             InstallProgressSheet(browserViewModel)
 
