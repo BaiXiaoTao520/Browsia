@@ -39,6 +39,8 @@ object CrashReporter {
 
     private const val DIR = "crash"
     private const val FILE_NAME = "last_crash.txt"
+    private const val HISTORY_PREFIX = "crash_"
+    private const val HISTORY_LIMIT = 30
     private const val BOOT_MARKER = "boot_in_progress"
 
     private fun crashDir(context: Context): File {
@@ -49,6 +51,8 @@ object CrashReporter {
 
     /** 崩溃日志文件路径（供界面提示用户去哪里取） */
     fun crashFile(context: Context): File = File(crashDir(context), FILE_NAME)
+
+    data class CrashEntry(val id: String, val timestamp: Long, val content: String)
 
     /**
      * 安装全局未捕获异常处理器。可在 Application.onCreate 与 Activity.onCreate 重复调用，
@@ -107,6 +111,44 @@ object CrashReporter {
             append(stack)
         }
         runCatching { crashFile(context).writeText(text) }
+        runCatching { saveHistory(context, text) }
+    }
+
+    private fun saveHistory(context: Context, text: String) {
+        val dir = crashDir(context)
+        val stamp = SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(Date())
+        val file = File(dir, "$HISTORY_PREFIX${stamp}_${System.nanoTime() % 100000}.txt")
+        file.writeText(text)
+        dir.listFiles { f -> f.isFile && f.name.startsWith(HISTORY_PREFIX) && f.name.endsWith(".txt") }
+            ?.sortedByDescending { it.lastModified() }
+            ?.drop(HISTORY_LIMIT)
+            ?.forEach { runCatching { it.delete() } }
+    }
+
+    private fun historyFiles(dir: File): List<File> = try {
+        Files.newDirectoryStream(dir.toPath(), "${HISTORY_PREFIX}*.txt").use { paths ->
+            paths.map { it.toFile() }
+        }
+    } catch (_: NoSuchFileException) {
+        emptyList()
+    }
+
+    /** 读取所有已保存的崩溃日志（按时间倒序） */
+    fun readAll(context: Context): Result<List<CrashEntry>> = runCatching {
+        val dir = crashDir(context)
+        var failure: Throwable? = null
+        fun readEntry(file: File): CrashEntry? = runCatching {
+            readReport(file)?.let { CrashEntry(file.name, file.lastModified(), it) }
+        }.getOrElse {
+            if (failure == null) failure = it
+            null
+        }
+
+        val entries = historyFiles(dir).mapNotNull(::readEntry).toMutableList()
+        val last = readEntry(File(dir, FILE_NAME))
+        if (last != null && entries.none { it.content == last.content }) entries.add(last)
+        if (entries.isEmpty()) failure?.let { throw it }
+        entries.sortedByDescending { it.timestamp }
     }
 
     /** 尽力读取上一次保存的崩溃日志；无日志或读取失败时返回 null */
@@ -114,18 +156,25 @@ object CrashReporter {
 
     /** 区分无日志（成功且值为 null）与读取失败 */
     fun readLastResult(context: Context): Result<String?> = runCatching {
-        val path = crashFile(context).toPath()
-        try {
-            Files.newInputStream(path).bufferedReader().use { it.readText() }.takeIf { it.isNotBlank() }
-        } catch (_: NoSuchFileException) {
-            null
-        }
+        readReport(crashFile(context))
     }
 
-    /** 清除已保存的崩溃日志；文件本来就不存在也算成功，删除失败返回 false */
-    fun clear(context: Context): Boolean = runCatching {
-        val file = crashFile(context)
-        !file.exists() || file.delete()
+    private fun readReport(file: File): String? = try {
+        Files.newInputStream(file.toPath()).bufferedReader().use { it.readText() }.takeIf { it.isNotBlank() }
+    } catch (_: NoSuchFileException) {
+        null
+    }
+
+    fun clearLast(context: Context): Boolean = runCatching {
+        Files.deleteIfExists(crashFile(context).toPath())
+        true
+    }.getOrDefault(false)
+
+    fun clearAll(context: Context): Boolean = runCatching {
+        val dir = crashDir(context)
+        (historyFiles(dir) + File(dir, FILE_NAME)).map {
+            runCatching { Files.deleteIfExists(it.toPath()) }.isSuccess
+        }.all { it }
     }.getOrDefault(false)
 
     private fun markerFile(context: Context): File = File(crashDir(context), BOOT_MARKER)
@@ -173,6 +222,7 @@ object CrashReporter {
             append(context.getString(R.string.crash_report_native_hint))
         }
         runCatching { crashFile(context).writeText(text) }
+        runCatching { saveHistory(context, text) }
         markStarted(context)
     }
 }

@@ -164,7 +164,7 @@ class MainActivity : ComponentActivity() {
         val button = android.widget.Button(this).apply {
             text = getString(R.string.boot_crash_retry)
             setOnClickListener {
-                CrashReporter.clear(this@MainActivity)
+                CrashReporter.clearLast(this@MainActivity)
                 recreate()
             }
         }
