@@ -9,16 +9,6 @@ on:
         required: false
         default: ''
         type: string
-      link:
-        description: 三方网盘链接（可选）
-        required: false
-        default: ''
-        type: string
-      password:
-        description: 提取码（无则留空）
-        required: false
-        default: ''
-        type: string
       type:
         description: 类型（默认 1）
         required: false
@@ -99,8 +89,6 @@ jobs:
           APPSHARE_VERSION_CODE: ${{ steps.version.outputs.code }}
           APPSHARE_VERSION_NAME: ${{ steps.version.outputs.name }}
           APPSHARE_UPDATE_LOG: ${{ inputs.update_log }}
-          APPSHARE_LINK: ${{ inputs.link }}
-          APPSHARE_PASSWORD: ${{ inputs.password }}
           APPSHARE_SOURCE: ${{ secrets.APPSHARE_SOURCE }}
           APPSHARE_TYPE: ${{ inputs.type }}
           APPSHARE_REUSE: ${{ inputs.reuse }}

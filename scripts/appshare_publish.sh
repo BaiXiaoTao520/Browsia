@@ -9,9 +9,8 @@
 #   APPSHARE_VERSION_NAME  必填，versionName
 #   APPSHARE_UPDATE_LOG    可选，更新说明
 #   APPSHARE_TYPE          可选，默认 1
-#   APPSHARE_LINK          可选，三方网盘链接
-#   APPSHARE_PASSWORD      可选，提取码
 #   APPSHARE_SOURCE        可选，来源（≤512 字符；type=2 测试版必填，GitHub Actions 中来自 Secret）
+#   说明：不使用三方网盘链接与提取码，link 固定传空字符串，password 不传。
 #   APPSHARE_REUSE         可选，默认 true；上传地址为空时是否复用已有上传记录
 #   APPSHARE_BASE_URL      可选，默认 https://app.sharess.cn
 #
@@ -83,10 +82,11 @@ APK="${APPSHARE_APK:-}"
 VERSION_CODE="${APPSHARE_VERSION_CODE:-}"
 VERSION_NAME="${APPSHARE_VERSION_NAME:-}"
 UPDATE_LOG="${APPSHARE_UPDATE_LOG:-}"
-LINK="${APPSHARE_LINK:-}"
-PASSWORD="${APPSHARE_PASSWORD:-}"
 SOURCE="${APPSHARE_SOURCE:-}"
 REUSE="${APPSHARE_REUSE:-true}"
+# 不使用三方网盘：link 固定为空，password 不发送
+LINK=""
+PASSWORD=""
 
 [ -n "$APP_ID" ] || die "缺少 APPSHARE_APP_ID"
 [ -n "$APP_KEY" ] || die "缺少 APPSHARE_APP_KEY"
@@ -140,10 +140,13 @@ PUBLISH_RESP=$(curl -sS --fail-with-body -G "${BASE_URL}/oauth/v1/publishVersion
   --data-urlencode "versionName=${VERSION_NAME}" \
   --data-urlencode "type=${TYPE}" \
   --data-urlencode "updateLog=${UPDATE_LOG}" \
-  --data-urlencode "link=${LINK}" \
-  --data-urlencode "password=${PASSWORD}" \
+  --data-urlencode "link=" \
   --data-urlencode "source=${SOURCE}" \
   --data-urlencode "hideUploader=true" \
   --data-urlencode "sign=${PUBLISH_SIGN}")
 printf '%s\n' "$PUBLISH_RESP"
+PUBLISH_CODE=$(json_get "$PUBLISH_RESP" code)
+if [ -n "$PUBLISH_CODE" ] && [ "$PUBLISH_CODE" != "100" ] && [ "$PUBLISH_CODE" != "0" ]; then
+  die "发布失败：$(json_get "$PUBLISH_RESP" message) (code=${PUBLISH_CODE})"
+fi
 echo "==> 发布请求已完成"
