@@ -10835,18 +10835,18 @@ private data class ErrorLogDetailData(
     val detailText: String
 )
 
-private fun crashLogTitle(content: String): String {
+private fun crashLogTitle(context: Context, content: String): String {
     val line = content.lineSequence().map { it.trim() }.firstOrNull {
         it.contains("Exception") || it.contains("Error") || it.startsWith("at ")
     }
-    return line?.take(72) ?: "崩溃日志"
+    return line?.take(72) ?: context.getString(R.string.error_log_crash_item_title)
 }
 
-private fun crashLogTime(context: Context, timestamp: Long): String =
+private fun crashLogTime(timestamp: Long): String =
     ProcessDiagnostics.formatTime(timestamp)
 
 /**
- * 错误日志页：崩溃日志与系统诊断两个标签页，右上角菜单提供刷新、复制系统诊断摘要、清空全部日志。
+ * 错误日志页：崩溃日志与系统诊断两个标签页，右上角菜单提供刷新、复制系统诊断摘要、清空崩溃日志。
  * 系统诊断展示进程退出记录、进程启动记录与设备信息；点击条目按风格打开详情面板。
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -10870,12 +10870,12 @@ private fun ErrorLogScreen(settings: BrowserSettings, onBack: () -> Unit) {
     }
     fun buildDiagnostics(): List<DebugInfo.Item> =
         DebugInfo.build(context, snapshot) + listOf(
-            DebugInfo.Item("安装来源", DebugInfo.installerSummary(context)),
-            DebugInfo.Item("签名摘要 (SHA-256)", DebugInfo.signatureSummary(context))
+            DebugInfo.Item(context.getString(R.string.error_log_installer), DebugInfo.installerSummary(context)),
+            DebugInfo.Item(context.getString(R.string.error_log_signature), DebugInfo.signatureSummary(context))
         )
 
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
-    var crashEntries by remember { mutableStateOf(CrashReporter.readAll(context)) }
+    var crashEntries by remember { mutableStateOf(CrashReporter.readAll(context).getOrDefault(emptyList())) }
     var exitRecords by remember { mutableStateOf(ProcessDiagnostics.exitRecords(context)) }
     var startRecords by remember { mutableStateOf(ProcessDiagnostics.startRecords(context)) }
     var diagnostics by remember(snapshot) {
@@ -10888,22 +10888,22 @@ private fun ErrorLogScreen(settings: BrowserSettings, onBack: () -> Unit) {
         Toast.makeText(context, context.getString(res), Toast.LENGTH_SHORT).show()
     }
     fun buildDiagnosticsSummary(): String = buildString {
-        appendLine("Browsia 系统诊断摘要")
+        appendLine(context.getString(R.string.error_log_summary_title))
         diagnostics.forEach { appendLine("${it.label}: ${it.value}") }
         appendLine()
-        appendLine("进程退出记录 (${exitRecords.size})")
+        appendLine(context.getString(R.string.error_log_process_exit_title, exitRecords.size))
         exitRecords.take(20).forEach { record ->
-            appendLine("${ProcessDiagnostics.formatTime(record.timestamp)} · PID ${record.pid} · ${ProcessDiagnostics.exitReasonLabel(record.reason)} (${record.reason}) · ${record.description.ifBlank { "-" }}")
+            appendLine("${ProcessDiagnostics.formatTime(record.timestamp)} · PID ${record.pid} · ${ProcessDiagnostics.exitReasonLabel(context, record.reason)} (${record.reason}) · ${record.description.ifBlank { "-" }}")
         }
         appendLine()
-        appendLine("进程启动记录 (${startRecords.size})")
+        appendLine(context.getString(R.string.error_log_process_start_title, startRecords.size))
         startRecords.take(20).forEach { record ->
-            appendLine("${ProcessDiagnostics.formatTime(record.timestamp)} · ${ProcessDiagnostics.startTypeLabel(record.startType)} · ${ProcessDiagnostics.startReasonLabel(record.reason)}")
+            appendLine("${ProcessDiagnostics.formatStartTimestamp(context, record.monotonicTimestampNanos)} · ${ProcessDiagnostics.startTypeLabel(context, record.startType)} · ${ProcessDiagnostics.startReasonLabel(context, record.reason)}")
         }
     }
     fun refreshLogs() {
         val result = runCatching {
-            val nextCrash = CrashReporter.readAll(context)
+            val nextCrash = CrashReporter.readAll(context).getOrThrow()
             val nextExit = ProcessDiagnostics.exitRecords(context)
             val nextStart = ProcessDiagnostics.startRecords(context)
             val nextDiagnostics = buildDiagnostics()
@@ -10922,13 +10922,10 @@ private fun ErrorLogScreen(settings: BrowserSettings, onBack: () -> Unit) {
         }
         toast(if (result.isSuccess) R.string.error_log_copied else R.string.error_log_copy_failed)
     }
-    fun clearAllLogs() {
+    fun clearCrashLogs() {
         val result = runCatching {
-            check(CrashReporter.clear(context)) { "clear failed" }
+            check(CrashReporter.clearAll(context)) { "clear failed" }
             crashEntries = emptyList()
-            exitRecords = ProcessDiagnostics.exitRecords(context)
-            startRecords = ProcessDiagnostics.startRecords(context)
-            diagnostics = buildDiagnostics()
         }
         toast(if (result.isSuccess) R.string.error_log_cleared else R.string.error_log_clear_failed)
     }
@@ -10964,9 +10961,9 @@ private fun ErrorLogScreen(settings: BrowserSettings, onBack: () -> Unit) {
                                         onClick = { menuExpanded = false; copyDiagnostics() }
                                     ),
                                     CouiDropdownItem(
-                                        text = stringResource(R.string.error_log_menu_clear_all),
+                                        text = stringResource(R.string.error_log_menu_clear_crash),
                                         icon = { modifier -> AppIcon(appDeleteIcon(), null, modifier, tint = couiOptionColor("log_clear")) },
-                                        onClick = { menuExpanded = false; clearAllLogs() }
+                                        onClick = { menuExpanded = false; clearCrashLogs() }
                                     )
                                 ),
                                 onDismissRequest = { menuExpanded = false }
@@ -11018,9 +11015,9 @@ private fun ErrorLogScreen(settings: BrowserSettings, onBack: () -> Unit) {
                                     onClick = { menuExpanded = false; copyDiagnostics() }
                                 )
                                 DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.error_log_menu_clear_all)) },
+                                    text = { Text(stringResource(R.string.error_log_menu_clear_crash)) },
                                     leadingIcon = { AppIcon(appDeleteIcon(), null) },
-                                    onClick = { menuExpanded = false; clearAllLogs() }
+                                    onClick = { menuExpanded = false; clearCrashLogs() }
                                 )
                             }
                         }
@@ -11141,8 +11138,8 @@ private fun ErrorLogBody(
                 val crashItems = crashEntries.map { entry ->
                     ErrorLogDetailData(
                         kind = ErrorLogDetailKind.CRASH,
-                        title = crashLogTitle(entry.content),
-                        subtitle = crashLogTime(context, entry.timestamp),
+                        title = crashLogTitle(context, entry.content),
+                        subtitle = crashLogTime(entry.timestamp),
                         description = entry.content.lineSequence().map { it.trim() }.firstOrNull { it.isNotBlank() }.orEmpty(),
                         detailText = entry.content
                     )
@@ -11185,10 +11182,10 @@ private fun ErrorLogBody(
             val exitItems = exitRecords.map { record ->
                 ErrorLogDetailData(
                     kind = ErrorLogDetailKind.EXIT,
-                    title = "${ProcessDiagnostics.exitReasonLabel(record.reason)} (${record.reason})",
+                    title = "${ProcessDiagnostics.exitReasonLabel(context, record.reason)} (${record.reason})",
                     subtitle = "${ProcessDiagnostics.formatTime(record.timestamp)} · PID ${record.pid}",
                     description = record.description.ifBlank { record.processName },
-                    detailText = ProcessDiagnostics.buildExitDetail(record)
+                    detailText = ProcessDiagnostics.buildExitDetail(context, record)
                 )
             }
             if (coui) {
@@ -11238,10 +11235,14 @@ private fun ErrorLogBody(
             val startItems = startRecords.map { record ->
                 ErrorLogDetailData(
                     kind = ErrorLogDetailKind.START,
-                    title = "${ProcessDiagnostics.startTypeLabel(record.startType)} · ${ProcessDiagnostics.startReasonLabel(record.reason)}",
-                    subtitle = "${ProcessDiagnostics.formatShortTime(record.timestamp)} · ${record.durationMs?.let { "${it}ms" } ?: "-"} · ${if (record.forceStopped) "强行停止后唤醒" else "正常启动"}",
+                    title = "${ProcessDiagnostics.startTypeLabel(context, record.startType)} · ${ProcessDiagnostics.startReasonLabel(context, record.reason)}",
+                    subtitle = listOf(
+                        ProcessDiagnostics.formatStartTimestamp(context, record.monotonicTimestampNanos),
+                        ProcessDiagnostics.formatDuration(context, record.durationMs),
+                        ProcessDiagnostics.startDispositionLabel(context, record.forceStopped)
+                    ).joinToString(" · "),
                     description = listOf(record.component, record.intentSummary).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { record.processName },
-                    detailText = ProcessDiagnostics.buildStartDetail(record)
+                    detailText = ProcessDiagnostics.buildStartDetail(context, record)
                 )
             }
             if (coui) {

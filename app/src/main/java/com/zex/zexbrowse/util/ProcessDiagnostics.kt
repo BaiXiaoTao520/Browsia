@@ -12,10 +12,11 @@ import android.app.ApplicationStartInfo
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import com.zex.zexbrowse.R
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import kotlin.math.abs
+import java.util.concurrent.TimeUnit
 
 /** 系统记录的本应用进程退出与启动诊断数据。 */
 object ProcessDiagnostics {
@@ -33,12 +34,12 @@ object ProcessDiagnostics {
     )
 
     data class StartRecord(
-        val timestamp: Long,
+        val monotonicTimestampNanos: Long?,
         val pid: Int,
         val processName: String,
         val startType: Int,
         val reason: Int,
-        val startComponent: Int,
+        val startComponent: Int?,
         val startupState: Int,
         val launchMode: Int,
         val forceStopped: Boolean,
@@ -65,6 +66,7 @@ object ProcessDiagnostics {
     }.getOrElse { emptyList() }
 
     fun startRecords(context: Context): List<StartRecord> = runCatching {
+        if (Build.VERSION.SDK_INT < 35) return emptyList()
         val am = context.getSystemService(ActivityManager::class.java) ?: return emptyList()
         am.getHistoricalProcessStartReasons(50).map { info ->
             val timestamps = info.startupTimestamps
@@ -72,18 +74,16 @@ object ProcessDiagnostics {
             val end = timestamps[ApplicationStartInfo.START_TIMESTAMP_FIRST_FRAME]
                 ?: timestamps[ApplicationStartInfo.START_TIMESTAMP_FULLY_DRAWN]
             val duration = if (launch != null && end != null && end >= launch) {
-                val raw = end - launch
-                // 兼容不同系统版本返回毫秒或纳秒时间戳
-                if (raw > 10_000_000L) raw / 1_000_000L else raw
+                TimeUnit.NANOSECONDS.toMillis(end - launch)
             } else null
             val component = info.intent?.component?.flattenToShortString().orEmpty()
             StartRecord(
-                timestamp = launch ?: timestamps.values.maxOrNull() ?: 0L,
+                monotonicTimestampNanos = launch,
                 pid = info.pid,
                 processName = info.processName.orEmpty().ifBlank { context.packageName },
                 startType = info.startType,
                 reason = info.reason,
-                startComponent = info.startComponent,
+                startComponent = if (Build.VERSION.SDK_INT >= 36) info.startComponent else null,
                 startupState = info.startupState,
                 launchMode = info.launchMode,
                 forceStopped = info.wasForceStopped(),
@@ -99,112 +99,150 @@ object ProcessDiagnostics {
         intent.data?.let { if (isNotEmpty()) append(" · "); append(it) }
     }
 
-    fun exitReasonLabel(reason: Int): String = when (reason) {
-        ApplicationExitInfo.REASON_UNKNOWN -> "未知退出"
-        ApplicationExitInfo.REASON_EXIT_SELF -> "主动退出"
-        ApplicationExitInfo.REASON_SIGNALED -> "信号终止"
-        ApplicationExitInfo.REASON_LOW_MEMORY -> "低内存回收"
-        ApplicationExitInfo.REASON_CRASH -> "应用崩溃"
-        ApplicationExitInfo.REASON_CRASH_NATIVE -> "Native 崩溃"
-        ApplicationExitInfo.REASON_ANR -> "应用无响应"
-        ApplicationExitInfo.REASON_INITIALIZATION_FAILURE -> "初始化失败"
-        ApplicationExitInfo.REASON_PERMISSION_CHANGE -> "权限变更"
-        ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> "资源占用过高"
-        ApplicationExitInfo.REASON_USER_REQUESTED -> "用户请求退出"
-        ApplicationExitInfo.REASON_USER_STOPPED -> "用户强行停止"
-        ApplicationExitInfo.REASON_DEPENDENCY_DIED -> "依赖进程终止"
-        ApplicationExitInfo.REASON_OTHER -> "其他退出"
-        ApplicationExitInfo.REASON_FREEZER -> "冻结/后台限制"
-        ApplicationExitInfo.REASON_PACKAGE_STATE_CHANGE -> "应用状态变化"
-        ApplicationExitInfo.REASON_PACKAGE_UPDATED -> "应用已更新"
-        ApplicationExitInfo.REASON_MEMORY_LIMITER -> "内存超限"
-        ApplicationExitInfo.REASON_ANOMALY -> "异常退出"
-        else -> "退出原因 $reason"
+    fun exitReasonLabel(context: Context, reason: Int): String {
+        val label = when (reason) {
+            ApplicationExitInfo.REASON_UNKNOWN -> R.string.error_log_exit_unknown
+            ApplicationExitInfo.REASON_EXIT_SELF -> R.string.error_log_exit_self
+            ApplicationExitInfo.REASON_SIGNALED -> R.string.error_log_exit_signaled
+            ApplicationExitInfo.REASON_LOW_MEMORY -> R.string.error_log_exit_low_memory
+            ApplicationExitInfo.REASON_CRASH -> R.string.error_log_exit_crash
+            ApplicationExitInfo.REASON_CRASH_NATIVE -> R.string.error_log_exit_crash_native
+            ApplicationExitInfo.REASON_ANR -> R.string.error_log_exit_anr
+            ApplicationExitInfo.REASON_INITIALIZATION_FAILURE -> R.string.error_log_exit_initialization_failure
+            ApplicationExitInfo.REASON_PERMISSION_CHANGE -> R.string.error_log_exit_permission_change
+            ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> R.string.error_log_exit_excessive_resource_usage
+            ApplicationExitInfo.REASON_USER_REQUESTED -> R.string.error_log_exit_user_requested
+            ApplicationExitInfo.REASON_USER_STOPPED -> R.string.error_log_exit_user_stopped
+            ApplicationExitInfo.REASON_DEPENDENCY_DIED -> R.string.error_log_exit_dependency_died
+            ApplicationExitInfo.REASON_OTHER -> R.string.error_log_exit_other
+            ApplicationExitInfo.REASON_FREEZER -> R.string.error_log_exit_freezer
+            ApplicationExitInfo.REASON_PACKAGE_STATE_CHANGE -> R.string.error_log_exit_package_state_change
+            ApplicationExitInfo.REASON_PACKAGE_UPDATED -> R.string.error_log_exit_package_updated
+            ApplicationExitInfo.REASON_MEMORY_LIMITER -> R.string.error_log_exit_memory_limiter
+            ApplicationExitInfo.REASON_ANOMALY -> R.string.error_log_exit_anomaly
+            else -> return context.getString(R.string.error_log_exit_reason_code, reason)
+        }
+        return context.getString(label)
     }
 
-    fun startTypeLabel(type: Int): String = when (type) {
-        ApplicationStartInfo.START_TYPE_COLD -> "冷启动"
-        ApplicationStartInfo.START_TYPE_WARM -> "温启动"
-        ApplicationStartInfo.START_TYPE_HOT -> "热启动"
-        else -> "未知启动"
+    fun startTypeLabel(context: Context, type: Int): String {
+        val label = when (type) {
+            ApplicationStartInfo.START_TYPE_COLD -> R.string.error_log_start_cold
+            ApplicationStartInfo.START_TYPE_WARM -> R.string.error_log_start_warm
+            ApplicationStartInfo.START_TYPE_HOT -> R.string.error_log_start_hot
+            else -> R.string.error_log_start_unknown
+        }
+        return context.getString(label)
     }
 
-    fun startReasonLabel(reason: Int): String = when (reason) {
-        ApplicationStartInfo.START_REASON_ALARM -> "定时唤醒"
-        ApplicationStartInfo.START_REASON_BACKUP -> "备份恢复"
-        ApplicationStartInfo.START_REASON_BOOT_COMPLETE -> "开机启动"
-        ApplicationStartInfo.START_REASON_BROADCAST -> "广播拉起"
-        ApplicationStartInfo.START_REASON_CONTENT_PROVIDER -> "ContentProvider 调用"
-        ApplicationStartInfo.START_REASON_JOB -> "定时任务拉起"
-        ApplicationStartInfo.START_REASON_LAUNCHER -> "桌面图标点击"
-        ApplicationStartInfo.START_REASON_LAUNCHER_RECENTS -> "最近任务点击"
-        ApplicationStartInfo.START_REASON_PUSH -> "推送唤醒"
-        ApplicationStartInfo.START_REASON_SERVICE -> "后台服务拉起"
-        ApplicationStartInfo.START_REASON_START_ACTIVITY -> "启动 Activity"
-        ApplicationStartInfo.START_REASON_OTHER -> "其他原因"
-        else -> "启动原因 $reason"
+    fun startReasonLabel(context: Context, reason: Int): String {
+        val label = when (reason) {
+            ApplicationStartInfo.START_REASON_ALARM -> R.string.error_log_start_alarm
+            ApplicationStartInfo.START_REASON_BACKUP -> R.string.error_log_start_backup
+            ApplicationStartInfo.START_REASON_BOOT_COMPLETE -> R.string.error_log_start_boot_complete
+            ApplicationStartInfo.START_REASON_BROADCAST -> R.string.error_log_start_broadcast
+            ApplicationStartInfo.START_REASON_CONTENT_PROVIDER -> R.string.error_log_start_content_provider
+            ApplicationStartInfo.START_REASON_JOB -> R.string.error_log_start_job
+            ApplicationStartInfo.START_REASON_LAUNCHER -> R.string.error_log_start_launcher
+            ApplicationStartInfo.START_REASON_LAUNCHER_RECENTS -> R.string.error_log_start_launcher_recents
+            ApplicationStartInfo.START_REASON_PUSH -> R.string.error_log_start_push
+            ApplicationStartInfo.START_REASON_SERVICE -> R.string.error_log_start_service
+            ApplicationStartInfo.START_REASON_START_ACTIVITY -> R.string.error_log_start_start_activity
+            ApplicationStartInfo.START_REASON_OTHER -> R.string.error_log_start_other
+            else -> return context.getString(R.string.error_log_start_reason_code, reason)
+        }
+        return context.getString(label)
     }
 
-    private fun componentLabel(component: Int): String = when (component) {
-        ApplicationStartInfo.START_COMPONENT_ACTIVITY -> "Activity"
-        ApplicationStartInfo.START_COMPONENT_BROADCAST -> "Broadcast"
-        ApplicationStartInfo.START_COMPONENT_CONTENT_PROVIDER -> "ContentProvider"
-        ApplicationStartInfo.START_COMPONENT_SERVICE -> "Service"
-        else -> "其他组件"
+    private fun componentLabel(context: Context, component: Int?): String {
+        val label = when (component) {
+            ApplicationStartInfo.START_COMPONENT_ACTIVITY -> R.string.error_log_component_activity
+            ApplicationStartInfo.START_COMPONENT_BROADCAST -> R.string.error_log_component_broadcast
+            ApplicationStartInfo.START_COMPONENT_CONTENT_PROVIDER -> R.string.error_log_component_content_provider
+            ApplicationStartInfo.START_COMPONENT_SERVICE -> R.string.error_log_component_service
+            else -> R.string.error_log_component_unknown
+        }
+        return context.getString(label)
     }
 
-    private fun startupStateLabel(state: Int): String = when (state) {
-        ApplicationStartInfo.STARTUP_STATE_FIRST_FRAME_DRAWN -> "首帧已绘制"
-        ApplicationStartInfo.STARTUP_STATE_STARTED -> "已启动"
-        ApplicationStartInfo.STARTUP_STATE_ERROR -> "启动异常"
-        else -> "状态 $state"
+    private fun startupStateLabel(context: Context, state: Int): String {
+        val label = when (state) {
+            ApplicationStartInfo.STARTUP_STATE_FIRST_FRAME_DRAWN -> R.string.error_log_state_first_frame_drawn
+            ApplicationStartInfo.STARTUP_STATE_STARTED -> R.string.error_log_state_started
+            ApplicationStartInfo.STARTUP_STATE_ERROR -> R.string.error_log_state_error
+            else -> return context.getString(R.string.error_log_state_code, state)
+        }
+        return context.getString(label)
     }
 
-    private fun importanceLabel(importance: Int): String = when {
-        importance >= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND_SERVICE -> "前台服务"
-        importance >= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND -> "前台进程"
-        importance >= ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE -> "可见进程"
-        importance >= ActivityManager.RunningAppProcessInfo.IMPORTANCE_SERVICE -> "后台服务"
-        importance >= ActivityManager.RunningAppProcessInfo.IMPORTANCE_CACHED -> "缓存进程"
-        else -> "优先级 $importance"
+    private fun importanceLabel(context: Context, importance: Int): String {
+        val label = when (importance) {
+            ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND_SERVICE -> R.string.error_log_importance_foreground_service
+            ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND -> R.string.error_log_importance_foreground
+            ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE -> R.string.error_log_importance_visible
+            ActivityManager.RunningAppProcessInfo.IMPORTANCE_SERVICE -> R.string.error_log_importance_service
+            ActivityManager.RunningAppProcessInfo.IMPORTANCE_CACHED -> R.string.error_log_importance_cached
+            ActivityManager.RunningAppProcessInfo.IMPORTANCE_PERCEPTIBLE -> R.string.error_log_importance_perceptible
+            ActivityManager.RunningAppProcessInfo.IMPORTANCE_TOP_SLEEPING -> R.string.error_log_importance_top_sleeping
+            ActivityManager.RunningAppProcessInfo.IMPORTANCE_CANT_SAVE_STATE -> R.string.error_log_importance_cant_save_state
+            ActivityManager.RunningAppProcessInfo.IMPORTANCE_EMPTY -> R.string.error_log_importance_empty
+            ActivityManager.RunningAppProcessInfo.IMPORTANCE_GONE -> R.string.error_log_importance_gone
+            else -> return context.getString(R.string.error_log_importance_code, importance)
+        }
+        return context.getString(label)
     }
 
     fun formatTime(timestamp: Long): String =
         if (timestamp <= 0L) "-" else SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(timestamp))
 
-    fun formatShortTime(timestamp: Long): String =
-        if (timestamp <= 0L) "-" else SimpleDateFormat("MM-dd HH:mm:ss", Locale.getDefault()).format(Date(timestamp))
+    fun formatStartTimestamp(context: Context, timestampNanos: Long?): String =
+        timestampNanos?.let { context.getString(R.string.error_log_startup_timestamp, it) } ?: "-"
 
-    private fun formatMemory(value: Long): String {
-        if (value <= 0L) return "-"
-        // 不同系统版本该字段可能是 KB 或字节
-        val bytes = if (abs(value) < 1_048_576L) value * 1024L else value
-        val mb = bytes / (1024.0 * 1024.0)
-        return String.format(Locale.US, "%.1f MB", mb)
+    fun formatDuration(context: Context, durationMs: Long?): String =
+        durationMs?.let { context.getString(R.string.error_log_duration, it) } ?: "-"
+
+    fun startDispositionLabel(context: Context, forceStopped: Boolean): String = context.getString(
+        if (forceStopped) R.string.error_log_start_after_force_stop else R.string.error_log_start_normal
+    )
+
+    private fun formatMemory(context: Context, sampleKb: Long): String =
+        if (sampleKb <= 0L) "-" else context.getString(R.string.error_log_memory, sampleKb / 1024.0)
+
+    private fun androidDetail(context: Context): String = context.getString(
+        R.string.error_log_detail_android, Build.VERSION.RELEASE, Build.VERSION.SDK_INT,
+        Build.MANUFACTURER, Build.MODEL
+    )
+
+    fun buildExitDetail(context: Context, record: ExitRecord): String = buildString {
+        appendLine(context.getString(R.string.error_log_exit_detail_header))
+        appendLine(context.getString(R.string.error_log_exit_time, formatTime(record.timestamp)))
+        appendLine(context.getString(R.string.error_log_detail_process, record.processName, record.pid))
+        appendLine(context.getString(
+            R.string.error_log_detail_exit_reason, exitReasonLabel(context, record.reason), record.reason, record.status
+        ))
+        appendLine(context.getString(R.string.error_log_detail_importance, importanceLabel(context, record.importance)))
+        appendLine(context.getString(
+            R.string.error_log_detail_memory, formatMemory(context, record.pss), formatMemory(context, record.rss)
+        ))
+        appendLine(context.getString(R.string.error_log_detail_description, record.description.ifBlank { "-" }))
+        append(androidDetail(context))
     }
 
-    fun buildExitDetail(record: ExitRecord): String = buildString {
-        appendLine("=== Android 进程退出诊断记录 ===")
-        appendLine("发生时间：${formatTime(record.timestamp)}")
-        appendLine("进程信息：${record.processName} (PID ${record.pid})")
-        appendLine("退出原因：${exitReasonLabel(record.reason)} (${record.reason}) (code=${record.reason}, status=${record.status})")
-        appendLine("进程优先级：${importanceLabel(record.importance)}")
-        appendLine("内存占用：PSS ${formatMemory(record.pss)} / RSS ${formatMemory(record.rss)}")
-        appendLine("系统描述：${record.description.ifBlank { "-" }}")
-        append("Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · ${Build.MANUFACTURER} ${Build.MODEL}")
-    }
-
-    fun buildStartDetail(record: StartRecord): String = buildString {
-        appendLine("=== Android 进程启动诊断记录 ===")
-        appendLine("启动时间：${formatTime(record.timestamp)}")
-        appendLine("进程信息：${record.processName} (PID ${record.pid})")
-        appendLine("启动类型：${startTypeLabel(record.startType)}")
-        appendLine("启动原因：${startReasonLabel(record.reason)}")
-        appendLine("启动组件：${componentLabel(record.startComponent)}${if (record.component.isNotBlank()) " · ${record.component}" else ""}")
-        if (record.intentSummary.isNotBlank()) appendLine("启动 Intent：${record.intentSummary}")
-        appendLine("启动状态：${startupStateLabel(record.startupState)}")
-        appendLine("启动耗时：${record.durationMs?.let { "${it} ms" } ?: "-"}")
-        appendLine("强行停止后唤醒：${if (record.forceStopped) "是" else "否"}")
-        append("Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · ${Build.MANUFACTURER} ${Build.MODEL}")
+    fun buildStartDetail(context: Context, record: StartRecord): String = buildString {
+        appendLine(context.getString(R.string.error_log_start_detail_header))
+        appendLine(context.getString(R.string.error_log_start_time, formatStartTimestamp(context, record.monotonicTimestampNanos)))
+        appendLine(context.getString(R.string.error_log_detail_process, record.processName, record.pid))
+        appendLine(context.getString(R.string.error_log_detail_start_type, startTypeLabel(context, record.startType)))
+        appendLine(context.getString(R.string.error_log_detail_start_reason, startReasonLabel(context, record.reason)))
+        val component = listOf(componentLabel(context, record.startComponent), record.component)
+            .filter { it.isNotBlank() }.joinToString(" · ")
+        appendLine(context.getString(R.string.error_log_detail_component, component))
+        if (record.intentSummary.isNotBlank()) {
+            appendLine(context.getString(R.string.error_log_detail_intent, record.intentSummary))
+        }
+        appendLine(context.getString(R.string.error_log_detail_state, startupStateLabel(context, record.startupState)))
+        appendLine(context.getString(R.string.error_log_detail_duration, formatDuration(context, record.durationMs)))
+        appendLine(startDispositionLabel(context, record.forceStopped))
+        append(androidDetail(context))
     }
 }

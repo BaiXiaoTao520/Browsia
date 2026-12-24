@@ -115,16 +115,15 @@ UPLOAD_RESP=$(curl -sS --fail-with-body -G "${BASE_URL}/oauth/v1/generateUploadU
   --data-urlencode "fileSign=${FILE_SIGN}" \
   --data-urlencode "byteSize=${BYTE_SIZE}" \
   --data-urlencode "sign=${UPLOAD_SIGN}")
-printf '%s\n' "$UPLOAD_RESP"
 
 RECORD_ID=$(json_get "$UPLOAD_RESP" recordId id)
 PRESIGN_URL=$(json_get "$UPLOAD_RESP" presignUrl uploadUrl url)
 [ -n "$RECORD_ID" ] || die "generateUploadUrl 未返回 recordId"
 if [ -n "$PRESIGN_URL" ]; then
   echo "==> 上传 APK"
-  curl -sS --fail-with-body -X PUT "$PRESIGN_URL" \
+  curl -s --fail-with-body -X PUT "$PRESIGN_URL" \
     -H 'Content-Type: application/octet-stream' \
-    --data-binary @"$APK" >/dev/null
+    --data-binary @"$APK" >/dev/null || die "APK 上传失败"
 elif [ "$REUSE" = "true" ]; then
   echo "==> 未返回上传地址，按 reuse=true 跳过上传"
 else
@@ -144,9 +143,13 @@ PUBLISH_RESP=$(curl -sS --fail-with-body -G "${BASE_URL}/oauth/v1/publishVersion
   --data-urlencode "source=${SOURCE}" \
   --data-urlencode "hideUploader=true" \
   --data-urlencode "sign=${PUBLISH_SIGN}")
-printf '%s\n' "$PUBLISH_RESP"
-PUBLISH_CODE=$(json_get "$PUBLISH_RESP" code)
-if [ -n "$PUBLISH_CODE" ] && [ "$PUBLISH_CODE" != "100" ] && [ "$PUBLISH_CODE" != "0" ]; then
-  die "发布失败：$(json_get "$PUBLISH_RESP" message) (code=${PUBLISH_CODE})"
+if ! jq -es '
+  length == 1 and (.[0] |
+    if type == "object" then
+      (.code // (.data | objects | .code) // null) as $code |
+      $code == 100 or $code == 0 or $code == "100" or $code == "0"
+    else false end)
+' >/dev/null 2>&1 <<< "$PUBLISH_RESP"; then
+  die "发布失败：publishVersion 未返回有效的成功代码"
 fi
 echo "==> 发布请求已完成"

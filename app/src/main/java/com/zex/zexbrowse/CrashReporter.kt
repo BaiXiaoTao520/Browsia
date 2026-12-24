@@ -125,49 +125,56 @@ object CrashReporter {
             ?.forEach { runCatching { it.delete() } }
     }
 
+    private fun historyFiles(dir: File): List<File> = try {
+        Files.newDirectoryStream(dir.toPath(), "${HISTORY_PREFIX}*.txt").use { paths ->
+            paths.map { it.toFile() }
+        }
+    } catch (_: NoSuchFileException) {
+        emptyList()
+    }
+
     /** 读取所有已保存的崩溃日志（按时间倒序） */
-    fun readAll(context: Context): List<CrashEntry> = runCatching {
+    fun readAll(context: Context): Result<List<CrashEntry>> = runCatching {
         val dir = crashDir(context)
-        val files = dir.listFiles { f -> f.isFile && f.name.startsWith(HISTORY_PREFIX) && f.name.endsWith(".txt") }
-            ?.sortedByDescending { it.lastModified() }
-            .orEmpty()
-        val entries = files.mapNotNull { file ->
-            runCatching {
-                val text = file.readText()
-                if (text.isBlank()) null else CrashEntry(file.name, file.lastModified(), text)
-            }.getOrNull()
+        var failure: Throwable? = null
+        fun readEntry(file: File): CrashEntry? = runCatching {
+            readReport(file)?.let { CrashEntry(file.name, file.lastModified(), it) }
+        }.getOrElse {
+            if (failure == null) failure = it
+            null
         }
-        if (entries.isNotEmpty()) entries else {
-            val last = crashFile(context)
-            if (last.exists()) {
-                val text = runCatching { last.readText() }.getOrNull()
-                if (!text.isNullOrBlank()) listOf(CrashEntry(FILE_NAME, last.lastModified(), text)) else emptyList()
-            } else emptyList()
-        }
-    }.getOrElse { emptyList() }
+
+        val entries = historyFiles(dir).mapNotNull(::readEntry).toMutableList()
+        val last = readEntry(File(dir, FILE_NAME))
+        if (last != null && entries.none { it.content == last.content }) entries.add(last)
+        if (entries.isEmpty()) failure?.let { throw it }
+        entries.sortedByDescending { it.timestamp }
+    }
 
     /** 尽力读取上一次保存的崩溃日志；无日志或读取失败时返回 null */
     fun readLast(context: Context): String? = readLastResult(context).getOrNull()
 
     /** 区分无日志（成功且值为 null）与读取失败 */
     fun readLastResult(context: Context): Result<String?> = runCatching {
-        val path = crashFile(context).toPath()
-        try {
-            Files.newInputStream(path).bufferedReader().use { it.readText() }.takeIf { it.isNotBlank() }
-        } catch (_: NoSuchFileException) {
-            null
-        }
+        readReport(crashFile(context))
     }
 
-    /** 清除全部已保存的崩溃日志；文件本来就不存在也算成功，删除失败返回 false */
-    fun clear(context: Context): Boolean = runCatching {
+    private fun readReport(file: File): String? = try {
+        Files.newInputStream(file.toPath()).bufferedReader().use { it.readText() }.takeIf { it.isNotBlank() }
+    } catch (_: NoSuchFileException) {
+        null
+    }
+
+    fun clearLast(context: Context): Boolean = runCatching {
+        Files.deleteIfExists(crashFile(context).toPath())
+        true
+    }.getOrDefault(false)
+
+    fun clearAll(context: Context): Boolean = runCatching {
         val dir = crashDir(context)
-        val files = dir.listFiles { f -> f.isFile && f.name.endsWith(".txt") && f.name != BOOT_MARKER }
-            .orEmpty()
-            .toMutableList()
-        val last = crashFile(context)
-        if (!files.contains(last)) files.add(last)
-        files.all { !it.exists() || it.delete() }
+        (historyFiles(dir) + File(dir, FILE_NAME)).map {
+            runCatching { Files.deleteIfExists(it.toPath()) }.isSuccess
+        }.all { it }
     }.getOrDefault(false)
 
     private fun markerFile(context: Context): File = File(crashDir(context), BOOT_MARKER)
