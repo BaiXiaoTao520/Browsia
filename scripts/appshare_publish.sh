@@ -11,6 +11,7 @@
 #   APPSHARE_TYPE          可选，默认 1
 #   APPSHARE_LINK          可选，三方网盘链接
 #   APPSHARE_PASSWORD      可选，提取码
+#   APPSHARE_SOURCE        可选，来源（≤512 字符；type=2 测试版必填，GitHub Actions 中来自 Secret）
 #   APPSHARE_REUSE         可选，默认 true；上传地址为空时是否复用已有上传记录
 #   APPSHARE_BASE_URL      可选，默认 https://app.sharess.cn
 #
@@ -84,6 +85,7 @@ VERSION_NAME="${APPSHARE_VERSION_NAME:-}"
 UPDATE_LOG="${APPSHARE_UPDATE_LOG:-}"
 LINK="${APPSHARE_LINK:-}"
 PASSWORD="${APPSHARE_PASSWORD:-}"
+SOURCE="${APPSHARE_SOURCE:-}"
 REUSE="${APPSHARE_REUSE:-true}"
 
 [ -n "$APP_ID" ] || die "缺少 APPSHARE_APP_ID"
@@ -140,6 +142,8 @@ PUBLISH_RESP=$(curl -sS --fail-with-body -G "${BASE_URL}/oauth/v1/publishVersion
   --data-urlencode "updateLog=${UPDATE_LOG}" \
   --data-urlencode "link=${LINK}" \
   --data-urlencode "password=${PASSWORD}" \
+  --data-urlencode "source=${SOURCE}" \
+  --data-urlencode "hideUploader=true" \
   --data-urlencode "sign=${PUBLISH_SIGN}")
 printf '%s\n' "$PUBLISH_RESP"
 echo "==> 发布请求已完成"

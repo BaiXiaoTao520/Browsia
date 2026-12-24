@@ -101,6 +101,7 @@ jobs:
           APPSHARE_UPDATE_LOG: ${{ inputs.update_log }}
           APPSHARE_LINK: ${{ inputs.link }}
           APPSHARE_PASSWORD: ${{ inputs.password }}
+          APPSHARE_SOURCE: ${{ secrets.APPSHARE_SOURCE }}
           APPSHARE_TYPE: ${{ inputs.type }}
           APPSHARE_REUSE: ${{ inputs.reuse }}
         run: |
