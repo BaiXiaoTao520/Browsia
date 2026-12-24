@@ -9,6 +9,11 @@ on:
         required: false
         default: ''
         type: string
+      source:
+        description: 来源（≤512 字符；测试版 type=2 时必填）
+        required: false
+        default: ''
+        type: string
       type:
         description: 类型（默认 1）
         required: false
@@ -89,7 +94,7 @@ jobs:
           APPSHARE_VERSION_CODE: ${{ steps.version.outputs.code }}
           APPSHARE_VERSION_NAME: ${{ steps.version.outputs.name }}
           APPSHARE_UPDATE_LOG: ${{ inputs.update_log }}
-          APPSHARE_SOURCE: ${{ secrets.APPSHARE_SOURCE }}
+          APPSHARE_SOURCE: ${{ inputs.source }}
           APPSHARE_TYPE: ${{ inputs.type }}
           APPSHARE_REUSE: ${{ inputs.reuse }}
         run: |

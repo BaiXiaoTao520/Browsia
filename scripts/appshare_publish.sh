@@ -2,14 +2,14 @@
 # AppShare OAuth 手动发版脚本（仅维护者手动运行，不会由 Gradle 构建自动触发）
 #
 # 环境变量：
-#   APPSHARE_APP_ID        必填，AppShare AppId（GitHub Actions 中来自 Secret）
-#   APPSHARE_APP_KEY       必填，AppShare AppKey / Secret（GitHub Actions 中来自 Secret）
+#   APPSHARE_APP_ID        必填，AppShare AppId（GitHub Actions 中来自手动运行输入）
+#   APPSHARE_APP_KEY       必填，AppShare AppKey / Secret（GitHub Actions 中来自手动运行输入）
 #   APPSHARE_APK           必填，要上传的 APK 路径
 #   APPSHARE_VERSION_CODE  必填，versionCode
 #   APPSHARE_VERSION_NAME  必填，versionName
 #   APPSHARE_UPDATE_LOG    可选，更新说明
 #   APPSHARE_TYPE          可选，默认 1
-#   APPSHARE_SOURCE        可选，来源（≤512 字符；type=2 测试版必填，GitHub Actions 中来自 Secret）
+#   APPSHARE_SOURCE        可选，来源（≤512 字符；type=2 测试版必填，GitHub Actions 中来自手动运行输入）
 #   说明：不使用三方网盘链接与提取码，link 固定传空字符串，password 不传。
 #   APPSHARE_REUSE         可选，默认 true；上传地址为空时是否复用已有上传记录
 #   APPSHARE_BASE_URL      可选，默认 https://app.sharess.cn
