@@ -3102,11 +3102,44 @@ private fun RecommendCategoryScreen(
  * 不能复用 [openInBrowser]——那个函数刻意避开自身（那是为「跳浏览器」场景设计的）。
  */
 private fun openSelfBrowser(context: Context, url: String) {
+    if (openInOwnBrowser(context, url)) return
+    openInBrowser(context, url)
+}
+
+/** 用本应用自己的 Activity 打开链接；成功返回 true */
+private fun openInOwnBrowser(context: Context, url: String): Boolean {
     val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
         .setPackage(context.packageName)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    if (runCatching { context.startActivity(intent) }.isSuccess) return
-    openInBrowser(context, url)
+    return runCatching { context.startActivity(intent) }.isSuccess
+}
+
+/**
+ * 启动外部应用处理自定义 scheme / intent:// 链接。
+ * 兼容 `intent://` 形式及 `browser_fallback_url` 回退，失败返回 false。
+ */
+private fun launchExternalApp(context: Context, uri: String): Boolean {
+    val intents = mutableListOf<Intent>()
+    var fallbackUrl: String? = null
+    if (uri.startsWith("intent:", ignoreCase = true)) {
+        runCatching { Intent.parseUri(uri, Intent.URI_INTENT_SCHEME) }.getOrNull()?.let { intent ->
+            fallbackUrl = intent.getStringExtra("browser_fallback_url")
+            intents.add(intent)
+        }
+    } else {
+        intents.add(Intent(Intent.ACTION_VIEW, Uri.parse(uri)))
+    }
+    for (intent in intents) {
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (runCatching { context.startActivity(intent) }.isSuccess) return true
+    }
+    val fallback = fallbackUrl?.takeIf { it.isNotBlank() }
+    if (fallback != null) {
+        return runCatching {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(fallback)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }.isSuccess
+    }
+    return false
 }
 
 /**
@@ -3138,7 +3171,18 @@ private fun openInBrowser(context: android.content.Context, url: String) {
     }
 
     // 3) 仍有多个候选：交给选择器（已排除非浏览器）
-    showBrowserChooser(context, intent)
+    if (browsers.size > 1) {
+        showBrowserChooser(context, intent)
+        return
+    }
+
+    // 4) 未识别到外部浏览器（部分荣耀/小米等机型系统浏览器未声明标准浏览器入口）：
+    // 先用本应用自身浏览器打开，避免出现「未找到浏览器」的死路
+    if (openInOwnBrowser(context, url)) return
+
+    // 5) 最后兜底：交给系统处理原始 VIEW 意图
+    runCatching { context.startActivity(Intent.createChooser(intent, context.getString(R.string.chooser_browser)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        .onFailure { Toast.makeText(context, context.getString(R.string.toast_no_browser), Toast.LENGTH_LONG).show() }
 }
 
 /** 列出能处理该链接的真实浏览器（排除本应用） */
@@ -3169,7 +3213,8 @@ private fun showBrowserChooser(context: Context, view: Intent) {
 
     val handlers = installedBrowsers(context, view)
     if (handlers.isEmpty()) {
-        Toast.makeText(context, context.getString(R.string.toast_no_browser), Toast.LENGTH_LONG).show()
+        runCatching { context.startActivity(Intent.createChooser(view, context.getString(R.string.chooser_browser)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            .onFailure { Toast.makeText(context, context.getString(R.string.toast_no_browser), Toast.LENGTH_LONG).show() }
         return
     }
 
@@ -3190,6 +3235,10 @@ private fun showBrowserChooser(context: Context, view: Intent) {
  */
 private fun isRealBrowser(pm: android.content.pm.PackageManager, pkg: String): Boolean {
     if (pkg in KNOWN_BROWSERS) return true
+    val lower = pkg.lowercase()
+    if (lower.contains("browser") || lower.contains("chrome") || lower.contains("firefox") ||
+        lower.contains("edge") || lower.contains("opera") || lower.contains("quark")
+    ) return true
     return runCatching {
         val browserIntent = Intent(Intent.ACTION_MAIN)
             .addCategory(Intent.CATEGORY_APP_BROWSER)
@@ -3213,6 +3262,8 @@ private val KNOWN_BROWSERS = setOf(
     "com.baidu.browser.apps", "com.baidu.searchbox.lite", "com.vivo.browser",
     "com.miui.browser", "com.android.browser", "com.oppo.browser",
     "com.heytap.browser", "com.coloros.browser", "com.bbk.browser",
+    "com.hihonor.browser", "com.huawei.browser", "com.huawei.browserhome",
+    "com.mi.globalbrowser", "com.iqoo.browser",
     "com.transsion.phoenix", "com.ecosia.android", "com.duckduckgo.mobile.android",
     "org.mozilla.focus", "com.yandex.browser", "com.qwant.mobile",
     "com.browser", "com.androidhtmlviewer", "org.lineageos.jelly",
@@ -5196,12 +5247,14 @@ private fun BrowserScreen(
     viewModel.externalAppHandler = { uri ->
         when (settings.externalAppPolicy) {
             "deny" -> Unit
-            "allow" -> runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uri)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                .onFailure { Toast.makeText(context, context.getString(R.string.toast_no_app), Toast.LENGTH_SHORT).show() }
+            "allow" -> if (!launchExternalApp(context, uri)) {
+                Toast.makeText(context, context.getString(R.string.toast_no_app), Toast.LENGTH_SHORT).show()
+            }
             else -> {
                 pendingExternalApp = {
-                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uri)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                        .onFailure { Toast.makeText(context, context.getString(R.string.toast_no_app), Toast.LENGTH_SHORT).show() }
+                    if (!launchExternalApp(context, uri)) {
+                        Toast.makeText(context, context.getString(R.string.toast_no_app), Toast.LENGTH_SHORT).show()
+                    }
                 }
                 pendingExternalAppUri = uri
             }
