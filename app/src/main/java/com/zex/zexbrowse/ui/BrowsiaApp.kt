@@ -3132,23 +3132,27 @@ private fun launchExternalApp(context: Context, uri: String): Boolean {
     if (uri.startsWith("intent:", ignoreCase = true)) {
         runCatching { Intent.parseUri(uri, Intent.URI_INTENT_SCHEME) }.getOrNull()?.let { intent ->
             fallbackUrl = intent.getStringExtra("browser_fallback_url")
+            // 网页传入的 intent:// 不可信：清除显式组件与 selector，只保留包路由与浏览类别，
+            // 启动标志在下方统一重置，避免通过组件/危险 flag 拉起应用私有 Activity
             intent.component = null
             intent.selector = null
             intent.addCategory(Intent.CATEGORY_BROWSABLE)
             intents.add(intent)
         }
     } else {
-        intents.add(Intent(Intent.ACTION_VIEW, Uri.parse(uri)))
+        intents.add(Intent(Intent.ACTION_VIEW, Uri.parse(uri)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
     for (intent in intents) {
         // 不保留网页提供的启动标志。
         intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK
         if (runCatching { context.startActivity(intent) }.isSuccess) return true
     }
-    val fallback = fallbackUrl?.takeIf { it.isNotBlank() }
-    if (fallback != null) {
+    // 回退地址仅允许普通网页链接，避免把 tel:/file: 等非网页 scheme 交给系统直接打开
+    val fallbackUri = fallbackUrl?.takeIf { it.isNotBlank() }?.let { runCatching { Uri.parse(it) }.getOrNull() }
+    val fallbackScheme = fallbackUri?.scheme?.lowercase()
+    if (fallbackUri != null && (fallbackScheme == "http" || fallbackScheme == "https")) {
         return runCatching {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(fallback)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            context.startActivity(Intent(Intent.ACTION_VIEW, fallbackUri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }.isSuccess
     }
     return false
@@ -3247,10 +3251,6 @@ private fun showBrowserChooser(context: Context, view: Intent) {
  */
 private fun isRealBrowser(pm: android.content.pm.PackageManager, pkg: String): Boolean {
     if (pkg in KNOWN_BROWSERS) return true
-    val lower = pkg.lowercase()
-    if (lower.contains("browser") || lower.contains("chrome") || lower.contains("firefox") ||
-        lower.contains("edge") || lower.contains("opera") || lower.contains("quark")
-    ) return true
     return runCatching {
         val browserIntent = Intent(Intent.ACTION_MAIN)
             .addCategory(Intent.CATEGORY_APP_BROWSER)
