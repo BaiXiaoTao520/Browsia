@@ -912,4 +912,20 @@
     <string name="theme_style_desc">Switch the app\'s overall interface style; takes effect immediately</string>
     <string name="theme_style_md3">Material Design 3</string>
     <string name="theme_style_coui">COUI</string>
+    <string name="error_log_title">Error logs</string>
+    <string name="error_log_sub">View crash logs and system diagnostics</string>
+    <string name="error_log_view_title">Error log viewer</string>
+    <string name="error_log_tab_crash">Crash logs</string>
+    <string name="error_log_tab_diag">System diagnostics</string>
+    <string name="error_log_empty_title">Everything looks good</string>
+    <string name="error_log_empty_body">No crash logs captured yet. System diagnostics are still available in the tab on the right.</string>
+    <string name="error_log_menu_refresh">Refresh</string>
+    <string name="error_log_menu_copy_diag">Copy diagnostics summary</string>
+    <string name="error_log_menu_clear_all">Clear all logs</string>
+    <string name="error_log_refreshed">Logs refreshed</string>
+    <string name="error_log_refresh_failed">Failed to refresh</string>
+    <string name="error_log_copied">Diagnostics summary copied</string>
+    <string name="error_log_copy_failed">Copy failed</string>
+    <string name="error_log_cleared">All logs cleared</string>
+    <string name="error_log_clear_failed">Failed to clear logs</string>
 </resources>

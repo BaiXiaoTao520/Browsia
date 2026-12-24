@@ -113,10 +113,11 @@ object CrashReporter {
         if (f.exists()) f.readText() else null
     }.getOrNull()?.takeIf { it.isNotBlank() }
 
-    /** 清除已保存的崩溃日志 */
-    fun clear(context: Context) {
-        runCatching { crashFile(context).delete() }
-    }
+    /** 清除已保存的崩溃日志；文件本来就不存在也算成功，删除失败返回 false */
+    fun clear(context: Context): Boolean = runCatching {
+        val file = crashFile(context)
+        !file.exists() || file.delete()
+    }.getOrDefault(false)
 
     private fun markerFile(context: Context): File = File(crashDir(context), BOOT_MARKER)
 
