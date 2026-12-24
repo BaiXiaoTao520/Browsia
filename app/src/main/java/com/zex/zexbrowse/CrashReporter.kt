@@ -12,6 +12,8 @@ import android.os.Process
 import java.io.File
 import java.io.PrintWriter
 import java.io.StringWriter
+import java.nio.file.Files
+import java.nio.file.NoSuchFileException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -107,11 +109,18 @@ object CrashReporter {
         runCatching { crashFile(context).writeText(text) }
     }
 
-    /** 读取上一次保存的崩溃日志；无则返回 null */
-    fun readLast(context: Context): String? = runCatching {
-        val f = crashFile(context)
-        if (f.exists()) f.readText() else null
-    }.getOrNull()?.takeIf { it.isNotBlank() }
+    /** 尽力读取上一次保存的崩溃日志；无日志或读取失败时返回 null */
+    fun readLast(context: Context): String? = readLastResult(context).getOrNull()
+
+    /** 区分无日志（成功且值为 null）与读取失败 */
+    fun readLastResult(context: Context): Result<String?> = runCatching {
+        val path = crashFile(context).toPath()
+        try {
+            Files.newInputStream(path).bufferedReader().use { it.readText() }.takeIf { it.isNotBlank() }
+        } catch (_: NoSuchFileException) {
+            null
+        }
+    }
 
     /** 清除已保存的崩溃日志；文件本来就不存在也算成功，删除失败返回 false */
     fun clear(context: Context): Boolean = runCatching {

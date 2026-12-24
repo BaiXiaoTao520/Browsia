@@ -3132,13 +3132,17 @@ private fun launchExternalApp(context: Context, uri: String): Boolean {
     if (uri.startsWith("intent:", ignoreCase = true)) {
         runCatching { Intent.parseUri(uri, Intent.URI_INTENT_SCHEME) }.getOrNull()?.let { intent ->
             fallbackUrl = intent.getStringExtra("browser_fallback_url")
+            intent.component = null
+            intent.selector = null
+            intent.addCategory(Intent.CATEGORY_BROWSABLE)
             intents.add(intent)
         }
     } else {
         intents.add(Intent(Intent.ACTION_VIEW, Uri.parse(uri)))
     }
     for (intent in intents) {
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        // 不保留网页提供的启动标志。
+        intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK
         if (runCatching { context.startActivity(intent) }.isSuccess) return true
     }
     val fallback = fallbackUrl?.takeIf { it.isNotBlank() }
@@ -6989,7 +6993,8 @@ private fun SettingsScreen(
         val q = searchQuery.trim()
         if (q.isEmpty()) emptyList()
         else searchIndex.filter { item ->
-            (debugUnlocked || (item.group != SearchGroup.DEBUG && item.group != SearchGroup.ADVANCED)) &&
+            (debugUnlocked || (item.group != SearchGroup.DEBUG &&
+                item.group != SearchGroup.ADVANCED && item.group != SearchGroup.ERROR_LOGS)) &&
                 (!item.accent || !isDefaultBrowser) &&
                 (item.title.contains(q, ignoreCase = true) || item.keywords.any { it.contains(q, ignoreCase = true) })
         }
@@ -10860,7 +10865,7 @@ private fun ErrorLogScreen(settings: BrowserSettings, onBack: () -> Unit) {
     }
     fun refreshLogs() {
         val result = runCatching {
-            val nextCrash = CrashReporter.readLast(context)
+            val nextCrash = CrashReporter.readLastResult(context).getOrThrow()
             val nextDiagnostics = buildDiagnostics()
             crashLog = nextCrash
             diagnostics = nextDiagnostics
