@@ -39,6 +39,8 @@ object CrashReporter {
 
     private const val DIR = "crash"
     private const val FILE_NAME = "last_crash.txt"
+    private const val HISTORY_PREFIX = "crash_"
+    private const val HISTORY_LIMIT = 30
     private const val BOOT_MARKER = "boot_in_progress"
 
     private fun crashDir(context: Context): File {
@@ -49,6 +51,8 @@ object CrashReporter {
 
     /** 崩溃日志文件路径（供界面提示用户去哪里取） */
     fun crashFile(context: Context): File = File(crashDir(context), FILE_NAME)
+
+    data class CrashEntry(val id: String, val timestamp: Long, val content: String)
 
     /**
      * 安装全局未捕获异常处理器。可在 Application.onCreate 与 Activity.onCreate 重复调用，
@@ -107,7 +111,40 @@ object CrashReporter {
             append(stack)
         }
         runCatching { crashFile(context).writeText(text) }
+        runCatching { saveHistory(context, text) }
     }
+
+    private fun saveHistory(context: Context, text: String) {
+        val dir = crashDir(context)
+        val stamp = SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(Date())
+        val file = File(dir, "$HISTORY_PREFIX${stamp}_${System.nanoTime() % 100000}.txt")
+        file.writeText(text)
+        dir.listFiles { f -> f.isFile && f.name.startsWith(HISTORY_PREFIX) && f.name.endsWith(".txt") }
+            ?.sortedByDescending { it.lastModified() }
+            ?.drop(HISTORY_LIMIT)
+            ?.forEach { runCatching { it.delete() } }
+    }
+
+    /** 读取所有已保存的崩溃日志（按时间倒序） */
+    fun readAll(context: Context): List<CrashEntry> = runCatching {
+        val dir = crashDir(context)
+        val files = dir.listFiles { f -> f.isFile && f.name.startsWith(HISTORY_PREFIX) && f.name.endsWith(".txt") }
+            ?.sortedByDescending { it.lastModified() }
+            .orEmpty()
+        val entries = files.mapNotNull { file ->
+            runCatching {
+                val text = file.readText()
+                if (text.isBlank()) null else CrashEntry(file.name, file.lastModified(), text)
+            }.getOrNull()
+        }
+        if (entries.isNotEmpty()) entries else {
+            val last = crashFile(context)
+            if (last.exists()) {
+                val text = runCatching { last.readText() }.getOrNull()
+                if (!text.isNullOrBlank()) listOf(CrashEntry(FILE_NAME, last.lastModified(), text)) else emptyList()
+            } else emptyList()
+        }
+    }.getOrElse { emptyList() }
 
     /** 尽力读取上一次保存的崩溃日志；无日志或读取失败时返回 null */
     fun readLast(context: Context): String? = readLastResult(context).getOrNull()
@@ -122,10 +159,15 @@ object CrashReporter {
         }
     }
 
-    /** 清除已保存的崩溃日志；文件本来就不存在也算成功，删除失败返回 false */
+    /** 清除全部已保存的崩溃日志；文件本来就不存在也算成功，删除失败返回 false */
     fun clear(context: Context): Boolean = runCatching {
-        val file = crashFile(context)
-        !file.exists() || file.delete()
+        val dir = crashDir(context)
+        val files = dir.listFiles { f -> f.isFile && f.name.endsWith(".txt") && f.name != BOOT_MARKER }
+            .orEmpty()
+            .toMutableList()
+        val last = crashFile(context)
+        if (!files.contains(last)) files.add(last)
+        files.all { !it.exists() || it.delete() }
     }.getOrDefault(false)
 
     private fun markerFile(context: Context): File = File(crashDir(context), BOOT_MARKER)
@@ -173,6 +215,7 @@ object CrashReporter {
             append(context.getString(R.string.crash_report_native_hint))
         }
         runCatching { crashFile(context).writeText(text) }
+        runCatching { saveHistory(context, text) }
         markStarted(context)
     }
 }

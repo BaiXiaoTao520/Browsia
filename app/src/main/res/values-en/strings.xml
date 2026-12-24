@@ -928,4 +928,18 @@
     <string name="error_log_copy_failed">Copy failed</string>
     <string name="error_log_cleared">All logs cleared</string>
     <string name="error_log_clear_failed">Failed to clear logs</string>
+    <string name="error_log_process_exit_title">Process exit records (%1$d)</string>
+    <string name="error_log_process_start_title">Process start records (%1$d)</string>
+    <string name="error_log_no_exit_records">No process exit records</string>
+    <string name="error_log_no_start_records">No process start records</string>
+    <string name="error_log_share_log">Share log</string>
+    <string name="error_log_share_diag">Share diagnostics</string>
+    <string name="error_log_diag_record">Diagnostics</string>
+    <string name="error_log_copy">Copy</string>
+    <string name="error_log_copied_generic">Copied</string>
+    <string name="error_log_share_failed">Share failed</string>
+    <string name="error_log_copied_record">Diagnostic record copied</string>
+    <string name="error_log_crash_item_title">Crash log</string>
+    <string name="error_log_crash_empty_title">Everything looks good</string>
+    <string name="error_log_system_info_title">Device &amp; engine info</string>
 </resources>

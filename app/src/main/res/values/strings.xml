@@ -928,4 +928,18 @@
     <string name="error_log_copy_failed">复制失败</string>
     <string name="error_log_cleared">已清空全部日志</string>
     <string name="error_log_clear_failed">清空失败</string>
+    <string name="error_log_process_exit_title">进程退出记录 (%1$d)</string>
+    <string name="error_log_process_start_title">进程启动记录 (%1$d)</string>
+    <string name="error_log_no_exit_records">暂无进程退出记录</string>
+    <string name="error_log_no_start_records">暂无进程启动记录</string>
+    <string name="error_log_share_log">分享日志</string>
+    <string name="error_log_share_diag">分享诊断记录</string>
+    <string name="error_log_diag_record">诊断记录</string>
+    <string name="error_log_copy">复制</string>
+    <string name="error_log_copied_generic">已复制</string>
+    <string name="error_log_share_failed">分享失败</string>
+    <string name="error_log_copied_record">已复制诊断记录</string>
+    <string name="error_log_crash_item_title">崩溃日志</string>
+    <string name="error_log_crash_empty_title">运行状况良好</string>
+    <string name="error_log_system_info_title">设备与内核信息</string>
 </resources>

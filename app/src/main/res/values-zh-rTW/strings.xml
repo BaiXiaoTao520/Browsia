@@ -928,4 +928,18 @@
     <string name="error_log_copy_failed">複製失敗</string>
     <string name="error_log_cleared">已清除全部日誌</string>
     <string name="error_log_clear_failed">清除日誌失敗</string>
+    <string name="error_log_process_exit_title">程序退出記錄 (%1$d)</string>
+    <string name="error_log_process_start_title">程序啟動記錄 (%1$d)</string>
+    <string name="error_log_no_exit_records">暫無程序退出記錄</string>
+    <string name="error_log_no_start_records">暫無程序啟動記錄</string>
+    <string name="error_log_share_log">分享日誌</string>
+    <string name="error_log_share_diag">分享診斷記錄</string>
+    <string name="error_log_diag_record">診斷記錄</string>
+    <string name="error_log_copy">複製</string>
+    <string name="error_log_copied_generic">已複製</string>
+    <string name="error_log_share_failed">分享失敗</string>
+    <string name="error_log_copied_record">已複製診斷記錄</string>
+    <string name="error_log_crash_item_title">崩潰日誌</string>
+    <string name="error_log_crash_empty_title">運作狀況良好</string>
+    <string name="error_log_system_info_title">裝置與核心資訊</string>
 </resources>

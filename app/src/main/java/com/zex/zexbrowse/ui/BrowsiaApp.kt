@@ -368,6 +368,7 @@ import com.zex.zexbrowse.download.DownloadFileName
 import com.zex.zexbrowse.download.DownloadTarget
 import com.zex.zexbrowse.download.originalFileName
 import com.zex.zexbrowse.util.DebugInfo
+import com.zex.zexbrowse.util.ProcessDiagnostics
 import com.zex.zexbrowse.util.DebugSettingsSnapshot
 import com.zex.zexbrowse.util.DebugUnlock
 import com.zex.zexbrowse.util.RootInstaller
@@ -10824,9 +10825,29 @@ private fun DebugScreen(
 
 }
 
+private enum class ErrorLogDetailKind { CRASH, EXIT, START }
+
+private data class ErrorLogDetailData(
+    val kind: ErrorLogDetailKind,
+    val title: String,
+    val subtitle: String,
+    val description: String,
+    val detailText: String
+)
+
+private fun crashLogTitle(content: String): String {
+    val line = content.lineSequence().map { it.trim() }.firstOrNull {
+        it.contains("Exception") || it.contains("Error") || it.startsWith("at ")
+    }
+    return line?.take(72) ?: "崩溃日志"
+}
+
+private fun crashLogTime(context: Context, timestamp: Long): String =
+    ProcessDiagnostics.formatTime(timestamp)
+
 /**
  * 错误日志页：崩溃日志与系统诊断两个标签页，右上角菜单提供刷新、复制系统诊断摘要、清空全部日志。
- * COUI 风格使用官方 SmallTopAppBar、SegmentButton、CardListGroup 与导航弹出菜单；MD3 使用 Material 组件。
+ * 系统诊断展示进程退出记录、进程启动记录与设备信息；点击条目按风格打开详情面板。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -10854,40 +10875,59 @@ private fun ErrorLogScreen(settings: BrowserSettings, onBack: () -> Unit) {
         )
 
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
-    var crashLog by remember { mutableStateOf(CrashReporter.readLast(context)) }
+    var crashEntries by remember { mutableStateOf(CrashReporter.readAll(context)) }
+    var exitRecords by remember { mutableStateOf(ProcessDiagnostics.exitRecords(context)) }
+    var startRecords by remember { mutableStateOf(ProcessDiagnostics.startRecords(context)) }
     var diagnostics by remember(snapshot) {
         mutableStateOf(runCatching { buildDiagnostics() }.getOrElse { emptyList() })
     }
+    var detail by remember { mutableStateOf<ErrorLogDetailData?>(null) }
     var menuExpanded by remember { mutableStateOf(false) }
 
     fun toast(res: Int) {
         Toast.makeText(context, context.getString(res), Toast.LENGTH_SHORT).show()
     }
+    fun buildDiagnosticsSummary(): String = buildString {
+        appendLine("Browsia 系统诊断摘要")
+        diagnostics.forEach { appendLine("${it.label}: ${it.value}") }
+        appendLine()
+        appendLine("进程退出记录 (${exitRecords.size})")
+        exitRecords.take(20).forEach { record ->
+            appendLine("${ProcessDiagnostics.formatTime(record.timestamp)} · PID ${record.pid} · ${ProcessDiagnostics.exitReasonLabel(record.reason)} (${record.reason}) · ${record.description.ifBlank { "-" }}")
+        }
+        appendLine()
+        appendLine("进程启动记录 (${startRecords.size})")
+        startRecords.take(20).forEach { record ->
+            appendLine("${ProcessDiagnostics.formatTime(record.timestamp)} · ${ProcessDiagnostics.startTypeLabel(record.startType)} · ${ProcessDiagnostics.startReasonLabel(record.reason)}")
+        }
+    }
     fun refreshLogs() {
         val result = runCatching {
-            val nextCrash = CrashReporter.readLastResult(context).getOrThrow()
+            val nextCrash = CrashReporter.readAll(context)
+            val nextExit = ProcessDiagnostics.exitRecords(context)
+            val nextStart = ProcessDiagnostics.startRecords(context)
             val nextDiagnostics = buildDiagnostics()
-            crashLog = nextCrash
+            crashEntries = nextCrash
+            exitRecords = nextExit
+            startRecords = nextStart
             diagnostics = nextDiagnostics
         }
         toast(if (result.isSuccess) R.string.error_log_refreshed else R.string.error_log_refresh_failed)
     }
     fun copyDiagnostics() {
         val result = runCatching {
-            val text = buildString {
-                appendLine("Browsia 系统诊断摘要")
-                diagnostics.forEach { appendLine("${it.label}: ${it.value}") }
-            }
             val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
                 ?: error("clipboard unavailable")
-            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("diagnostics", text))
+            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("diagnostics", buildDiagnosticsSummary()))
         }
         toast(if (result.isSuccess) R.string.error_log_copied else R.string.error_log_copy_failed)
     }
     fun clearAllLogs() {
         val result = runCatching {
             check(CrashReporter.clear(context)) { "clear failed" }
-            crashLog = null
+            crashEntries = emptyList()
+            exitRecords = ProcessDiagnostics.exitRecords(context)
+            startRecords = ProcessDiagnostics.startRecords(context)
             diagnostics = buildDiagnostics()
         }
         toast(if (result.isSuccess) R.string.error_log_cleared else R.string.error_log_clear_failed)
@@ -10944,8 +10984,11 @@ private fun ErrorLogScreen(settings: BrowserSettings, onBack: () -> Unit) {
                 coui = true,
                 selectedTab = selectedTab,
                 onTabChange = { selectedTab = it },
-                crashLog = crashLog,
-                diagnostics = diagnostics
+                crashEntries = crashEntries,
+                exitRecords = exitRecords,
+                startRecords = startRecords,
+                diagnostics = diagnostics,
+                onSelectDetail = { detail = it }
             )
         }
     } else {
@@ -10990,10 +11033,22 @@ private fun ErrorLogScreen(settings: BrowserSettings, onBack: () -> Unit) {
                 coui = false,
                 selectedTab = selectedTab,
                 onTabChange = { selectedTab = it },
-                crashLog = crashLog,
-                diagnostics = diagnostics
+                crashEntries = crashEntries,
+                exitRecords = exitRecords,
+                startRecords = startRecords,
+                diagnostics = diagnostics,
+                onSelectDetail = { detail = it }
             )
         }
+    }
+
+    detail?.let { current ->
+        ErrorLogDetailSheet(
+            detail = current,
+            coui = coui,
+            diagnosticsSummary = buildDiagnosticsSummary(),
+            onDismiss = { detail = null }
+        )
     }
 }
 
@@ -11003,9 +11058,13 @@ private fun ErrorLogBody(
     coui: Boolean,
     selectedTab: Int,
     onTabChange: (Int) -> Unit,
-    crashLog: String?,
-    diagnostics: List<DebugInfo.Item>
+    crashEntries: List<CrashReporter.CrashEntry>,
+    exitRecords: List<ProcessDiagnostics.ExitRecord>,
+    startRecords: List<ProcessDiagnostics.StartRecord>,
+    diagnostics: List<DebugInfo.Item>,
+    onSelectDetail: (ErrorLogDetailData) -> Unit
 ) {
+    val context = LocalContext.current
     Column(
         Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())
     ) {
@@ -11037,7 +11096,7 @@ private fun ErrorLogBody(
             }
         }
         if (selectedTab == 0) {
-            if (crashLog == null) {
+            if (crashEntries.isEmpty()) {
                 if (coui) {
                     CouiEmptyState(
                         stringResource(R.string.error_log_empty_title),
@@ -11079,23 +11138,157 @@ private fun ErrorLogBody(
                     }
                 }
             } else {
-                val crashColors = CouiTheme.colorScheme
-                Surface(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    color = if (coui) crashColors.cardPressed else MaterialTheme.colorScheme.surfaceContainerHigh,
-                    contentColor = if (coui) crashColors.labelPrimary else MaterialTheme.colorScheme.onSurface
-                ) {
-                    SelectionContainer {
-                        Text(
-                            crashLog,
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.fillMaxWidth().padding(14.dp)
-                        )
+                val crashItems = crashEntries.map { entry ->
+                    ErrorLogDetailData(
+                        kind = ErrorLogDetailKind.CRASH,
+                        title = crashLogTitle(entry.content),
+                        subtitle = crashLogTime(context, entry.timestamp),
+                        description = entry.content.lineSequence().map { it.trim() }.firstOrNull { it.isNotBlank() }.orEmpty(),
+                        detailText = entry.content
+                    )
+                }
+                if (coui) {
+                    CouiCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
+                        CouiCardListGroup {
+                            crashItems.forEach { item ->
+                                item {
+                                    CouiArrowPreference(
+                                        title = item.title,
+                                        summary = item.subtitle,
+                                        onClick = { onSelectDetail(item) },
+                                        startAction = { AppIcon(Icons.Rounded.BugReport, null, tint = couiOptionColor("crash_log"), modifier = Modifier.size(24.dp)) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        crashItems.forEach { item ->
+                            ErrorLogRecordCard(
+                                title = item.title,
+                                subtitle = item.subtitle,
+                                description = item.description,
+                                icon = Icons.Rounded.BugReport,
+                                tint = MaterialTheme.colorScheme.error,
+                                onClick = { onSelectDetail(item) }
+                            )
+                        }
                     }
                 }
             }
         } else {
+            // 进程退出记录
+            val exitItems = exitRecords.map { record ->
+                ErrorLogDetailData(
+                    kind = ErrorLogDetailKind.EXIT,
+                    title = "${ProcessDiagnostics.exitReasonLabel(record.reason)} (${record.reason})",
+                    subtitle = "${ProcessDiagnostics.formatTime(record.timestamp)} · PID ${record.pid}",
+                    description = record.description.ifBlank { record.processName },
+                    detailText = ProcessDiagnostics.buildExitDetail(record)
+                )
+            }
+            if (coui) {
+                ErrorLogSectionTitle(stringResource(R.string.error_log_process_exit_title, exitItems.size))
+                if (exitItems.isEmpty()) {
+                    ErrorLogEmptyHint(stringResource(R.string.error_log_no_exit_records))
+                } else {
+                    CouiCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
+                        CouiCardListGroup {
+                            exitItems.forEach { item ->
+                                item {
+                                    CouiArrowPreference(
+                                        title = item.title,
+                                        summary = listOf(item.subtitle, item.description).filter { it.isNotBlank() }.joinToString("\n"),
+                                        onClick = { onSelectDetail(item) },
+                                        startAction = { AppIcon(Icons.Rounded.Info, null, tint = couiOptionColor("process_exit"), modifier = Modifier.size(24.dp)) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                ErrorLogSectionTitle(stringResource(R.string.error_log_process_exit_title, exitItems.size))
+                if (exitItems.isEmpty()) {
+                    ErrorLogEmptyHint(stringResource(R.string.error_log_no_exit_records))
+                } else {
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        exitItems.forEach { item ->
+                            ErrorLogRecordCard(
+                                title = item.title,
+                                subtitle = item.subtitle,
+                                description = item.description,
+                                icon = Icons.Rounded.Info,
+                                tint = MaterialTheme.colorScheme.primary,
+                                onClick = { onSelectDetail(item) }
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 进程启动记录
+            val startItems = startRecords.map { record ->
+                ErrorLogDetailData(
+                    kind = ErrorLogDetailKind.START,
+                    title = "${ProcessDiagnostics.startTypeLabel(record.startType)} · ${ProcessDiagnostics.startReasonLabel(record.reason)}",
+                    subtitle = "${ProcessDiagnostics.formatShortTime(record.timestamp)} · ${record.durationMs?.let { "${it}ms" } ?: "-"} · ${if (record.forceStopped) "强行停止后唤醒" else "正常启动"}",
+                    description = listOf(record.component, record.intentSummary).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { record.processName },
+                    detailText = ProcessDiagnostics.buildStartDetail(record)
+                )
+            }
+            if (coui) {
+                ErrorLogSectionTitle(stringResource(R.string.error_log_process_start_title, startItems.size))
+                if (startItems.isEmpty()) {
+                    ErrorLogEmptyHint(stringResource(R.string.error_log_no_start_records))
+                } else {
+                    CouiCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
+                        CouiCardListGroup {
+                            startItems.forEach { item ->
+                                item {
+                                    CouiArrowPreference(
+                                        title = item.title,
+                                        summary = listOf(item.subtitle, item.description).filter { it.isNotBlank() }.joinToString("\n"),
+                                        onClick = { onSelectDetail(item) },
+                                        startAction = { AppIcon(Icons.Rounded.PlayArrow, null, tint = couiOptionColor("process_start"), modifier = Modifier.size(24.dp)) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                ErrorLogSectionTitle(stringResource(R.string.error_log_process_start_title, startItems.size))
+                if (startItems.isEmpty()) {
+                    ErrorLogEmptyHint(stringResource(R.string.error_log_no_start_records))
+                } else {
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        startItems.forEach { item ->
+                            ErrorLogRecordCard(
+                                title = item.title,
+                                subtitle = item.subtitle,
+                                description = item.description,
+                                icon = Icons.Rounded.PlayArrow,
+                                tint = MaterialTheme.colorScheme.tertiary,
+                                onClick = { onSelectDetail(item) }
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 设备与内核信息
+            ErrorLogSectionTitle(stringResource(R.string.error_log_system_info_title))
             if (coui) {
                 CouiCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
                     CouiCardListGroup {
@@ -11114,6 +11307,246 @@ private fun ErrorLogBody(
                     diagnostics.forEach { item ->
                         DebugInfoCard(label = item.label, value = item.value)
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ErrorLogSectionTitle(title: String) {
+    Text(
+        title,
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.SemiBold,
+        color = if (LocalCouiStyle.current) CouiTheme.colorScheme.labelSecondary else MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+    )
+}
+
+@Composable
+private fun ErrorLogEmptyHint(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodySmall,
+        color = if (LocalCouiStyle.current) CouiTheme.colorScheme.labelSecondary else MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)
+    )
+}
+
+@Composable
+private fun ErrorLogRecordCard(
+    title: String,
+    subtitle: String,
+    description: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    tint: Color,
+    onClick: () -> Unit
+) {
+    Card(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent)
+    ) {
+        Row(
+            Modifier.fillMaxWidth().background(expressiveCardBrush()).padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            AppIcon(icon, null, tint = tint, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (description.isNotBlank()) {
+                    Text(
+                        description,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2
+                    )
+                }
+            }
+            Spacer(Modifier.width(6.dp))
+            Box(
+                modifier = Modifier.size(24.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f)),
+                contentAlignment = Alignment.Center
+            ) {
+                AppIcon(Icons.Default.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(15.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ErrorLogDetailSheet(
+    detail: ErrorLogDetailData,
+    coui: Boolean,
+    diagnosticsSummary: String,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    fun toast(res: Int) {
+        Toast.makeText(context, context.getString(res), Toast.LENGTH_SHORT).show()
+    }
+    fun copyText(text: String, successRes: Int = R.string.error_log_copied_generic) {
+        val ok = runCatching {
+            val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
+                ?: error("clipboard unavailable")
+            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("error_log", text))
+        }.isSuccess
+        toast(if (ok) successRes else R.string.error_log_copy_failed)
+    }
+    fun shareText(text: String) {
+        val ok = runCatching {
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, text)
+            }
+            context.startActivity(Intent.createChooser(send, context.getString(R.string.error_log_share_log)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }.isSuccess
+        if (!ok) toast(R.string.error_log_share_failed)
+    }
+    val copyRecord: () -> Unit = {
+        if (detail.kind == ErrorLogDetailKind.CRASH) {
+            copyText("${detail.detailText}\n\n$diagnosticsSummary", R.string.error_log_copied_record)
+        } else {
+            copyText(detail.detailText)
+        }
+    }
+    val icon = when (detail.kind) {
+        ErrorLogDetailKind.CRASH -> Icons.Rounded.BugReport
+        ErrorLogDetailKind.EXIT -> Icons.Rounded.Info
+        ErrorLogDetailKind.START -> Icons.Rounded.PlayArrow
+    }
+    val accent = when (detail.kind) {
+        ErrorLogDetailKind.CRASH -> MaterialTheme.colorScheme.error
+        ErrorLogDetailKind.EXIT -> MaterialTheme.colorScheme.primary
+        ErrorLogDetailKind.START -> MaterialTheme.colorScheme.tertiary
+    }
+    if (coui) {
+        val colors = CouiTheme.colorScheme
+        CouiOverlayDialog(
+            show = true,
+            title = detail.title,
+            summary = detail.subtitle,
+            onDismissRequest = onDismiss,
+            materialBlur = !LocalCouiOpaqueOverlay.current,
+            customContent = {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    color = colors.cardPressed,
+                    contentColor = colors.labelPrimary
+                ) {
+                    SelectionContainer {
+                        Text(
+                            detail.detailText,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState()).padding(14.dp)
+                        )
+                    }
+                }
+            },
+            content = {
+                if (detail.kind == ErrorLogDetailKind.CRASH) {
+                    CouiDialogButtonBar(
+                        negative = CouiDialogButtonBarAction(
+                            text = stringResource(R.string.error_log_share_log),
+                            onClick = { shareText(detail.detailText) }
+                        ),
+                        neutral = CouiDialogButtonBarAction(
+                            text = stringResource(R.string.error_log_diag_record),
+                            onClick = {
+                                copyText("${detail.detailText}\n\n$diagnosticsSummary", R.string.error_log_copied_record)
+                            }
+                        ),
+                        positive = CouiDialogButtonBarAction(
+                            text = stringResource(R.string.error_log_copy),
+                            recommended = true,
+                            onClick = copyRecord
+                        )
+                    )
+                } else {
+                    CouiDialogButtonBar(
+                        negative = CouiDialogButtonBarAction(
+                            text = stringResource(R.string.error_log_share_diag),
+                            onClick = { shareText(detail.detailText) }
+                        ),
+                        positive = CouiDialogButtonBarAction(
+                            text = stringResource(R.string.error_log_copy),
+                            recommended = true,
+                            onClick = copyRecord
+                        )
+                    )
+                }
+            }
+        )
+        return
+    }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    AppBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        shape = appSheetShape(),
+        scrimColor = appSheetScrimColor(),
+        containerColor = appSheetContainerColor(),
+        dragHandle = { AppSheetDragHandle() }
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Surface(
+                    modifier = Modifier.size(44.dp),
+                    color = accent.copy(alpha = 0.16f),
+                    shape = MaterialTheme.shapes.medium
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        AppIcon(icon, null, tint = accent, modifier = Modifier.size(22.dp))
+                    }
+                }
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(detail.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(detail.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh
+            ) {
+                SelectionContainer {
+                    Text(
+                        detail.detailText,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState()).padding(14.dp)
+                    )
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (detail.kind == ErrorLogDetailKind.CRASH) {
+                    AppOutlinedButton(
+                        onClick = { shareText(detail.detailText) },
+                        modifier = Modifier.weight(1f)
+                    ) { Text(stringResource(R.string.error_log_share_log), maxLines = 1) }
+                    AppOutlinedButton(
+                        onClick = { copyText("${detail.detailText}\n\n$diagnosticsSummary", R.string.error_log_copied_record) },
+                        modifier = Modifier.weight(1f)
+                    ) { Text(stringResource(R.string.error_log_diag_record), maxLines = 1) }
+                } else {
+                    AppOutlinedButton(
+                        onClick = { shareText(detail.detailText) },
+                        modifier = Modifier.weight(1f)
+                    ) { Text(stringResource(R.string.error_log_share_diag), maxLines = 1) }
+                }
+                AppButton(onClick = copyRecord, modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.error_log_copy), maxLines = 1)
                 }
             }
         }
