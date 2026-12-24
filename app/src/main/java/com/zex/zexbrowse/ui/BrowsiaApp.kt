@@ -10664,7 +10664,6 @@ private fun AdvancedSettingsScreen(onDebug: () -> Unit, onErrorLogs: () -> Unit,
                     subtitle = stringResource(R.string.debug_sub),
                     icon = Icons.Rounded.BugReport,
                     onClick = onDebug,
-                    horizontalPadding = 12.dp,
                     colorIndex = 0
                 )
             }
@@ -10674,7 +10673,6 @@ private fun AdvancedSettingsScreen(onDebug: () -> Unit, onErrorLogs: () -> Unit,
                     subtitle = stringResource(R.string.error_log_sub),
                     icon = Icons.Rounded.Article,
                     onClick = onErrorLogs,
-                    horizontalPadding = 12.dp,
                     colorIndex = 1
                 )
             }
@@ -10684,7 +10682,6 @@ private fun AdvancedSettingsScreen(onDebug: () -> Unit, onErrorLogs: () -> Unit,
                     subtitle = stringResource(R.string.s299),
                     icon = Icons.Default.Language,
                     onClick = { showLinkDiagnostics = true },
-                    horizontalPadding = 12.dp,
                     colorIndex = 2
                 )
             }
