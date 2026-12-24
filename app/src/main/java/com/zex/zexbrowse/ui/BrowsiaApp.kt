@@ -41,6 +41,8 @@ import io.github.suqi8.coui.kmp.basic.rememberTopAppBarSearchState
 import io.github.suqi8.coui.kmp.basic.topAppBarSearchContent
 import io.github.suqi8.coui.kmp.basic.topAppBarSearchResults
 import io.github.suqi8.coui.kmp.basic.EmptyState as CouiEmptyState
+import io.github.suqi8.coui.kmp.basic.SegmentButton as CouiSegmentButton
+import io.github.suqi8.coui.kmp.basic.SmallTopAppBar as CouiSmallTopAppBar
 import io.github.suqi8.coui.kmp.basic.VerticalScrollBar as CouiVerticalScrollBar
 import io.github.suqi8.coui.kmp.basic.rememberScrollBarAdapter
 import io.github.suqi8.coui.kmp.blur.TopAppBarGlow
@@ -221,6 +223,9 @@ import androidx.compose.material.icons.rounded.VolunteerActivism
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -394,7 +399,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-enum class Page { HOME, APP_RECOMMENDATIONS, BROWSER, INCOGNITO, TABS, SETTINGS, BOOKMARKS, DOWNLOADS, HISTORY, DOWNLOAD_DIRECTORY, GENERAL_SETTINGS, LANGUAGE, SITE_SETTINGS, DARK_READER, COOKIE_SETTINGS, STORAGE, HTTPS_ONLY, WEB_PERMISSIONS, SECURITY, ADBLOCK, NOTIFICATION, ADVANCED_SETTINGS, DEBUG, NETWORK_DIAGNOSTICS, SEARCH_ENGINE, USER_AGENT, CUSTOM_USER_AGENT, CLIPBOARD_PERMISSION, MIC_PERMISSION, EXTERNAL_APP_PERMISSION, ABOUT, UPGRADE }
+enum class Page { HOME, APP_RECOMMENDATIONS, BROWSER, INCOGNITO, TABS, SETTINGS, BOOKMARKS, DOWNLOADS, HISTORY, DOWNLOAD_DIRECTORY, GENERAL_SETTINGS, LANGUAGE, SITE_SETTINGS, DARK_READER, COOKIE_SETTINGS, STORAGE, HTTPS_ONLY, WEB_PERMISSIONS, SECURITY, ADBLOCK, NOTIFICATION, ADVANCED_SETTINGS, DEBUG, ERROR_LOGS, NETWORK_DIAGNOSTICS, SEARCH_ENGINE, USER_AGENT, CUSTOM_USER_AGENT, CLIPBOARD_PERMISSION, MIC_PERMISSION, EXTERNAL_APP_PERMISSION, ABOUT, UPGRADE }
 
 data class QuickSite(val title: String, val url: String, val icon: String)
 
@@ -423,6 +428,7 @@ private enum class SearchGroup(val labelRes: Int, val icon: androidx.compose.ui.
     NOTIFICATION(R.string.notification_title, Icons.Rounded.Notifications),
     ADVANCED(R.string.debug_section_advanced, Icons.Rounded.Tune),
     DEBUG(R.string.debug_title, Icons.Rounded.BugReport),
+    ERROR_LOGS(R.string.error_log_title, Icons.Rounded.Article),
     HISTORY(R.string.s058, Icons.Default.History),
     BOOKMARKS(R.string.s098, Icons.Rounded.Bookmarks),
     DEFAULT_BROWSER(R.string.s042, Icons.Rounded.Public),
@@ -1893,6 +1899,7 @@ private fun PageContent(
         Page.LANGUAGE -> { /* 语言已改为在当前页直接弹底部面板，此页不再可达 */ }
         Page.ADVANCED_SETTINGS -> AdvancedSettingsScreen(
             onDebug = { navigate(Page.DEBUG) },
+            onErrorLogs = { navigate(Page.ERROR_LOGS) },
             onBack = goBack
         )
         Page.DEBUG -> DebugScreen(
@@ -1902,6 +1909,7 @@ private fun PageContent(
             // 若只退一层就会停在已失效的高级页，看起来像没退干净
             onExitDebug = onExitDebug
         )
+        Page.ERROR_LOGS -> ErrorLogScreen(settings = settings, onBack = goBack)
         Page.NETWORK_DIAGNOSTICS -> NetworkDiagnosticsScreen(onBack = goBack)
         Page.DARK_READER -> DarkReaderPageScreen(
             viewModel = browserViewModel,
@@ -3102,11 +3110,52 @@ private fun RecommendCategoryScreen(
  * 不能复用 [openInBrowser]——那个函数刻意避开自身（那是为「跳浏览器」场景设计的）。
  */
 private fun openSelfBrowser(context: Context, url: String) {
+    if (openInOwnBrowser(context, url)) return
+    openInBrowser(context, url)
+}
+
+/** 用本应用自己的 Activity 打开链接；成功返回 true */
+private fun openInOwnBrowser(context: Context, url: String): Boolean {
     val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
         .setPackage(context.packageName)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    if (runCatching { context.startActivity(intent) }.isSuccess) return
-    openInBrowser(context, url)
+    return runCatching { context.startActivity(intent) }.isSuccess
+}
+
+/**
+ * 启动外部应用处理自定义 scheme / intent:// 链接。
+ * 兼容 `intent://` 形式及 `browser_fallback_url` 回退，失败返回 false。
+ */
+private fun launchExternalApp(context: Context, uri: String): Boolean {
+    val intents = mutableListOf<Intent>()
+    var fallbackUrl: String? = null
+    if (uri.startsWith("intent:", ignoreCase = true)) {
+        runCatching { Intent.parseUri(uri, Intent.URI_INTENT_SCHEME) }.getOrNull()?.let { intent ->
+            fallbackUrl = intent.getStringExtra("browser_fallback_url")
+            // 网页传入的 intent:// 不可信：清除显式组件与 selector，只保留包路由与浏览类别，
+            // 启动标志在下方统一重置，避免通过组件/危险 flag 拉起应用私有 Activity
+            intent.component = null
+            intent.selector = null
+            intent.addCategory(Intent.CATEGORY_BROWSABLE)
+            intents.add(intent)
+        }
+    } else {
+        intents.add(Intent(Intent.ACTION_VIEW, Uri.parse(uri)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+    for (intent in intents) {
+        // 不保留网页提供的启动标志。
+        intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK
+        if (runCatching { context.startActivity(intent) }.isSuccess) return true
+    }
+    // 回退地址仅允许普通网页链接，避免把 tel:/file: 等非网页 scheme 交给系统直接打开
+    val fallbackUri = fallbackUrl?.takeIf { it.isNotBlank() }?.let { runCatching { Uri.parse(it) }.getOrNull() }
+    val fallbackScheme = fallbackUri?.scheme?.lowercase()
+    if (fallbackUri != null && (fallbackScheme == "http" || fallbackScheme == "https")) {
+        return runCatching {
+            context.startActivity(Intent(Intent.ACTION_VIEW, fallbackUri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }.isSuccess
+    }
+    return false
 }
 
 /**
@@ -3138,7 +3187,18 @@ private fun openInBrowser(context: android.content.Context, url: String) {
     }
 
     // 3) 仍有多个候选：交给选择器（已排除非浏览器）
-    showBrowserChooser(context, intent)
+    if (browsers.size > 1) {
+        showBrowserChooser(context, intent)
+        return
+    }
+
+    // 4) 未识别到外部浏览器（部分荣耀/小米等机型系统浏览器未声明标准浏览器入口）：
+    // 先用本应用自身浏览器打开，避免出现「未找到浏览器」的死路
+    if (openInOwnBrowser(context, url)) return
+
+    // 5) 最后兜底：交给系统处理原始 VIEW 意图
+    runCatching { context.startActivity(Intent.createChooser(intent, context.getString(R.string.chooser_browser)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        .onFailure { Toast.makeText(context, context.getString(R.string.toast_no_browser), Toast.LENGTH_LONG).show() }
 }
 
 /** 列出能处理该链接的真实浏览器（排除本应用） */
@@ -3169,7 +3229,8 @@ private fun showBrowserChooser(context: Context, view: Intent) {
 
     val handlers = installedBrowsers(context, view)
     if (handlers.isEmpty()) {
-        Toast.makeText(context, context.getString(R.string.toast_no_browser), Toast.LENGTH_LONG).show()
+        runCatching { context.startActivity(Intent.createChooser(view, context.getString(R.string.chooser_browser)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            .onFailure { Toast.makeText(context, context.getString(R.string.toast_no_browser), Toast.LENGTH_LONG).show() }
         return
     }
 
@@ -3213,6 +3274,8 @@ private val KNOWN_BROWSERS = setOf(
     "com.baidu.browser.apps", "com.baidu.searchbox.lite", "com.vivo.browser",
     "com.miui.browser", "com.android.browser", "com.oppo.browser",
     "com.heytap.browser", "com.coloros.browser", "com.bbk.browser",
+    "com.hihonor.browser", "com.huawei.browser", "com.huawei.browserhome",
+    "com.mi.globalbrowser", "com.iqoo.browser",
     "com.transsion.phoenix", "com.ecosia.android", "com.duckduckgo.mobile.android",
     "org.mozilla.focus", "com.yandex.browser", "com.qwant.mobile",
     "com.browser", "com.androidhtmlviewer", "org.lineageos.jelly",
@@ -5196,12 +5259,14 @@ private fun BrowserScreen(
     viewModel.externalAppHandler = { uri ->
         when (settings.externalAppPolicy) {
             "deny" -> Unit
-            "allow" -> runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uri)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                .onFailure { Toast.makeText(context, context.getString(R.string.toast_no_app), Toast.LENGTH_SHORT).show() }
+            "allow" -> if (!launchExternalApp(context, uri)) {
+                Toast.makeText(context, context.getString(R.string.toast_no_app), Toast.LENGTH_SHORT).show()
+            }
             else -> {
                 pendingExternalApp = {
-                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uri)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                        .onFailure { Toast.makeText(context, context.getString(R.string.toast_no_app), Toast.LENGTH_SHORT).show() }
+                    if (!launchExternalApp(context, uri)) {
+                        Toast.makeText(context, context.getString(R.string.toast_no_app), Toast.LENGTH_SHORT).show()
+                    }
                 }
                 pendingExternalAppUri = uri
             }
@@ -6857,6 +6922,7 @@ private fun SettingsScreen(
         SettingSearchItem(stringResource(R.string.notification_title), SearchGroup.NOTIFICATION, listOf("通知", "实时", "流体云", "灵动岛", "实时活动", "状态栏", "notification", "live update", "live activity", "promoted"), onNotification),
         SettingSearchItem(stringResource(R.string.debug_section_advanced), SearchGroup.ADVANCED, listOf("高级", "高级设置", "实验", "开发者", "advanced", "experiment", "developer"), onAdvancedSettings),
         SettingSearchItem(stringResource(R.string.debug_title), SearchGroup.DEBUG, listOf("调试", "开发者", "诊断", "日志", "崩溃", "内核", "签名", "debug", "developer", "diagnostic", "log", "crash", "engine", "signature"), onAdvancedSettings),
+        SettingSearchItem(stringResource(R.string.error_log_title), SearchGroup.ERROR_LOGS, listOf("错误", "日志", "崩溃", "诊断", "error", "log", "crash", "diagnostic"), onAdvancedSettings),
         SettingSearchItem(stringResource(R.string.s249), SearchGroup.WEB_PERMISSIONS, listOf("剪贴板", "复制", "粘贴", "权限", "读取", "clipboard", "copy", "paste", "permission"), onWebPermissions),
         SettingSearchItem(stringResource(R.string.s053), SearchGroup.WEB_PERMISSIONS, listOf("外部", "跳转", "APP", "应用", "Intent", "权限", "external", "app", "link", "permission"), onWebPermissions),
         SettingSearchItem(stringResource(R.string.s259), SearchGroup.WEB_PERMISSIONS, listOf("麦克风", "录音", "权限", "语音", "音频", "microphone", "mic", "record", "audio", "permission"), onWebPermissions),
@@ -6927,7 +6993,8 @@ private fun SettingsScreen(
         val q = searchQuery.trim()
         if (q.isEmpty()) emptyList()
         else searchIndex.filter { item ->
-            (debugUnlocked || (item.group != SearchGroup.DEBUG && item.group != SearchGroup.ADVANCED)) &&
+            (debugUnlocked || (item.group != SearchGroup.DEBUG &&
+                item.group != SearchGroup.ADVANCED && item.group != SearchGroup.ERROR_LOGS)) &&
                 (!item.accent || !isDefaultBrowser) &&
                 (item.title.contains(q, ignoreCase = true) || item.keywords.any { it.contains(q, ignoreCase = true) })
         }
@@ -10560,71 +10627,68 @@ private fun LanguageCard(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AdvancedSettingsScreen(onDebug: () -> Unit, onBack: () -> Unit) {
+private fun AdvancedSettingsScreen(onDebug: () -> Unit, onErrorLogs: () -> Unit, onBack: () -> Unit) {
     var showLinkDiagnostics by remember { mutableStateOf(false) }
+    val coui = LocalCouiStyle.current
     SelectionScreen(stringResource(R.string.debug_section_advanced), onBack) {
-        item {
-            Card(
-                onClick = onDebug,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
-                shape = MaterialTheme.shapes.large
-            ) {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Surface(
-                        modifier = Modifier.size(44.dp),
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                        shape = MaterialTheme.shapes.medium
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            AppIcon(Icons.Rounded.BugReport, null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+        if (coui) {
+            item {
+                CouiCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
+                    CouiCardListGroup {
+                        item {
+                            CouiArrowPreference(
+                                title = stringResource(R.string.debug_title),
+                                summary = stringResource(R.string.debug_sub),
+                                onClick = onDebug,
+                                startAction = { AppIcon(Icons.Rounded.BugReport, null, tint = couiOptionColor("debug_mode"), modifier = Modifier.size(24.dp)) }
+                            )
+                        }
+                        item {
+                            CouiArrowPreference(
+                                title = stringResource(R.string.error_log_title),
+                                summary = stringResource(R.string.error_log_sub),
+                                onClick = onErrorLogs,
+                                startAction = { AppIcon(Icons.Rounded.Article, null, tint = couiOptionColor("error_logs"), modifier = Modifier.size(24.dp)) }
+                            )
+                        }
+                        item {
+                            CouiArrowPreference(
+                                title = stringResource(R.string.s277),
+                                summary = stringResource(R.string.s299),
+                                onClick = { showLinkDiagnostics = true },
+                                startAction = { AppIcon(Icons.Default.Language, null, tint = couiOptionColor("link_diag"), modifier = Modifier.size(24.dp)) }
+                            )
                         }
                     }
-                    Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.debug_title), style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            stringResource(R.string.debug_sub),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    AppIcon(Icons.Default.ArrowForward, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-        }
-        item {
-            Card(
-                onClick = { showLinkDiagnostics = true },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
-                shape = MaterialTheme.shapes.large
-            ) {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Surface(
-                        modifier = Modifier.size(44.dp),
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                        shape = MaterialTheme.shapes.medium
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            AppIcon(Icons.Default.Language, null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
-                        }
-                    }
-                    Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.s277), style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            stringResource(R.string.s299),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    AppIcon(Icons.Default.ArrowForward, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+        } else {
+            item {
+                SettingsEntry(
+                    title = stringResource(R.string.debug_title),
+                    subtitle = stringResource(R.string.debug_sub),
+                    icon = Icons.Rounded.BugReport,
+                    onClick = onDebug,
+                    colorIndex = 0
+                )
+            }
+            item {
+                SettingsEntry(
+                    title = stringResource(R.string.error_log_title),
+                    subtitle = stringResource(R.string.error_log_sub),
+                    icon = Icons.Rounded.Article,
+                    onClick = onErrorLogs,
+                    colorIndex = 1
+                )
+            }
+            item {
+                SettingsEntry(
+                    title = stringResource(R.string.s277),
+                    subtitle = stringResource(R.string.s299),
+                    icon = Icons.Default.Language,
+                    onClick = { showLinkDiagnostics = true },
+                    colorIndex = 2
+                )
             }
         }
     }
@@ -10717,9 +10781,6 @@ private fun DebugScreen(
     }
     val installer = remember { DebugInfo.installerSummary(context) }
     val signature = remember { DebugInfo.signatureSummary(context) }
-    var crashLog by remember { mutableStateOf(CrashReporter.readLast(context)) }
-
-    var showCrashLog by remember { mutableStateOf(false) }
 
     val coui = LocalCouiStyle.current
     SelectionScreen(stringResource(R.string.debug_title), onBack) {
@@ -10734,37 +10795,8 @@ private fun DebugScreen(
         item { DebugInfoCard(label = "安装来源", value = installer) }
         item { DebugInfoCard(label = "签名摘要 (SHA-256)", value = signature) }
 
-        // 崩溃日志：只在真实存在崩溃记录时可展开，不做示例数据
-        item {
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.debug_crash_title)) },
-                supportingContent = {
-                    Text(
-                        if (crashLog == null) stringResource(R.string.debug_crash_empty) else "点击查看上次崩溃栈",
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                },
-                leadingContent = { AppIcon(Icons.Rounded.BugReport, null) },
-                trailingContent = {
-                    if (crashLog != null) {
-                        AppTextButton(onClick = { showCrashLog = true }) { Text(stringResource(R.string.debug_crash_view)) }
-                    }
-                }
-            )
-        }
         item {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-                if (crashLog != null) {
-                    AppTextButton(onClick = {
-                        CrashReporter.clear(context)
-                        crashLog = null
-                        showCrashLog = false
-                        Toast.makeText(context, context.getString(R.string.debug_crash_cleared), Toast.LENGTH_SHORT).show()
-                    }) {
-                        Text(stringResource(R.string.debug_crash_clear))
-                    }
-                    Spacer(Modifier.width(8.dp))
-                }
                 AppTextButton(onClick = {
                     val text = items.joinToString("\n") { "${it.label}: ${it.value}" }
                     val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
@@ -10790,30 +10822,301 @@ private fun DebugScreen(
         }
     }
 
-    val crashLogText = crashLog
-    if (showCrashLog && crashLogText != null) {
-        AppDialog(
-            onDismissRequest = { showCrashLog = false },
-            icon = Icons.Rounded.BugReport,
-            title = { Text(stringResource(R.string.debug_crash_title)) },
-            text = {
-                Text(
-                    crashLogText,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())
-                )
-            },
-            confirmButton = {
-                AppTextButton(onClick = {
-                    val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
-                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("crash", crashLogText))
-                    Toast.makeText(context, context.getString(R.string.crash_log_copied), Toast.LENGTH_SHORT).show()
-                }) { Text(stringResource(R.string.crash_screen_copy)) }
-            },
-            dismissButton = { dismiss ->
-                AppTextButton(onClick = dismiss) { Text(stringResource(R.string.s079)) }
-            }
+}
+
+/**
+ * 错误日志页：崩溃日志与系统诊断两个标签页，右上角菜单提供刷新、复制系统诊断摘要、清空全部日志。
+ * COUI 风格使用官方 SmallTopAppBar、SegmentButton、CardListGroup 与导航弹出菜单；MD3 使用 Material 组件。
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ErrorLogScreen(settings: BrowserSettings, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val coui = LocalCouiStyle.current
+    val snapshot = remember(
+        settings.userAgentMode, settings.hardwareAcceleration, settings.httpsOnlyEnabled,
+        settings.httpsOnlyMode, settings.securityMode, settings.adBlockEnabled, settings.darkMode
+    ) {
+        DebugSettingsSnapshot(
+            userAgentMode = settings.userAgentMode,
+            hardwareAcceleration = settings.hardwareAcceleration,
+            httpsOnlyEnabled = settings.httpsOnlyEnabled,
+            httpsOnlyMode = settings.httpsOnlyMode,
+            securityMode = settings.securityMode,
+            adBlockEnabled = settings.adBlockEnabled,
+            darkMode = settings.darkMode
         )
+    }
+    fun buildDiagnostics(): List<DebugInfo.Item> =
+        DebugInfo.build(context, snapshot) + listOf(
+            DebugInfo.Item("安装来源", DebugInfo.installerSummary(context)),
+            DebugInfo.Item("签名摘要 (SHA-256)", DebugInfo.signatureSummary(context))
+        )
+
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var crashLog by remember { mutableStateOf(CrashReporter.readLast(context)) }
+    var diagnostics by remember(snapshot) {
+        mutableStateOf(runCatching { buildDiagnostics() }.getOrElse { emptyList() })
+    }
+    var menuExpanded by remember { mutableStateOf(false) }
+
+    fun toast(res: Int) {
+        Toast.makeText(context, context.getString(res), Toast.LENGTH_SHORT).show()
+    }
+    fun refreshLogs() {
+        val result = runCatching {
+            val nextCrash = CrashReporter.readLastResult(context).getOrThrow()
+            val nextDiagnostics = buildDiagnostics()
+            crashLog = nextCrash
+            diagnostics = nextDiagnostics
+        }
+        toast(if (result.isSuccess) R.string.error_log_refreshed else R.string.error_log_refresh_failed)
+    }
+    fun copyDiagnostics() {
+        val result = runCatching {
+            val text = buildString {
+                appendLine("Browsia 系统诊断摘要")
+                diagnostics.forEach { appendLine("${it.label}: ${it.value}") }
+            }
+            val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
+                ?: error("clipboard unavailable")
+            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("diagnostics", text))
+        }
+        toast(if (result.isSuccess) R.string.error_log_copied else R.string.error_log_copy_failed)
+    }
+    fun clearAllLogs() {
+        val result = runCatching {
+            check(CrashReporter.clear(context)) { "clear failed" }
+            crashLog = null
+            diagnostics = buildDiagnostics()
+        }
+        toast(if (result.isSuccess) R.string.error_log_cleared else R.string.error_log_clear_failed)
+    }
+
+    if (coui) {
+        val colors = CouiTheme.colorScheme
+        AppScaffold(
+            topBar = {
+                val scrollBehavior = LocalCouiScrollBehavior.current
+                CouiSmallTopAppBar(
+                    title = stringResource(R.string.error_log_view_title),
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            AppIcon(appBackIcon(), stringResource(R.string.s063), tint = colors.labelPrimary)
+                        }
+                    },
+                    actions = {
+                        Box {
+                            IconButton(onClick = { menuExpanded = true }) {
+                                AppIcon(appMoreIcon(), stringResource(R.string.home_menu_title), tint = colors.labelPrimary)
+                            }
+                            CouiNavigationPopupMenu(
+                                show = menuExpanded,
+                                items = listOf(
+                                    CouiDropdownItem(
+                                        text = stringResource(R.string.error_log_menu_refresh),
+                                        icon = { modifier -> AppIcon(Icons.Default.Refresh, null, modifier, tint = couiOptionColor("log_refresh")) },
+                                        onClick = { menuExpanded = false; refreshLogs() }
+                                    ),
+                                    CouiDropdownItem(
+                                        text = stringResource(R.string.error_log_menu_copy_diag),
+                                        icon = { modifier -> AppIcon(Icons.Default.ContentCopy, null, modifier, tint = couiOptionColor("log_copy")) },
+                                        onClick = { menuExpanded = false; copyDiagnostics() }
+                                    ),
+                                    CouiDropdownItem(
+                                        text = stringResource(R.string.error_log_menu_clear_all),
+                                        icon = { modifier -> AppIcon(appDeleteIcon(), null, modifier, tint = couiOptionColor("log_clear")) },
+                                        onClick = { menuExpanded = false; clearAllLogs() }
+                                    )
+                                ),
+                                onDismissRequest = { menuExpanded = false }
+                            )
+                        }
+                    },
+                    color = colors.backgroundWithCard,
+                    scrollBehavior = scrollBehavior,
+                    showDivider = false
+                )
+            }
+        ) { padding ->
+            ErrorLogBody(
+                padding = padding,
+                coui = true,
+                selectedTab = selectedTab,
+                onTabChange = { selectedTab = it },
+                crashLog = crashLog,
+                diagnostics = diagnostics
+            )
+        }
+    } else {
+        AppScaffold(
+            topBar = {
+                AppTopAppBar(
+                    title = stringResource(R.string.error_log_view_title),
+                    navigationIcon = {
+                        AppIconButton(onClick = onBack) {
+                            AppIcon(appBackIcon(), stringResource(R.string.s063))
+                        }
+                    },
+                    actions = {
+                        Box {
+                            AppIconButton(onClick = { menuExpanded = true }) {
+                                AppIcon(appMoreIcon(), stringResource(R.string.home_menu_title))
+                            }
+                            DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.error_log_menu_refresh)) },
+                                    leadingIcon = { AppIcon(Icons.Default.Refresh, null) },
+                                    onClick = { menuExpanded = false; refreshLogs() }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.error_log_menu_copy_diag)) },
+                                    leadingIcon = { AppIcon(Icons.Default.ContentCopy, null) },
+                                    onClick = { menuExpanded = false; copyDiagnostics() }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.error_log_menu_clear_all)) },
+                                    leadingIcon = { AppIcon(appDeleteIcon(), null) },
+                                    onClick = { menuExpanded = false; clearAllLogs() }
+                                )
+                            }
+                        }
+                    }
+                )
+            }
+        ) { padding ->
+            ErrorLogBody(
+                padding = padding,
+                coui = false,
+                selectedTab = selectedTab,
+                onTabChange = { selectedTab = it },
+                crashLog = crashLog,
+                diagnostics = diagnostics
+            )
+        }
+    }
+}
+
+@Composable
+private fun ErrorLogBody(
+    padding: PaddingValues,
+    coui: Boolean,
+    selectedTab: Int,
+    onTabChange: (Int) -> Unit,
+    crashLog: String?,
+    diagnostics: List<DebugInfo.Item>
+) {
+    Column(
+        Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())
+    ) {
+        if (coui) {
+            CouiSegmentButton(
+                items = listOf(
+                    stringResource(R.string.error_log_tab_crash),
+                    stringResource(R.string.error_log_tab_diag)
+                ),
+                selectedIndex = selectedTab,
+                onSelectedIndexChange = onTabChange,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)
+            )
+        } else {
+            TabRow(
+                selectedTabIndex = selectedTab,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+            ) {
+                Tab(
+                    selected = selectedTab == 0,
+                    onClick = { onTabChange(0) },
+                    text = { Text(stringResource(R.string.error_log_tab_crash)) }
+                )
+                Tab(
+                    selected = selectedTab == 1,
+                    onClick = { onTabChange(1) },
+                    text = { Text(stringResource(R.string.error_log_tab_diag)) }
+                )
+            }
+        }
+        if (selectedTab == 0) {
+            if (crashLog == null) {
+                if (coui) {
+                    CouiEmptyState(
+                        stringResource(R.string.error_log_empty_title),
+                        Modifier.fillMaxWidth().padding(top = 72.dp),
+                        stringResource(R.string.error_log_empty_body)
+                    )
+                } else {
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 72.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Surface(
+                            modifier = Modifier.size(56.dp),
+                            shape = RoundedCornerShape(18.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                AppIcon(
+                                    Icons.Rounded.CheckCircle,
+                                    null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(28.dp)
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(16.dp))
+                        Text(
+                            stringResource(R.string.error_log_empty_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            stringResource(R.string.error_log_empty_body),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            } else {
+                val crashColors = CouiTheme.colorScheme
+                Surface(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    color = if (coui) crashColors.cardPressed else MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = if (coui) crashColors.labelPrimary else MaterialTheme.colorScheme.onSurface
+                ) {
+                    SelectionContainer {
+                        Text(
+                            crashLog,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.fillMaxWidth().padding(14.dp)
+                        )
+                    }
+                }
+            }
+        } else {
+            if (coui) {
+                CouiCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
+                    CouiCardListGroup {
+                        diagnostics.forEach { item ->
+                            item {
+                                CouiBasicComponent(title = item.label, summary = item.value)
+                            }
+                        }
+                    }
+                }
+            } else {
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    diagnostics.forEach { item ->
+                        DebugInfoCard(label = item.label, value = item.value)
+                    }
+                }
+            }
+        }
     }
 }
 

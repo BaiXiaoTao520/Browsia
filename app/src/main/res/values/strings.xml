@@ -912,4 +912,20 @@
     <string name="theme_style_desc">切换应用的整体界面风格，立即生效</string>
     <string name="theme_style_md3">Material Design 3</string>
     <string name="theme_style_coui">COUI</string>
+    <string name="error_log_title">错误日志</string>
+    <string name="error_log_sub">查看崩溃日志与系统诊断摘要</string>
+    <string name="error_log_view_title">错误日志查看</string>
+    <string name="error_log_tab_crash">崩溃日志</string>
+    <string name="error_log_tab_diag">系统诊断</string>
+    <string name="error_log_empty_title">运行状况良好</string>
+    <string name="error_log_empty_body">当前还没有捕获到崩溃日志，系统诊断记录仍在右侧标签页保留。</string>
+    <string name="error_log_menu_refresh">刷新</string>
+    <string name="error_log_menu_copy_diag">复制系统诊断摘要</string>
+    <string name="error_log_menu_clear_all">清空全部日志</string>
+    <string name="error_log_refreshed">已刷新日志</string>
+    <string name="error_log_refresh_failed">刷新失败</string>
+    <string name="error_log_copied">已复制系统诊断摘要</string>
+    <string name="error_log_copy_failed">复制失败</string>
+    <string name="error_log_cleared">已清空全部日志</string>
+    <string name="error_log_clear_failed">清空失败</string>
 </resources>

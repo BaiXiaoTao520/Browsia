@@ -1116,6 +1116,13 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
                 if (FakeSites.match(request.uri) != null) {
                     return GeckoResult.fromValue(AllowOrDeny.DENY)
                 }
+                // 子帧里的外部应用 scheme（QQ 群页面的「打开QQ」「申请加群」等常通过 iframe 触发）：
+                // Gecko 会以缺少用户激活为由直接拦截，必须在这里转交界面层处理，否则点击无反应。
+                if (request.uri.isExternalAppUri()) {
+                    markBlockedExternal(id, request.uri)
+                    requestExternalApp(request.uri)
+                    return GeckoResult.fromValue(AllowOrDeny.DENY)
+                }
                 // 已确认过该主机的子帧也放行，否则确认后页面里的搜索框（常为 iframe）
                 // 或 360 这类动态加载的结果页会加载不出来，看起来像确认按钮无效。
                 if (!isSearchHostConfirmed(request.uri, id) && MainlandSearchEngines.match(request.uri) != null) {
@@ -1126,7 +1133,11 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
             override fun onCanGoBack(session: GeckoSession, canGoBack: Boolean) = update(id) { it.copy(canGoBack = canGoBack) }
             override fun onCanGoForward(session: GeckoSession, canGoForward: Boolean) = update(id) { it.copy(canGoForward = canGoForward) }
             override fun onNewSession(session: GeckoSession, uri: String): GeckoResult<GeckoSession>? {
-                if (uri.isExternalAppUri()) { markBlockedExternal(id, uri); return null }
+                if (uri.isExternalAppUri()) {
+                    markBlockedExternal(id, uri)
+                    requestExternalApp(uri)
+                    return null
+                }
                 return GeckoResult.fromValue(createNewSessionForUri(uri, incognito))
             }
         })

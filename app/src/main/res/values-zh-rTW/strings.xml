@@ -912,4 +912,20 @@
     <string name="theme_style_desc">切換應用整體介面風格，立即生效</string>
     <string name="theme_style_md3">Material Design 3</string>
     <string name="theme_style_coui">COUI</string>
+    <string name="error_log_title">錯誤日誌</string>
+    <string name="error_log_sub">檢視崩潰日誌與系統診斷摘要</string>
+    <string name="error_log_view_title">錯誤日誌檢視</string>
+    <string name="error_log_tab_crash">崩潰日誌</string>
+    <string name="error_log_tab_diag">系統診斷</string>
+    <string name="error_log_empty_title">運作狀況良好</string>
+    <string name="error_log_empty_body">目前尚未擷取到崩潰日誌，系統診斷記錄仍保留於右側分頁。</string>
+    <string name="error_log_menu_refresh">重新整理</string>
+    <string name="error_log_menu_copy_diag">複製系統診斷摘要</string>
+    <string name="error_log_menu_clear_all">清除全部日誌</string>
+    <string name="error_log_refreshed">已重新整理日誌</string>
+    <string name="error_log_refresh_failed">重新整理失敗</string>
+    <string name="error_log_copied">已複製系統診斷摘要</string>
+    <string name="error_log_copy_failed">複製失敗</string>
+    <string name="error_log_cleared">已清除全部日誌</string>
+    <string name="error_log_clear_failed">清除日誌失敗</string>
 </resources>
