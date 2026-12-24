@@ -11300,12 +11300,27 @@ private fun ErrorLogBody(
                     }
                 }
             } else {
-                Column(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                // MD3 设备信息合并为单张紧凑分组卡片，避免继续出现旧版一张项一张大卡片
+                Card(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp),
+                    shape = MaterialTheme.shapes.large,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
                 ) {
-                    diagnostics.forEach { item ->
-                        DebugInfoCard(label = item.label, value = item.value)
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+                        diagnostics.forEachIndexed { index, item ->
+                            Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+                                Text(
+                                    item.label,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(item.value, style = MaterialTheme.typography.bodyMedium)
+                            }
+                            if (index < diagnostics.lastIndex) {
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                            }
+                        }
                     }
                 }
             }
