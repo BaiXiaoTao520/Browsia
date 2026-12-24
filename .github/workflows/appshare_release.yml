@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       update_log:
-        description: 更新说明
+        description: 更新说明（留空则自动复用最新 Release 日志）
         required: false
         default: ''
         type: string
@@ -86,6 +86,21 @@ jobs:
           AFDIAN_TOKEN: ${{ secrets.AFDIAN_TOKEN }}
         run: ./gradlew assembleRelease --stacktrace
 
+      - name: 读取更新说明
+        id: release_notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_UPDATE_LOG: ${{ inputs.update_log }}
+        run: |
+          NOTES="$INPUT_UPDATE_LOG"
+          if [ -z "$NOTES" ]; then
+            NOTES=$(gh release view --repo "$GITHUB_REPOSITORY" --json body --jq '.body // ""' 2>/dev/null || true)
+          fi
+          test -n "$NOTES" || { echo "未填写更新说明，且无法读取最新 Release 日志"; exit 1; }
+          echo "notes<<RELEASE_NOTES_EOF" >> "$GITHUB_OUTPUT"
+          printf '%s\n' "$NOTES" >> "$GITHUB_OUTPUT"
+          echo "RELEASE_NOTES_EOF" >> "$GITHUB_OUTPUT"
+
       - name: 上传并发布到 AppShare
         env:
           APPSHARE_APP_ID: ${{ secrets.APPSHARE_APP_ID }}
@@ -93,7 +108,7 @@ jobs:
           APPSHARE_APK: app/build/outputs/apk/release/app-release.apk
           APPSHARE_VERSION_CODE: ${{ steps.version.outputs.code }}
           APPSHARE_VERSION_NAME: ${{ steps.version.outputs.name }}
-          APPSHARE_UPDATE_LOG: ${{ inputs.update_log }}
+          APPSHARE_UPDATE_LOG: ${{ steps.release_notes.outputs.notes }}
           APPSHARE_SOURCE: ${{ inputs.source }}
           APPSHARE_TYPE: ${{ inputs.type }}
           APPSHARE_REUSE: ${{ inputs.reuse }}
