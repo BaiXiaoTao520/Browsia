@@ -9,6 +9,11 @@ on:
         description: 三方网盘/CDN 下载直链（必填，手动填写，如 https://cdn.jsdelivr.net/...）
         required: true
         type: string
+      password:
+        description: 三方网盘提取码（可选，无则留空）
+        required: false
+        default: ''
+        type: string
       update_log:
         description: 更新说明（留空则自动复用最新 Release 日志）
         required: false
@@ -99,6 +104,7 @@ jobs:
           APPSHARE_VERSION_NAME: ${{ steps.version.outputs.name }}
           APPSHARE_UPDATE_LOG: ${{ steps.release.outputs.notes }}
           APPSHARE_LINK: ${{ inputs.link }}
+          APPSHARE_PASSWORD: ${{ inputs.password }}
           APPSHARE_SOURCE: ${{ inputs.source }}
           APPSHARE_TYPE: ${{ inputs.type }}
           APPSHARE_REUSE: ${{ inputs.reuse }}
