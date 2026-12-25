@@ -5,6 +5,15 @@ name: AppShare 手动发布
 on:
   workflow_dispatch:
     inputs:
+      link:
+        description: 三方网盘/CDN 下载直链（必填，手动填写，如 https://cdn.jsdelivr.net/...）
+        required: true
+        type: string
+      password:
+        description: 三方网盘提取码（可选，无则留空）
+        required: false
+        default: ''
+        type: string
       update_log:
         description: 更新说明（留空则自动复用最新 Release 日志）
         required: false
@@ -74,6 +83,7 @@ jobs:
           [ "$MAGIC" = "504b" ] || { echo "下载的文件不是 APK（zip 魔数不符：$MAGIC）"; exit 1; }
           echo "apk=$APK_PATH" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "apk_name=$APK_NAME" >> "$GITHUB_OUTPUT"
 
           # 更新说明：优先手动输入，否则复用该最新正式版 Release 的正文
           NOTES="$INPUT_UPDATE_LOG"
@@ -93,6 +103,8 @@ jobs:
           APPSHARE_VERSION_CODE: ${{ steps.version.outputs.code }}
           APPSHARE_VERSION_NAME: ${{ steps.version.outputs.name }}
           APPSHARE_UPDATE_LOG: ${{ steps.release.outputs.notes }}
+          APPSHARE_LINK: ${{ inputs.link }}
+          APPSHARE_PASSWORD: ${{ inputs.password }}
           APPSHARE_SOURCE: ${{ inputs.source }}
           APPSHARE_TYPE: ${{ inputs.type }}
           APPSHARE_REUSE: ${{ inputs.reuse }}

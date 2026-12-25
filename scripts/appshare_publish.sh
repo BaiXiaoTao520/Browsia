@@ -10,7 +10,8 @@
 #   APPSHARE_UPDATE_LOG    可选，更新说明
 #   APPSHARE_TYPE          可选，默认 1
 #   APPSHARE_SOURCE        可选，来源（≤512 字符；type=2 测试版必填，GitHub Actions 中来自手动运行输入）
-#   说明：不使用三方网盘链接与提取码，link 固定传空字符串，password 不传。
+#   APPSHARE_LINK          必填，下载直链（publishVersion 要求；GitHub Actions 中来自手动运行输入）
+#   APPSHARE_PASSWORD      可选，三方网盘提取码（无则留空；GitHub Actions 中来自手动运行输入）
 #   APPSHARE_REUSE         可选，默认 true；上传地址为空时是否复用已有上传记录
 #   APPSHARE_BASE_URL      可选，默认 https://sharess.app（国际线路）
 #
@@ -83,14 +84,16 @@ VERSION_CODE="${APPSHARE_VERSION_CODE:-}"
 VERSION_NAME="${APPSHARE_VERSION_NAME:-}"
 UPDATE_LOG="${APPSHARE_UPDATE_LOG:-}"
 SOURCE="${APPSHARE_SOURCE:-}"
+LINK="${APPSHARE_LINK:-}"
+PASSWORD="${APPSHARE_PASSWORD:-}"
 REUSE="${APPSHARE_REUSE:-true}"
-# 不使用三方网盘与提取码：link 固定传空字符串，password 不发送
 
 [ -n "$APP_ID" ] || die "缺少 APPSHARE_APP_ID"
 [ -n "$APP_KEY" ] || die "缺少 APPSHARE_APP_KEY"
 [ -n "$APK" ] && [ -f "$APK" ] || die "APK 文件不存在：${APK:-未指定}"
 [ -n "$VERSION_CODE" ] || die "缺少 APPSHARE_VERSION_CODE"
 [ -n "$VERSION_NAME" ] || die "缺少 APPSHARE_VERSION_NAME"
+[ -n "$LINK" ] || die "缺少 APPSHARE_LINK（publishVersion 必填的下载直链）"
 command -v curl >/dev/null 2>&1 || die "未找到 curl"
 command -v jq >/dev/null 2>&1 || die "未找到 jq"
 
@@ -173,7 +176,8 @@ if ! PUBLISH_RESP=$(curl -sS --fail-with-body -G "${BASE_URL}/oauth/v1/publishVe
   --data-urlencode "versionName=${VERSION_NAME}" \
   --data-urlencode "type=${TYPE}" \
   --data-urlencode "updateLog=${UPDATE_LOG}" \
-  --data-urlencode "link=" \
+  --data-urlencode "link=${LINK}" \
+  --data-urlencode "password=${PASSWORD}" \
   --data-urlencode "source=${SOURCE}" \
   --data-urlencode "hideUploader=true" \
   --data-urlencode "sign=${PUBLISH_SIGN}"); then
