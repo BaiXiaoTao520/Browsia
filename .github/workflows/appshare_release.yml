@@ -74,8 +74,7 @@ jobs:
           [ "$MAGIC" = "504b" ] || { echo "下载的文件不是 APK（zip 魔数不符：$MAGIC）"; exit 1; }
           echo "apk=$APK_PATH" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          # 发布接口要求必填 link：使用 GitHub 最新正式版直链（自动跟随 latest，不含预发布）
-          echo "link=https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/${APK_NAME}" >> "$GITHUB_OUTPUT"
+          echo "apk_name=$APK_NAME" >> "$GITHUB_OUTPUT"
 
           # 更新说明：优先手动输入，否则复用该最新正式版 Release 的正文
           NOTES="$INPUT_UPDATE_LOG"
@@ -87,6 +86,27 @@ jobs:
           printf '%s\n' "$NOTES" >> "$GITHUB_OUTPUT"
           echo "RELEASE_NOTES_EOF" >> "$GITHUB_OUTPUT"
 
+      - name: 生成 CDN 直链（GitHub Release Latest）
+        id: cdn
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # 再次以 releases/latest 为准（自动跟随最新正式版，排除预发布）
+          RELEASE_JSON=$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest")
+          test "$(jq -r '.prerelease // false' <<< "$RELEASE_JSON")" = "false" || { echo "latest 返回了预发布版本，已中止"; exit 1; }
+          APK_NAME=$(jq -r '[.assets[] | select(.name | test("\\.apk$"; "i"))] | sort_by(.name) | last | .name // ""' <<< "$RELEASE_JSON")
+          test -n "$APK_NAME" || { echo "最新正式版中没有 APK 附件"; exit 1; }
+          CDN_URL="https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/${APK_NAME}"
+          # 校验直链可用（会 302 到 GitHub CDN）
+          HTTP=$(curl -sIL -m 60 -o /dev/null -w '%{http_code}' "$CDN_URL" || true)
+          case "$HTTP" in
+            200|206) ;;
+            *) echo "CDN 直链不可用（HTTP ${HTTP:-无}）：$CDN_URL"; exit 1 ;;
+          esac
+          echo "==> CDN 直链：$CDN_URL"
+          echo "link=$CDN_URL" >> "$GITHUB_OUTPUT"
+
       - name: 上传并发布到 AppShare
         env:
           APPSHARE_APP_ID: ${{ secrets.APPSHARE_APP_ID }}
@@ -95,7 +115,7 @@ jobs:
           APPSHARE_VERSION_CODE: ${{ steps.version.outputs.code }}
           APPSHARE_VERSION_NAME: ${{ steps.version.outputs.name }}
           APPSHARE_UPDATE_LOG: ${{ steps.release.outputs.notes }}
-          APPSHARE_LINK: ${{ steps.release.outputs.link }}
+          APPSHARE_LINK: ${{ steps.cdn.outputs.link }}
           APPSHARE_SOURCE: ${{ inputs.source }}
           APPSHARE_TYPE: ${{ inputs.type }}
           APPSHARE_REUSE: ${{ inputs.reuse }}
