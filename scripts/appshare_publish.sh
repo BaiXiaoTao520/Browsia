@@ -12,7 +12,7 @@
 #   APPSHARE_SOURCE        可选，来源（≤512 字符；type=2 测试版必填，GitHub Actions 中来自手动运行输入）
 #   说明：不使用三方网盘链接与提取码，link 固定传空字符串，password 不传。
 #   APPSHARE_REUSE         可选，默认 true；上传地址为空时是否复用已有上传记录
-#   APPSHARE_BASE_URL      可选，默认 https://app.sharess.cn
+#   APPSHARE_BASE_URL      可选，默认 https://sharess.app（国际线路）
 #
 # 用法：
 #   APPSHARE_APP_ID=... APPSHARE_APP_KEY=... APPSHARE_APK=app-release.apk \
@@ -24,7 +24,7 @@
 
 set -euo pipefail
 
-BASE_URL="${APPSHARE_BASE_URL:-https://app.sharess.cn}"
+BASE_URL="${APPSHARE_BASE_URL:-https://sharess.app}"
 APP_ID="${APPSHARE_APP_ID:-}"
 APP_KEY="${APPSHARE_APP_KEY:-}"
 TYPE="${APPSHARE_TYPE:-1}"
