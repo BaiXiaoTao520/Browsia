@@ -5,6 +5,10 @@ name: AppShare 手动发布
 on:
   workflow_dispatch:
     inputs:
+      link:
+        description: 三方网盘/CDN 下载直链（必填，手动填写，如 https://cdn.jsdelivr.net/...）
+        required: true
+        type: string
       update_log:
         description: 更新说明（留空则自动复用最新 Release 日志）
         required: false
@@ -86,38 +90,6 @@ jobs:
           printf '%s\n' "$NOTES" >> "$GITHUB_OUTPUT"
           echo "RELEASE_NOTES_EOF" >> "$GITHUB_OUTPUT"
 
-      - name: 生成 CDN 直链（按 Release 版本）
-        id: cdn
-        env:
-          GH_TOKEN: ${{ github.token }}
-          CDN_PREFIX: ${{ vars.APPSHARE_CDN_PREFIX }}
-        run: |
-          set -euo pipefail
-          # 取最新正式版 Release（排除预发布），按该 Release 的具体版本号拼直链
-          RELEASE_JSON=$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest")
-          TAG=$(jq -r '.tag_name // ""' <<< "$RELEASE_JSON")
-          test -n "$TAG" || { echo "未找到最新正式版 Release"; exit 1; }
-          test "$(jq -r '.prerelease // false' <<< "$RELEASE_JSON")" = "false" || { echo "latest 返回了预发布版本，已中止"; exit 1; }
-          APK_NAME=$(jq -r '[.assets[] | select(.name | test("\\.apk$"; "i"))] | sort_by(.name) | last | .name // ""' <<< "$RELEASE_JSON")
-          test -n "$APK_NAME" || { echo "最新正式版中没有 APK 附件"; exit 1; }
-          GITHUB_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/${APK_NAME}"
-          # 国内可访问的 CDN 前缀；可用仓库变量 APPSHARE_CDN_PREFIX 覆盖（如自建 CDN 或文件镜像前缀）
-          PREFIX="${CDN_PREFIX:-https://gh-proxy.com/}"
-          case "$PREFIX" in
-            */) ;;
-            *) PREFIX="${PREFIX}/" ;;
-          esac
-          CDN_URL="${PREFIX}${GITHUB_URL}"
-          # 校验直链可用且是 APK
-          HTTP=$(curl -sIL -m 60 -o /dev/null -w '%{http_code}' "$CDN_URL" || true)
-          case "$HTTP" in
-            200|206) ;;
-            *) echo "CDN 直链不可用（HTTP ${HTTP:-无}）：$CDN_URL"; exit 1 ;;
-          esac
-          echo "==> 版本：$TAG"
-          echo "==> CDN 直链：$CDN_URL"
-          echo "link=$CDN_URL" >> "$GITHUB_OUTPUT"
-
       - name: 上传并发布到 AppShare
         env:
           APPSHARE_APP_ID: ${{ secrets.APPSHARE_APP_ID }}
@@ -126,7 +98,7 @@ jobs:
           APPSHARE_VERSION_CODE: ${{ steps.version.outputs.code }}
           APPSHARE_VERSION_NAME: ${{ steps.version.outputs.name }}
           APPSHARE_UPDATE_LOG: ${{ steps.release.outputs.notes }}
-          APPSHARE_LINK: ${{ steps.cdn.outputs.link }}
+          APPSHARE_LINK: ${{ inputs.link }}
           APPSHARE_SOURCE: ${{ inputs.source }}
           APPSHARE_TYPE: ${{ inputs.type }}
           APPSHARE_REUSE: ${{ inputs.reuse }}

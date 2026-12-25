@@ -10,7 +10,7 @@
 #   APPSHARE_UPDATE_LOG    可选，更新说明
 #   APPSHARE_TYPE          可选，默认 1
 #   APPSHARE_SOURCE        可选，来源（≤512 字符；type=2 测试版必填，GitHub Actions 中来自手动运行输入）
-#   APPSHARE_LINK          必填，下载直链（publishVersion 要求；GitHub Actions 中为 Release 附件直链）
+#   APPSHARE_LINK          必填，下载直链（publishVersion 要求；GitHub Actions 中来自手动运行输入）
 #   说明：不使用三方网盘提取码，password 不发送。
 #   APPSHARE_REUSE         可选，默认 true；上传地址为空时是否复用已有上传记录
 #   APPSHARE_BASE_URL      可选，默认 https://sharess.app（国际线路）
