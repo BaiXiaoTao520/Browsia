@@ -84,9 +84,7 @@ VERSION_NAME="${APPSHARE_VERSION_NAME:-}"
 UPDATE_LOG="${APPSHARE_UPDATE_LOG:-}"
 SOURCE="${APPSHARE_SOURCE:-}"
 REUSE="${APPSHARE_REUSE:-true}"
-# 不使用三方网盘：link 固定为空，password 不发送
-LINK=""
-PASSWORD=""
+# 不使用三方网盘与提取码：link 固定传空字符串，password 不发送
 
 [ -n "$APP_ID" ] || die "缺少 APPSHARE_APP_ID"
 [ -n "$APP_KEY" ] || die "缺少 APPSHARE_APP_KEY"
@@ -109,30 +107,46 @@ BYTE_SIZE=$(wc -c < "$APK" | tr -d '[:space:]')
 
 echo "==> 申请上传：${APK_NAME} (${BYTE_SIZE} bytes, md5=${FILE_SIGN})"
 UPLOAD_SIGN=$(md5_str "${APP_ID}${APK_NAME}${FILE_SIGN}${APP_KEY}")
-UPLOAD_RESP=$(curl -sS --fail-with-body -G "${BASE_URL}/oauth/v1/generateUploadUrl" \
+if ! UPLOAD_RESP=$(curl -sS --fail-with-body -G "${BASE_URL}/oauth/v1/generateUploadUrl" \
   --data-urlencode "appId=${APP_ID}" \
   --data-urlencode "name=${APK_NAME}" \
   --data-urlencode "fileSign=${FILE_SIGN}" \
   --data-urlencode "byteSize=${BYTE_SIZE}" \
-  --data-urlencode "sign=${UPLOAD_SIGN}")
+  --data-urlencode "sign=${UPLOAD_SIGN}"); then
+  die "generateUploadUrl 请求失败：${UPLOAD_RESP}"
+fi
 
 RECORD_ID=$(json_get "$UPLOAD_RESP" recordId id)
 PRESIGN_URL=$(json_get "$UPLOAD_RESP" presignUrl uploadUrl url)
-[ -n "$RECORD_ID" ] || die "generateUploadUrl 未返回 recordId"
+[ -n "$RECORD_ID" ] || die "generateUploadUrl 未返回 recordId：${UPLOAD_RESP}"
 if [ -n "$PRESIGN_URL" ]; then
   echo "==> 上传 APK"
-  curl -s --fail-with-body -X PUT "$PRESIGN_URL" \
+  PUT_BODY_FILE=$(mktemp)
+  set +e
+  PUT_HTTP=$(curl -sS --retry 3 --retry-delay 2 -X PUT "$PRESIGN_URL" \
     -H 'Content-Type: application/octet-stream' \
-    --data-binary @"$APK" >/dev/null || die "APK 上传失败"
+    -H 'Expect:' \
+    --upload-file "$APK" \
+    -o "$PUT_BODY_FILE" -w '%{http_code}')
+  PUT_EXIT=$?
+  set -e
+  PUT_BODY=$(head -c 2000 "$PUT_BODY_FILE" 2>/dev/null || true)
+  rm -f "$PUT_BODY_FILE"
+  if [ "$PUT_EXIT" -ne 0 ] || [ "${PUT_HTTP:-000}" -lt 200 ] || [ "${PUT_HTTP:-000}" -ge 300 ]; then
+    echo "错误：APK 上传失败（curl exit=${PUT_EXIT}，HTTP=${PUT_HTTP:-无}）" >&2
+    [ -n "$PUT_BODY" ] && echo "响应内容：${PUT_BODY}" >&2
+    exit 1
+  fi
+  echo "==> 上传完成（HTTP ${PUT_HTTP}）"
 elif [ "$REUSE" = "true" ]; then
   echo "==> 未返回上传地址，按 reuse=true 跳过上传"
 else
-  die "generateUploadUrl 未返回 presignUrl"
+  die "generateUploadUrl 未返回 presignUrl：${UPLOAD_RESP}"
 fi
 
 echo "==> 发布版本 ${VERSION_NAME} (${VERSION_CODE})"
 PUBLISH_SIGN=$(md5_str "${APP_ID}${RECORD_ID}${VERSION_CODE}${VERSION_NAME}${TYPE}${APP_KEY}")
-PUBLISH_RESP=$(curl -sS --fail-with-body -G "${BASE_URL}/oauth/v1/publishVersion" \
+if ! PUBLISH_RESP=$(curl -sS --fail-with-body -G "${BASE_URL}/oauth/v1/publishVersion" \
   --data-urlencode "appId=${APP_ID}" \
   --data-urlencode "recordId=${RECORD_ID}" \
   --data-urlencode "versionCode=${VERSION_CODE}" \
@@ -142,7 +156,9 @@ PUBLISH_RESP=$(curl -sS --fail-with-body -G "${BASE_URL}/oauth/v1/publishVersion
   --data-urlencode "link=" \
   --data-urlencode "source=${SOURCE}" \
   --data-urlencode "hideUploader=true" \
-  --data-urlencode "sign=${PUBLISH_SIGN}")
+  --data-urlencode "sign=${PUBLISH_SIGN}"); then
+  die "publishVersion 请求失败：${PUBLISH_RESP}"
+fi
 if ! jq -es '
   length == 1 and (.[0] |
     if type == "object" then
@@ -150,6 +166,6 @@ if ! jq -es '
       $code == 100 or $code == 0 or $code == "100" or $code == "0"
     else false end)
 ' >/dev/null 2>&1 <<< "$PUBLISH_RESP"; then
-  die "发布失败：publishVersion 未返回有效的成功代码"
+  die "发布失败：publishVersion 未返回有效的成功代码；响应：${PUBLISH_RESP}"
 fi
 echo "==> 发布请求已完成"
