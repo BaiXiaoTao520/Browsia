@@ -74,6 +74,8 @@ jobs:
           [ "$MAGIC" = "504b" ] || { echo "下载的文件不是 APK（zip 魔数不符：$MAGIC）"; exit 1; }
           echo "apk=$APK_PATH" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          # 发布接口要求必填 link：使用该 Release 附件的直链下载地址
+          echo "link=$APK_URL" >> "$GITHUB_OUTPUT"
 
           # 更新说明：优先手动输入，否则复用该最新正式版 Release 的正文
           NOTES="$INPUT_UPDATE_LOG"
@@ -93,6 +95,7 @@ jobs:
           APPSHARE_VERSION_CODE: ${{ steps.version.outputs.code }}
           APPSHARE_VERSION_NAME: ${{ steps.version.outputs.name }}
           APPSHARE_UPDATE_LOG: ${{ steps.release.outputs.notes }}
+          APPSHARE_LINK: ${{ steps.release.outputs.link }}
           APPSHARE_SOURCE: ${{ inputs.source }}
           APPSHARE_TYPE: ${{ inputs.type }}
           APPSHARE_REUSE: ${{ inputs.reuse }}
