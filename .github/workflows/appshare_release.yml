@@ -74,8 +74,8 @@ jobs:
           [ "$MAGIC" = "504b" ] || { echo "下载的文件不是 APK（zip 魔数不符：$MAGIC）"; exit 1; }
           echo "apk=$APK_PATH" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          # 发布接口要求必填 link：使用该 Release 附件的直链下载地址
-          echo "link=$APK_URL" >> "$GITHUB_OUTPUT"
+          # 发布接口要求必填 link：使用 GitHub 最新正式版直链（自动跟随 latest，不含预发布）
+          echo "link=https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/${APK_NAME}" >> "$GITHUB_OUTPUT"
 
           # 更新说明：优先手动输入，否则复用该最新正式版 Release 的正文
           NOTES="$INPUT_UPDATE_LOG"
