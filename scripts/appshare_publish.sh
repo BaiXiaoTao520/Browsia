@@ -104,6 +104,16 @@ else
   die "未找到 md5sum/md5 命令"
 fi
 BYTE_SIZE=$(wc -c < "$APK" | tr -d '[:space:]')
+# 预签名地址的 SignedHeaders 包含 content-length;content-md5;host，
+# PUT 时必须同时带上与文件一致的 Content-Length（curl 自动）和 Content-MD5（base64 原始摘要）
+if command -v xxd >/dev/null 2>&1; then
+  FILE_MD5_B64=$(printf '%s' "$FILE_SIGN" | xxd -r -p | base64 | tr -d '\r\n')
+elif command -v openssl >/dev/null 2>&1; then
+  FILE_MD5_B64=$(openssl dgst -md5 -binary "$APK" | base64 | tr -d '\r\n')
+else
+  die "未找到 xxd/openssl，无法生成 Content-MD5"
+fi
+[ -n "$FILE_MD5_B64" ] || die "无法生成 Content-MD5"
 
 echo "==> 申请上传：${APK_NAME} (${BYTE_SIZE} bytes, md5=${FILE_SIGN})"
 UPLOAD_SIGN=$(md5_str "${APP_ID}${APK_NAME}${FILE_SIGN}${APP_KEY}")
@@ -124,41 +134,18 @@ if [ -n "$PRESIGN_URL" ]; then
   PRESIGN_URL="${PRESIGN_URL//&amp;/&}"
   echo "==> 上传 APK"
   PUT_BODY_FILE=$(mktemp)
-  PUT_OK=0
-  PUT_HTTP=""
-  PUT_EXIT=1
-  PUT_CT=""
-  PUT_MODE=""
-  # 优先按官方文档：Content-Type: application/octet-stream + 文件流上传；
-  # 仅当存储端返回 SignatureDoesNotMatch 时，再尝试其他 Content-Type/上传方式，排除签名头不一致
-  for variant in "application/octet-stream|file" "|file" "application/vnd.android.package-archive|file" "application/octet-stream|data"; do
-    PUT_CT="${variant%%|*}"
-    PUT_MODE="${variant##*|}"
-    : > "$PUT_BODY_FILE"
-    set +e
-    PUT_ARGS=(-sS -X PUT "$PRESIGN_URL" -H 'Expect:' -o "$PUT_BODY_FILE" -w '%{http_code}')
-    [ -n "$PUT_CT" ] && PUT_ARGS+=(-H "Content-Type: ${PUT_CT}")
-    if [ "$PUT_MODE" = "file" ]; then
-      PUT_ARGS+=(--upload-file "$APK")
-    else
-      PUT_ARGS+=(--data-binary @"$APK")
-    fi
-    PUT_HTTP=$(curl "${PUT_ARGS[@]}")
-    PUT_EXIT=$?
-    set -e
-    if [ "$PUT_EXIT" -eq 0 ] && [ "${PUT_HTTP:-000}" -ge 200 ] && [ "${PUT_HTTP:-000}" -lt 300 ]; then
-      PUT_OK=1
-      echo "==> 上传完成（HTTP ${PUT_HTTP}，Content-Type=${PUT_CT:-未发送}，方式=${PUT_MODE}）"
-      break
-    fi
-    if [ "$PUT_HTTP" = "403" ] && grep -q 'SignatureDoesNotMatch' "$PUT_BODY_FILE" 2>/dev/null; then
-      continue
-    fi
-    break
-  done
+  set +e
+  PUT_HTTP=$(curl -sS --retry 3 --retry-delay 2 -X PUT "$PRESIGN_URL" \
+    -H "Content-Type: application/octet-stream" \
+    -H "Content-MD5: ${FILE_MD5_B64}" \
+    -H 'Expect:' \
+    --upload-file "$APK" \
+    -o "$PUT_BODY_FILE" -w '%{http_code}')
+  PUT_EXIT=$?
+  set -e
   PUT_BODY=$(head -c 2000 "$PUT_BODY_FILE" 2>/dev/null || true)
   rm -f "$PUT_BODY_FILE"
-  if [ "$PUT_OK" -ne 1 ]; then
+  if [ "$PUT_EXIT" -ne 0 ] || [ "${PUT_HTTP:-000}" -lt 200 ] || [ "${PUT_HTTP:-000}" -ge 300 ]; then
     echo "错误：APK 上传失败（curl exit=${PUT_EXIT}，HTTP=${PUT_HTTP:-无}）" >&2
     PRESIGN_BASE="${PRESIGN_URL%%\?*}"
     PRESIGN_QUERY=""
@@ -170,6 +157,7 @@ if [ -n "$PRESIGN_URL" ]; then
     [ -n "$PUT_BODY" ] && echo "响应内容：${PUT_BODY}" >&2
     exit 1
   fi
+  echo "==> 上传完成（HTTP ${PUT_HTTP}）"
 elif [ "$REUSE" = "true" ]; then
   echo "==> 未返回上传地址，按 reuse=true 跳过上传"
 else
