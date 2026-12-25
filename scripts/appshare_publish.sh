@@ -120,24 +120,56 @@ RECORD_ID=$(json_get "$UPLOAD_RESP" recordId id)
 PRESIGN_URL=$(json_get "$UPLOAD_RESP" presignUrl uploadUrl url)
 [ -n "$RECORD_ID" ] || die "generateUploadUrl 未返回 recordId：${UPLOAD_RESP}"
 if [ -n "$PRESIGN_URL" ]; then
+  # 兼容服务器返回 HTML 转义的 &amp;
+  PRESIGN_URL="${PRESIGN_URL//&amp;/&}"
   echo "==> 上传 APK"
   PUT_BODY_FILE=$(mktemp)
-  set +e
-  PUT_HTTP=$(curl -sS --retry 3 --retry-delay 2 -X PUT "$PRESIGN_URL" \
-    -H 'Content-Type: application/octet-stream' \
-    -H 'Expect:' \
-    --upload-file "$APK" \
-    -o "$PUT_BODY_FILE" -w '%{http_code}')
-  PUT_EXIT=$?
-  set -e
+  PUT_OK=0
+  PUT_HTTP=""
+  PUT_EXIT=1
+  PUT_CT=""
+  PUT_MODE=""
+  # 优先按官方文档：Content-Type: application/octet-stream + 文件流上传；
+  # 仅当存储端返回 SignatureDoesNotMatch 时，再尝试其他 Content-Type/上传方式，排除签名头不一致
+  for variant in "application/octet-stream|file" "|file" "application/vnd.android.package-archive|file" "application/octet-stream|data"; do
+    PUT_CT="${variant%%|*}"
+    PUT_MODE="${variant##*|}"
+    : > "$PUT_BODY_FILE"
+    set +e
+    PUT_ARGS=(-sS -X PUT "$PRESIGN_URL" -H 'Expect:' -o "$PUT_BODY_FILE" -w '%{http_code}')
+    [ -n "$PUT_CT" ] && PUT_ARGS+=(-H "Content-Type: ${PUT_CT}")
+    if [ "$PUT_MODE" = "file" ]; then
+      PUT_ARGS+=(--upload-file "$APK")
+    else
+      PUT_ARGS+=(--data-binary @"$APK")
+    fi
+    PUT_HTTP=$(curl "${PUT_ARGS[@]}")
+    PUT_EXIT=$?
+    set -e
+    if [ "$PUT_EXIT" -eq 0 ] && [ "${PUT_HTTP:-000}" -ge 200 ] && [ "${PUT_HTTP:-000}" -lt 300 ]; then
+      PUT_OK=1
+      echo "==> 上传完成（HTTP ${PUT_HTTP}，Content-Type=${PUT_CT:-未发送}，方式=${PUT_MODE}）"
+      break
+    fi
+    if [ "$PUT_HTTP" = "403" ] && grep -q 'SignatureDoesNotMatch' "$PUT_BODY_FILE" 2>/dev/null; then
+      continue
+    fi
+    break
+  done
   PUT_BODY=$(head -c 2000 "$PUT_BODY_FILE" 2>/dev/null || true)
   rm -f "$PUT_BODY_FILE"
-  if [ "$PUT_EXIT" -ne 0 ] || [ "${PUT_HTTP:-000}" -lt 200 ] || [ "${PUT_HTTP:-000}" -ge 300 ]; then
+  if [ "$PUT_OK" -ne 1 ]; then
     echo "错误：APK 上传失败（curl exit=${PUT_EXIT}，HTTP=${PUT_HTTP:-无}）" >&2
+    PRESIGN_BASE="${PRESIGN_URL%%\?*}"
+    PRESIGN_QUERY=""
+    if [[ "$PRESIGN_URL" == *\?* ]]; then
+      PRESIGN_QUERY=$(printf '%s' "${PRESIGN_URL#*\?}" | tr '&' '\n' | sed 's/=.*//' | paste -sd, - 2>/dev/null || true)
+    fi
+    echo "预签名地址：${PRESIGN_BASE}（查询参数：${PRESIGN_QUERY:-无}）" >&2
+    echo "X-Amz-SignedHeaders：$(printf '%s' "$PRESIGN_URL" | grep -oE 'X-Amz-SignedHeaders=[^&]*' | head -n 1 || true)" >&2
     [ -n "$PUT_BODY" ] && echo "响应内容：${PUT_BODY}" >&2
     exit 1
   fi
-  echo "==> 上传完成（HTTP ${PUT_HTTP}）"
 elif [ "$REUSE" = "true" ]; then
   echo "==> 未返回上传地址，按 reuse=true 跳过上传"
 else
