@@ -30,7 +30,6 @@ import io.github.suqi8.coui.kmp.layout.DialogButtonBarAction as CouiDialogButton
 import io.github.suqi8.coui.kmp.basic.FloatingActionButton as CouiFloatingActionButton
 import io.github.suqi8.coui.kmp.basic.Chip as CouiChip
 import io.github.suqi8.coui.kmp.basic.SearchBar as CouiSearchBar
-import io.github.suqi8.coui.kmp.basic.CancelButton as CouiCancelButton
 import io.github.suqi8.coui.kmp.basic.InputField as CouiInputField
 import io.github.suqi8.coui.kmp.basic.SearchHistory as CouiSearchHistory
 import io.github.suqi8.coui.kmp.basic.Card as CouiCard
@@ -72,7 +71,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -185,7 +183,6 @@ import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.ContactSupport
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DeleteSweep
-import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
@@ -222,8 +219,6 @@ import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material.icons.rounded.VolunteerActivism
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
-import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
@@ -237,7 +232,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.ui.state.ToggleableState
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -254,7 +248,6 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.WavyProgressIndicatorDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -263,7 +256,6 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
@@ -275,7 +267,6 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -342,7 +333,6 @@ import com.zex.zexbrowse.PromotedNotification
 import com.zex.zexbrowse.browser.AlertPromptData
 import com.zex.zexbrowse.browser.BrowserViewModel
 import com.zex.zexbrowse.browser.ChoicePromptData
-import com.zex.zexbrowse.browser.ExtensionUpdateStatus
 import com.zex.zexbrowse.data.BrowserNotice
 import com.zex.zexbrowse.data.BrowserSettings
 import com.zex.zexbrowse.data.CUSTOM_SEARCH_PREFIX
@@ -373,7 +363,6 @@ import com.zex.zexbrowse.util.ProcessDiagnostics
 import com.zex.zexbrowse.util.DebugSettingsSnapshot
 import com.zex.zexbrowse.util.DebugUnlock
 import com.zex.zexbrowse.util.RootInstaller
-import org.mozilla.geckoview.WebExtension
 import com.zex.zexbrowse.download.DownloadManager
 import com.zex.zexbrowse.data.SecurityScanner
 import com.zex.zexbrowse.ExternalLinkDiagnostics
