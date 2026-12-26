@@ -4098,18 +4098,16 @@ private fun CouiHomeSearchField(
     label: String = "",
     onFocusChange: (Boolean) -> Unit = {}
 ) {
+    val focusManager = LocalFocusManager.current
     val interactionSource = remember { MutableInteractionSource() }
     val focused by interactionSource.collectIsFocusedAsState()
     LaunchedEffect(focused) { onFocusChange(focused) }
 
-    var suggestions by remember { mutableStateOf<List<String>>(emptyList()) }
     val keyword = value.trim()
+    var suggestions by remember(keyword) { mutableStateOf<List<String>>(emptyList()) }
     // 防抖拉取联想词：与 MD3 首页保持相同节奏，避免逐字刷接口
-    LaunchedEffect(value) {
-        if (keyword.isEmpty()) {
-            suggestions = emptyList()
-            return@LaunchedEffect
-        }
+    LaunchedEffect(keyword) {
+        if (keyword.isEmpty()) return@LaunchedEffect
         kotlinx.coroutines.delay(250)
         suggestions = SearchSuggestions.fetch(keyword)
     }
@@ -4121,6 +4119,9 @@ private fun CouiHomeSearchField(
     val showSuggestions = keyword.isNotEmpty() && suggestions.isNotEmpty()
     val showHistory = !showSuggestions && matchedHistory.isNotEmpty()
     val expanded = focused
+    val onExpandedChange: (Boolean) -> Unit = { requestedExpanded ->
+        if (!requestedExpanded) focusManager.clearFocus()
+    }
 
     CouiSearchBar(
         inputField = {
@@ -4132,13 +4133,13 @@ private fun CouiHomeSearchField(
                     if (target.isNotBlank()) onSubmit(target)
                 },
                 expanded = expanded,
-                onExpandedChange = {},
+                onExpandedChange = onExpandedChange,
                 modifier = Modifier.fillMaxWidth(),
                 label = label,
                 interactionSource = interactionSource
             )
         },
-        onExpandedChange = {},
+        onExpandedChange = onExpandedChange,
         expanded = expanded,
         insideMargin = DpSize(0.dp, 6.dp),
         modifier = modifier
