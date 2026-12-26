@@ -139,6 +139,8 @@
     <string name="s092">Clear</string>
     <string name="s093">Open</string>
     <string name="s094">Remove from search history</string>
+    <string name="search_history_title">Search history</string>
+    <string name="search_history_clear">Clear search history</string>
     <string name="s095">No bookmarks yet. Tap the add button to create one.</string>
     <string name="s096">Edit bookmark</string>
     <string name="s097">Delete bookmark</string>
@@ -758,8 +760,6 @@
     <string name="ad_block_count_hint_off">Blocking is off; this is the previous total</string>
     <string name="notice_appshare_title">How to download AppShare</string>
     <string name="notice_appshare_body">How to download:\n\n1. Select “Stable release” on the page.\n2. The page will open Lanzou Cloud.\n3. Select Download on Lanzou Cloud.\n\nUse the desktop site (desktop user agent). The mobile site may require a membership to download.</string>
-    <string name="notice_coolmonitor_title">Download CoolMonitor from a file host</string>
-    <string name="notice_coolmonitor_body">Your browser will open Lanzou Cloud.\nExtraction code: 1c37\nUse the desktop site (desktop user agent) to access the download.</string>
     <string name="notice_zhicode_title">ZhiCode cloud download</string>
     <string name="notice_zhicode_body">Your browser will open Lanzou Cloud.\nIf the mobile site asks you to subscribe, switch to the desktop site (desktop user agent) and try again.\nExtraction code: hbh9</string>
     <string name="notice_pan_download">Open file host</string>
@@ -1020,7 +1020,4 @@
     <string name="error_log_start_after_force_stop">Started after force stop</string>
     <string name="error_log_start_normal">Normal start</string>
     <string name="error_log_summary_title">Browsia system diagnostics summary</string>
-    <string name="error_log_installer">Install source</string>
-    <string name="error_log_signature">Signature digest (SHA-256)</string>
-    <string name="error_log_system_info_title">Device &amp; engine info</string>
 </resources>

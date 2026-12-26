@@ -15,11 +15,9 @@ import androidx.compose.material.icons.rounded.Construction
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.Memory
-import androidx.compose.material.icons.rounded.MonitorHeart
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Storefront
-import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Watch
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -244,21 +242,6 @@ val zhiCodeRecommendation = RecommendedApp(
     )
 )
 
-val coolMonitorRecommendation = RecommendedApp(
-    name = "CoolMonitor",
-    version = "v5.3.2",
-    summary = "开源设备健康监控诊断工具",
-    downloadUrl = "https://wwbaa.lanzoub.com/b01gicpghc",
-    icon = Icons.Rounded.MonitorHeart,
-    category = RecommendCategory.TOOLS,
-    browserNotice = BrowserNotice(
-        title = R.string.notice_coolmonitor_title,
-        content = R.string.notice_coolmonitor_body,
-        confirmLabel = R.string.notice_pan_download
-    ),
-    description = "CoolMonitor 安卓设备健康监控诊断工具，实时监测CPU/电池温度、后台耗电应用、WiFi网络风险，支持App权限审计、垃圾营销通知过滤、电池健康评估，内置AI智能分析设备异常并给出优化建议，纯本地数据处理不上传隐私，无广告免费使用"
-)
-
 val twilightToolboxRecommendation = RecommendedApp(
     name = "暮光工具箱",
     version = "",
@@ -378,7 +361,6 @@ val recommendedApps = listOf(
     cccodroidRecommendation,
     airhandRecommendation,
     starRingRecommendation,
-    coolMonitorRecommendation,
     zhiCodeRecommendation,
     twilightToolboxRecommendation,
     wearOsBoxRecommendation,

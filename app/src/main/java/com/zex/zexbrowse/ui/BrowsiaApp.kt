@@ -30,8 +30,8 @@ import io.github.suqi8.coui.kmp.layout.DialogButtonBarAction as CouiDialogButton
 import io.github.suqi8.coui.kmp.basic.FloatingActionButton as CouiFloatingActionButton
 import io.github.suqi8.coui.kmp.basic.Chip as CouiChip
 import io.github.suqi8.coui.kmp.basic.SearchBar as CouiSearchBar
-import io.github.suqi8.coui.kmp.basic.CancelButton as CouiCancelButton
 import io.github.suqi8.coui.kmp.basic.InputField as CouiInputField
+import io.github.suqi8.coui.kmp.basic.SearchHistory as CouiSearchHistory
 import io.github.suqi8.coui.kmp.basic.Card as CouiCard
 import io.github.suqi8.coui.kmp.basic.CardListGroup as CouiCardListGroup
 import io.github.suqi8.coui.kmp.preference.ArrowPreference as CouiArrowPreference
@@ -71,7 +71,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -184,7 +183,6 @@ import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.ContactSupport
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DeleteSweep
-import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
@@ -221,8 +219,6 @@ import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material.icons.rounded.VolunteerActivism
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
-import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
@@ -236,7 +232,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.ui.state.ToggleableState
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -253,7 +248,6 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.WavyProgressIndicatorDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -262,7 +256,6 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
@@ -274,7 +267,6 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -341,7 +333,6 @@ import com.zex.zexbrowse.PromotedNotification
 import com.zex.zexbrowse.browser.AlertPromptData
 import com.zex.zexbrowse.browser.BrowserViewModel
 import com.zex.zexbrowse.browser.ChoicePromptData
-import com.zex.zexbrowse.browser.ExtensionUpdateStatus
 import com.zex.zexbrowse.data.BrowserNotice
 import com.zex.zexbrowse.data.BrowserSettings
 import com.zex.zexbrowse.data.CUSTOM_SEARCH_PREFIX
@@ -372,7 +363,6 @@ import com.zex.zexbrowse.util.ProcessDiagnostics
 import com.zex.zexbrowse.util.DebugSettingsSnapshot
 import com.zex.zexbrowse.util.DebugUnlock
 import com.zex.zexbrowse.util.RootInstaller
-import org.mozilla.geckoview.WebExtension
 import com.zex.zexbrowse.download.DownloadManager
 import com.zex.zexbrowse.data.SecurityScanner
 import com.zex.zexbrowse.ExternalLinkDiagnostics
@@ -1790,6 +1780,7 @@ private fun PageContent(
             settings = settings,
             searchHistory = settings.searchHistory,
             onRemoveSearchHistory = { scope.launch { settingsStore.removeSearchHistory(it) } },
+            onClearSearchHistory = { scope.launch { settingsStore.clearSearchHistory() } },
             setQuickSites = { scope.launch { settingsStore.quickSites(it) } },
             onOpen = { address ->
                 // Home searches always target a normal tab.
@@ -1910,7 +1901,7 @@ private fun PageContent(
             // 若只退一层就会停在已失效的高级页，看起来像没退干净
             onExitDebug = onExitDebug
         )
-        Page.ERROR_LOGS -> ErrorLogScreen(settings = settings, onBack = goBack)
+        Page.ERROR_LOGS -> ErrorLogScreen(onBack = goBack)
         Page.NETWORK_DIAGNOSTICS -> NetworkDiagnosticsScreen(onBack = goBack)
         Page.DARK_READER -> DarkReaderPageScreen(
             viewModel = browserViewModel,
@@ -2418,6 +2409,7 @@ private fun ClockText() {
  * @param settings 浏览器设置（当前用于读取常用站点列表）
  * @param searchHistory 历史搜索词，用于输入框下拉建议
  * @param onRemoveSearchHistory 删除单条历史
+ * @param onClearSearchHistory 清空全部搜索历史（COUI 搜索历史面板的清除按钮）
  * @param setQuickSites 保存常用站点（书签）列表
  * @param onOpen 提交搜索或打开网址
  * @param onHistory 进入历史页
@@ -2427,7 +2419,7 @@ private fun ClockText() {
  * @param onTabs 从首页进入标签管理
  */
 @Composable
-private fun HomeScreen(settings: BrowserSettings, searchHistory: List<String>, onRemoveSearchHistory: (String) -> Unit, setQuickSites: (String) -> Unit, onOpen: (String) -> Unit, onHistory: () -> Unit, onSettings: () -> Unit, onAppRecommendations: () -> Unit, tabCount: Int = 0, onTabs: () -> Unit = {}) {
+private fun HomeScreen(settings: BrowserSettings, searchHistory: List<String>, onRemoveSearchHistory: (String) -> Unit, onClearSearchHistory: () -> Unit, setQuickSites: (String) -> Unit, onOpen: (String) -> Unit, onHistory: () -> Unit, onSettings: () -> Unit, onAppRecommendations: () -> Unit, tabCount: Int = 0, onTabs: () -> Unit = {}) {
     // 首页可能复用无痕标签；输入内容不能写入 Activity 的 savedInstanceState。
     var query by remember { mutableStateOf("") }
     val bookmarks = remember(settings.quickSites) { decodeBookmarks(settings.quickSites) }
@@ -2544,10 +2536,13 @@ private fun HomeScreen(settings: BrowserSettings, searchHistory: List<String>, o
             // 搜索框：毛玻璃卡片样式（半透明底 + 描边 + 聚焦发光环）。
             // 点击输入框之外的任意位置会先清掉焦点，光晕随之熄灭。
             if (LocalCouiStyle.current) {
-                AppSearchField(
+                CouiHomeSearchField(
                     value = query,
                     onValueChange = { query = it },
-                    onSearch = { if (query.isNotBlank()) onOpen(query) },
+                    onSubmit = { keyword -> if (keyword.isNotBlank()) onOpen(keyword) },
+                    searchHistory = searchHistory,
+                    onClearHistory = onClearSearchHistory,
+                    onFocusChange = { searchFocused = it },
                     label = stringResource(R.string.s091),
                     modifier = Modifier.padding(top = 18.dp)
                         .onGloballyPositioned { coords ->
@@ -3631,7 +3626,7 @@ private fun RecommendationInfoDialog(
 
 /**
  * 网页/网盘下载的二次说明面板：打开浏览器前先说明下载步骤或网盘信息（如蓝奏云提取码），
- * 确认后才跳转。对应原项目 ZexNote 中 AppShare / CoolMonitor 的下载说明弹窗。
+ * 确认后才跳转。对应原项目 ZexNote 中 AppShare 的下载说明弹窗。
  *
  * 与推荐详情、下载进度保持同一种底部面板形式。
  */
@@ -4083,6 +4078,101 @@ private fun RiskySiteDialog(
             AppTextButton(onClick = onProceed) { Text(stringResource(R.string.s090)) }
         }
     )
+}
+
+/**
+ * COUI 首页搜索框：官方 SearchBar + InputField 玻璃胶囊。
+ *
+ * 输入时按防抖拉取搜索建议（SearchSuggestions），用 COUI 的 BasicComponent 行展示；
+ * 输入为空或没有远程建议时，使用官方 SearchHistory 组件展示搜索历史（胶囊流式布局、
+ * 折叠/展开、清空按钮均按 COUI 17 文档实现），不再手写历史行。
+ */
+@Composable
+private fun CouiHomeSearchField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    onSubmit: (String) -> Unit,
+    searchHistory: List<String>,
+    onClearHistory: () -> Unit,
+    modifier: Modifier = Modifier,
+    label: String = "",
+    onFocusChange: (Boolean) -> Unit = {}
+) {
+    val focusManager = LocalFocusManager.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val focused by interactionSource.collectIsFocusedAsState()
+    LaunchedEffect(focused) { onFocusChange(focused) }
+
+    val keyword = value.trim()
+    var suggestions by remember(keyword) { mutableStateOf<List<String>>(emptyList()) }
+    // 防抖拉取联想词：与 MD3 首页保持相同节奏，避免逐字刷接口
+    LaunchedEffect(keyword) {
+        if (keyword.isEmpty()) return@LaunchedEffect
+        kotlinx.coroutines.delay(250)
+        suggestions = SearchSuggestions.fetch(keyword)
+    }
+
+    val matchedHistory = remember(searchHistory, keyword) {
+        if (keyword.isEmpty()) searchHistory.take(8)
+        else searchHistory.filter { it.contains(keyword, ignoreCase = true) }.take(8)
+    }
+    val showSuggestions = keyword.isNotEmpty() && suggestions.isNotEmpty()
+    val showHistory = !showSuggestions && matchedHistory.isNotEmpty()
+    val expanded = focused
+    val onExpandedChange: (Boolean) -> Unit = { requestedExpanded ->
+        if (!requestedExpanded) focusManager.clearFocus()
+    }
+
+    CouiSearchBar(
+        inputField = {
+            CouiInputField(
+                query = value,
+                onQueryChange = onValueChange,
+                onSearch = { text ->
+                    val target = text.ifBlank { value }
+                    if (target.isNotBlank()) onSubmit(target)
+                },
+                expanded = expanded,
+                onExpandedChange = onExpandedChange,
+                modifier = Modifier.fillMaxWidth(),
+                label = label,
+                interactionSource = interactionSource
+            )
+        },
+        onExpandedChange = onExpandedChange,
+        expanded = expanded,
+        insideMargin = DpSize(0.dp, 6.dp),
+        modifier = modifier
+    ) {
+        when {
+            showSuggestions -> {
+                Column(Modifier.fillMaxWidth()) {
+                    suggestions.forEach { suggestion ->
+                        CouiBasicComponent(
+                            title = suggestion,
+                            onClick = {
+                                onValueChange(suggestion)
+                                onSubmit(suggestion)
+                            }
+                        )
+                    }
+                }
+            }
+            showHistory -> {
+                CouiSearchHistory(
+                    title = stringResource(R.string.search_history_title),
+                    items = matchedHistory,
+                    onItemClick = { item ->
+                        onValueChange(item)
+                        onSubmit(item)
+                    },
+                    onClear = onClearHistory,
+                    maxLinesFolded = 2,
+                    clearContentDescription = stringResource(R.string.search_history_clear)
+                )
+            }
+        }
+    }
 }
 
 /**
@@ -10847,40 +10937,19 @@ private fun crashLogTime(timestamp: Long): String =
 
 /**
  * 错误日志页：崩溃日志与系统诊断两个标签页，右上角菜单提供刷新、复制系统诊断摘要、清空崩溃日志。
- * 系统诊断展示进程退出记录、进程启动记录与设备信息；点击条目按风格打开详情面板。
+ * 系统诊断展示进程退出记录与进程启动记录；设备与内核信息已在调试模式页展示，这里不再重复。
+ * 点击条目按风格打开详情面板。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ErrorLogScreen(settings: BrowserSettings, onBack: () -> Unit) {
+private fun ErrorLogScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val coui = LocalCouiStyle.current
-    val snapshot = remember(
-        settings.userAgentMode, settings.hardwareAcceleration, settings.httpsOnlyEnabled,
-        settings.httpsOnlyMode, settings.securityMode, settings.adBlockEnabled, settings.darkMode
-    ) {
-        DebugSettingsSnapshot(
-            userAgentMode = settings.userAgentMode,
-            hardwareAcceleration = settings.hardwareAcceleration,
-            httpsOnlyEnabled = settings.httpsOnlyEnabled,
-            httpsOnlyMode = settings.httpsOnlyMode,
-            securityMode = settings.securityMode,
-            adBlockEnabled = settings.adBlockEnabled,
-            darkMode = settings.darkMode
-        )
-    }
-    fun buildDiagnostics(): List<DebugInfo.Item> =
-        DebugInfo.build(context, snapshot) + listOf(
-            DebugInfo.Item(context.getString(R.string.error_log_installer), DebugInfo.installerSummary(context)),
-            DebugInfo.Item(context.getString(R.string.error_log_signature), DebugInfo.signatureSummary(context))
-        )
 
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var crashEntries by remember { mutableStateOf(CrashReporter.readAll(context).getOrDefault(emptyList())) }
     var exitRecords by remember { mutableStateOf(ProcessDiagnostics.exitRecords(context)) }
     var startRecords by remember { mutableStateOf(ProcessDiagnostics.startRecords(context)) }
-    var diagnostics by remember(snapshot) {
-        mutableStateOf(runCatching { buildDiagnostics() }.getOrElse { emptyList() })
-    }
     var detail by remember { mutableStateOf<ErrorLogDetailData?>(null) }
     var menuExpanded by remember { mutableStateOf(false) }
 
@@ -10889,7 +10958,6 @@ private fun ErrorLogScreen(settings: BrowserSettings, onBack: () -> Unit) {
     }
     fun buildDiagnosticsSummary(): String = buildString {
         appendLine(context.getString(R.string.error_log_summary_title))
-        diagnostics.forEach { appendLine("${it.label}: ${it.value}") }
         appendLine()
         appendLine(context.getString(R.string.error_log_process_exit_title, exitRecords.size))
         exitRecords.take(20).forEach { record ->
@@ -10906,11 +10974,9 @@ private fun ErrorLogScreen(settings: BrowserSettings, onBack: () -> Unit) {
             val nextCrash = CrashReporter.readAll(context).getOrThrow()
             val nextExit = ProcessDiagnostics.exitRecords(context)
             val nextStart = ProcessDiagnostics.startRecords(context)
-            val nextDiagnostics = buildDiagnostics()
             crashEntries = nextCrash
             exitRecords = nextExit
             startRecords = nextStart
-            diagnostics = nextDiagnostics
         }
         toast(if (result.isSuccess) R.string.error_log_refreshed else R.string.error_log_refresh_failed)
     }
@@ -10984,7 +11050,6 @@ private fun ErrorLogScreen(settings: BrowserSettings, onBack: () -> Unit) {
                 crashEntries = crashEntries,
                 exitRecords = exitRecords,
                 startRecords = startRecords,
-                diagnostics = diagnostics,
                 onSelectDetail = { detail = it }
             )
         }
@@ -11033,7 +11098,6 @@ private fun ErrorLogScreen(settings: BrowserSettings, onBack: () -> Unit) {
                 crashEntries = crashEntries,
                 exitRecords = exitRecords,
                 startRecords = startRecords,
-                diagnostics = diagnostics,
                 onSelectDetail = { detail = it }
             )
         }
@@ -11058,7 +11122,6 @@ private fun ErrorLogBody(
     crashEntries: List<CrashReporter.CrashEntry>,
     exitRecords: List<ProcessDiagnostics.ExitRecord>,
     startRecords: List<ProcessDiagnostics.StartRecord>,
-    diagnostics: List<DebugInfo.Item>,
     onSelectDetail: (ErrorLogDetailData) -> Unit
 ) {
     val context = LocalContext.current
@@ -11283,44 +11346,6 @@ private fun ErrorLogBody(
                                 tint = MaterialTheme.colorScheme.tertiary,
                                 onClick = { onSelectDetail(item) }
                             )
-                        }
-                    }
-                }
-            }
-
-            // 设备与内核信息
-            ErrorLogSectionTitle(stringResource(R.string.error_log_system_info_title))
-            if (coui) {
-                CouiCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
-                    CouiCardListGroup {
-                        diagnostics.forEach { item ->
-                            item {
-                                CouiBasicComponent(title = item.label, summary = item.value)
-                            }
-                        }
-                    }
-                }
-            } else {
-                // MD3 设备信息合并为单张紧凑分组卡片，避免继续出现旧版一张项一张大卡片
-                Card(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp),
-                    shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
-                ) {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-                        diagnostics.forEachIndexed { index, item ->
-                            Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
-                                Text(
-                                    item.label,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Spacer(Modifier.height(2.dp))
-                                Text(item.value, style = MaterialTheme.typography.bodyMedium)
-                            }
-                            if (index < diagnostics.lastIndex) {
-                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                            }
                         }
                     }
                 }

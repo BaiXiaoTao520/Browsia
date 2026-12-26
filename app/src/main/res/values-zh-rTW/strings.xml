@@ -139,6 +139,8 @@
     <string name="s092">清空</string>
     <string name="s093">開啟</string>
     <string name="s094">從搜尋紀錄中移除</string>
+    <string name="search_history_title">搜尋紀錄</string>
+    <string name="search_history_clear">清除搜尋紀錄</string>
     <string name="s095">尚無書籤，您可以點選手動新增按鈕</string>
     <string name="s096">編輯書籤</string>
     <string name="s097">刪除書籤</string>
@@ -758,8 +760,6 @@
     <string name="ad_block_count_hint_off">攔截已關閉，這裡是先前的累計記錄</string>
     <string name="notice_appshare_title">AppShare 下載說明</string>
     <string name="notice_appshare_body">下載步驟：\n\n1. 點選頁面中的「正式版」。\n2. 頁面會轉到藍奏雲。\n3. 在藍奏雲頁面點選下載即可。\n\n建議使用電腦版 UA 瀏覽。手機版網頁可能會提示開通會員才能下載。</string>
-    <string name="notice_coolmonitor_title">CoolMonitor 網盤下載</string>
-    <string name="notice_coolmonitor_body">即將開啟瀏覽器\n網路硬碟：藍奏雲\n提取碼：1c37\n建議使用電腦版 UA 瀏覽並下載檔案</string>
     <string name="notice_zhicode_title">ZhiCode 網盤下載</string>
     <string name="notice_zhicode_body">即將開啟瀏覽器\n網路硬碟：藍奏雲\n手機版網頁可能會提示開通會員，可在瀏覽器中切換為電腦版 UA 後重試\n提取碼：hbh9</string>
     <string name="notice_pan_download">網盤下載</string>
@@ -1020,7 +1020,4 @@
     <string name="error_log_start_after_force_stop">強制停止後喚醒</string>
     <string name="error_log_start_normal">正常啟動</string>
     <string name="error_log_summary_title">Browsia 系統診斷摘要</string>
-    <string name="error_log_installer">安裝來源</string>
-    <string name="error_log_signature">簽章摘要 (SHA-256)</string>
-    <string name="error_log_system_info_title">裝置與核心資訊</string>
 </resources>
