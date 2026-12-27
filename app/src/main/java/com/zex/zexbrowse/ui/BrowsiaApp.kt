@@ -78,10 +78,12 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -4080,6 +4082,18 @@ private fun RiskySiteDialog(
     )
 }
 
+// COUI SearchBar 文档：搜索结果面板以 response 0.35 弹簧淡入、response 0.1 弹簧淡出（无回弹）
+private val CouiSearchResultsEnter = spring<Float>(
+    dampingRatio = Spring.DampingRatioNoBouncy,
+    stiffness = (2f * kotlin.math.PI.toFloat() / 0.35f).let { it * it },
+    visibilityThreshold = 0.001f
+)
+private val CouiSearchResultsExit = spring<Float>(
+    dampingRatio = Spring.DampingRatioNoBouncy,
+    stiffness = (2f * kotlin.math.PI.toFloat() / 0.1f).let { it * it },
+    visibilityThreshold = 0.001f
+)
+
 /**
  * COUI 首页搜索框：官方 SearchBar + InputField 玻璃胶囊。
  *
@@ -4117,7 +4131,6 @@ private fun CouiHomeSearchField(
         else searchHistory.filter { it.contains(keyword, ignoreCase = true) }.take(8)
     }
     val showSuggestions = keyword.isNotEmpty() && suggestions.isNotEmpty()
-    val showHistory = !showSuggestions && matchedHistory.isNotEmpty()
     val expanded = focused
     val onExpandedChange: (Boolean) -> Unit = { requestedExpanded ->
         if (!requestedExpanded) focusManager.clearFocus()
@@ -4144,33 +4157,43 @@ private fun CouiHomeSearchField(
         insideMargin = DpSize(0.dp, 6.dp),
         modifier = modifier
     ) {
-        when {
-            showSuggestions -> {
-                Column(Modifier.fillMaxWidth()) {
-                    suggestions.forEach { suggestion ->
-                        CouiBasicComponent(
-                            title = suggestion,
-                            onClick = {
-                                onValueChange(suggestion)
-                                onSubmit(suggestion)
-                            }
-                        )
-                    }
+        // 搜索建议：按 COUI 官方示例放进 Card，使用 BasicComponent 行
+        AnimatedVisibility(
+            visible = showSuggestions,
+            enter = fadeIn(CouiSearchResultsEnter),
+            exit = fadeOut(CouiSearchResultsExit)
+        ) {
+            CouiCard(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
+            ) {
+                suggestions.forEach { suggestion ->
+                    CouiBasicComponent(
+                        title = suggestion,
+                        onClick = {
+                            onValueChange(suggestion)
+                            onSubmit(suggestion)
+                        }
+                    )
                 }
             }
-            showHistory -> {
-                CouiSearchHistory(
-                    title = stringResource(R.string.search_history_title),
-                    items = matchedHistory,
-                    onItemClick = { item ->
-                        onValueChange(item)
-                        onSubmit(item)
-                    },
-                    onClear = onClearHistory,
-                    maxLinesFolded = 2,
-                    clearContentDescription = stringResource(R.string.search_history_clear)
-                )
-            }
+        }
+        // 搜索历史：保持挂载以保留 SearchHistory 自带的清空淡出动画；无历史时不绘制任何内容
+        AnimatedVisibility(
+            visible = !showSuggestions,
+            enter = fadeIn(CouiSearchResultsEnter),
+            exit = fadeOut(CouiSearchResultsExit)
+        ) {
+            CouiSearchHistory(
+                title = stringResource(R.string.search_history_title),
+                items = matchedHistory,
+                onItemClick = { item ->
+                    onValueChange(item)
+                    onSubmit(item)
+                },
+                onClear = onClearHistory,
+                maxLinesFolded = 2,
+                clearContentDescription = stringResource(R.string.search_history_clear)
+            )
         }
     }
 }
