@@ -4118,19 +4118,24 @@ private fun CouiHomeSearchField(
     LaunchedEffect(focused) { onFocusChange(focused) }
 
     val keyword = value.trim()
-    var suggestions by remember(keyword) { mutableStateOf<List<String>>(emptyList()) }
+    // 不按 keyword 重置 suggestions：退出淡出期间仍渲染上一轮快照，避免建议行在动画开始前瞬间消失
+    var suggestions by remember { mutableStateOf<List<String>>(emptyList()) }
+    var suggestionsKeyword by remember { mutableStateOf("") }
     // 防抖拉取联想词：与 MD3 首页保持相同节奏，避免逐字刷接口
     LaunchedEffect(keyword) {
         if (keyword.isEmpty()) return@LaunchedEffect
         kotlinx.coroutines.delay(250)
-        suggestions = SearchSuggestions.fetch(keyword)
+        val fetched = SearchSuggestions.fetch(keyword)
+        suggestions = fetched
+        suggestionsKeyword = keyword
     }
 
     val matchedHistory = remember(searchHistory, keyword) {
         if (keyword.isEmpty()) searchHistory.take(8)
         else searchHistory.filter { it.contains(keyword, ignoreCase = true) }.take(8)
     }
-    val showSuggestions = keyword.isNotEmpty() && suggestions.isNotEmpty()
+    val suggestionsCurrent = keyword.isNotEmpty() && suggestionsKeyword == keyword && suggestions.isNotEmpty()
+    val showSuggestions = suggestionsCurrent
     val expanded = focused
     val onExpandedChange: (Boolean) -> Unit = { requestedExpanded ->
         if (!requestedExpanded) focusManager.clearFocus()
@@ -4170,8 +4175,11 @@ private fun CouiHomeSearchField(
                     CouiBasicComponent(
                         title = suggestion,
                         onClick = {
-                            onValueChange(suggestion)
-                            onSubmit(suggestion)
+                            // 退场快照只做淡出展示，不响应点击，避免提交旧关键词的建议
+                            if (suggestionsCurrent) {
+                                onValueChange(suggestion)
+                                onSubmit(suggestion)
+                            }
                         }
                     )
                 }
