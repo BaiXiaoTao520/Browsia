@@ -47,15 +47,6 @@ jobs:
       - name: 检出源码
         uses: actions/checkout@v5
 
-      - name: 读取应用版本号
-        id: version
-        run: |
-          VERSION_NAME=$(sed -n 's/^[[:space:]]*versionName = "\([^"]*\)"/\1/p' app/build.gradle.kts | head -n 1)
-          VERSION_CODE=$(sed -n 's/^[[:space:]]*versionCode = \([0-9][0-9]*\)/\1/p' app/build.gradle.kts | head -n 1)
-          test -n "$VERSION_NAME" && test -n "$VERSION_CODE" || { echo "无法从 app/build.gradle.kts 读取版本号"; exit 1; }
-          echo "name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
-          echo "code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
-
       - name: 下载最新正式版 APK
         id: release
         env:
@@ -85,6 +76,20 @@ jobs:
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "apk_name=$APK_NAME" >> "$GITHUB_OUTPUT"
 
+          # 版本信息直接取自下载的 APK，避免与当前源码版本号不一致（如源码已升到下一版本但 Release 还是旧版）
+          AAPT2=$(command -v aapt2 || true)
+          if [ -z "$AAPT2" ]; then
+            AAPT2=$(find "${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}/build-tools" -maxdepth 2 -name aapt2 -type f 2>/dev/null | sort -V | tail -n 1 || true)
+          fi
+          test -n "$AAPT2" && test -x "$AAPT2" || { echo "未找到 aapt2，无法从 APK 读取版本号"; exit 1; }
+          BADGING=$("$AAPT2" dump badging "$APK_PATH")
+          VERSION_CODE=$(printf '%s\n' "$BADGING" | sed -n "s/^package:.*versionCode='\([0-9][0-9]*\)'.*/\1/p" | head -n 1)
+          VERSION_NAME=$(printf '%s\n' "$BADGING" | sed -n "s/^package:.*versionName='\([^']*\)'.*/\1/p" | head -n 1)
+          test -n "$VERSION_CODE" && test -n "$VERSION_NAME" || { echo "无法从 APK 读取版本号"; exit 1; }
+          echo "==> APK 版本：$VERSION_NAME ($VERSION_CODE)"
+          echo "name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+
           # 更新说明：优先手动输入，否则复用该最新正式版 Release 的正文
           NOTES="$INPUT_UPDATE_LOG"
           if [ -z "$NOTES" ]; then
@@ -100,8 +105,8 @@ jobs:
           APPSHARE_APP_ID: ${{ secrets.APPSHARE_APP_ID }}
           APPSHARE_APP_KEY: ${{ secrets.APPSHARE_APP_KEY }}
           APPSHARE_APK: ${{ steps.release.outputs.apk }}
-          APPSHARE_VERSION_CODE: ${{ steps.version.outputs.code }}
-          APPSHARE_VERSION_NAME: ${{ steps.version.outputs.name }}
+          APPSHARE_VERSION_CODE: ${{ steps.release.outputs.code }}
+          APPSHARE_VERSION_NAME: ${{ steps.release.outputs.name }}
           APPSHARE_UPDATE_LOG: ${{ steps.release.outputs.notes }}
           APPSHARE_LINK: ${{ inputs.link }}
           APPSHARE_PASSWORD: ${{ inputs.password }}

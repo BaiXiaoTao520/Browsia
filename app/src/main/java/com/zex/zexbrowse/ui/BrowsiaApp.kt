@@ -78,10 +78,12 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -4080,6 +4082,18 @@ private fun RiskySiteDialog(
     )
 }
 
+// COUI SearchBar 文档：搜索结果面板以 response 0.35 弹簧淡入、response 0.1 弹簧淡出（无回弹）
+private val CouiSearchResultsEnter = spring<Float>(
+    dampingRatio = Spring.DampingRatioNoBouncy,
+    stiffness = (2f * kotlin.math.PI.toFloat() / 0.35f).let { it * it },
+    visibilityThreshold = 0.001f
+)
+private val CouiSearchResultsExit = spring<Float>(
+    dampingRatio = Spring.DampingRatioNoBouncy,
+    stiffness = (2f * kotlin.math.PI.toFloat() / 0.1f).let { it * it },
+    visibilityThreshold = 0.001f
+)
+
 /**
  * COUI 首页搜索框：官方 SearchBar + InputField 玻璃胶囊。
  *
@@ -4104,20 +4118,24 @@ private fun CouiHomeSearchField(
     LaunchedEffect(focused) { onFocusChange(focused) }
 
     val keyword = value.trim()
-    var suggestions by remember(keyword) { mutableStateOf<List<String>>(emptyList()) }
+    // 不按 keyword 重置 suggestions：退出淡出期间仍渲染上一轮快照，避免建议行在动画开始前瞬间消失
+    var suggestions by remember { mutableStateOf<List<String>>(emptyList()) }
+    var suggestionsKeyword by remember { mutableStateOf("") }
     // 防抖拉取联想词：与 MD3 首页保持相同节奏，避免逐字刷接口
     LaunchedEffect(keyword) {
         if (keyword.isEmpty()) return@LaunchedEffect
         kotlinx.coroutines.delay(250)
-        suggestions = SearchSuggestions.fetch(keyword)
+        val fetched = SearchSuggestions.fetch(keyword)
+        suggestions = fetched
+        suggestionsKeyword = keyword
     }
 
     val matchedHistory = remember(searchHistory, keyword) {
         if (keyword.isEmpty()) searchHistory.take(8)
         else searchHistory.filter { it.contains(keyword, ignoreCase = true) }.take(8)
     }
-    val showSuggestions = keyword.isNotEmpty() && suggestions.isNotEmpty()
-    val showHistory = !showSuggestions && matchedHistory.isNotEmpty()
+    val suggestionsCurrent = keyword.isNotEmpty() && suggestionsKeyword == keyword && suggestions.isNotEmpty()
+    val showSuggestions = suggestionsCurrent
     val expanded = focused
     val onExpandedChange: (Boolean) -> Unit = { requestedExpanded ->
         if (!requestedExpanded) focusManager.clearFocus()
@@ -4144,33 +4162,46 @@ private fun CouiHomeSearchField(
         insideMargin = DpSize(0.dp, 6.dp),
         modifier = modifier
     ) {
-        when {
-            showSuggestions -> {
-                Column(Modifier.fillMaxWidth()) {
-                    suggestions.forEach { suggestion ->
-                        CouiBasicComponent(
-                            title = suggestion,
-                            onClick = {
+        // 搜索建议：按 COUI 官方示例放进 Card，使用 BasicComponent 行
+        AnimatedVisibility(
+            visible = showSuggestions,
+            enter = fadeIn(CouiSearchResultsEnter),
+            exit = fadeOut(CouiSearchResultsExit)
+        ) {
+            CouiCard(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
+            ) {
+                suggestions.forEach { suggestion ->
+                    CouiBasicComponent(
+                        title = suggestion,
+                        onClick = {
+                            // 退场快照只做淡出展示，不响应点击，避免提交旧关键词的建议
+                            if (suggestionsCurrent) {
                                 onValueChange(suggestion)
                                 onSubmit(suggestion)
                             }
-                        )
-                    }
+                        }
+                    )
                 }
             }
-            showHistory -> {
-                CouiSearchHistory(
-                    title = stringResource(R.string.search_history_title),
-                    items = matchedHistory,
-                    onItemClick = { item ->
-                        onValueChange(item)
-                        onSubmit(item)
-                    },
-                    onClear = onClearHistory,
-                    maxLinesFolded = 2,
-                    clearContentDescription = stringResource(R.string.search_history_clear)
-                )
-            }
+        }
+        // 搜索历史：保持挂载以保留 SearchHistory 自带的清空淡出动画；无历史时不绘制任何内容
+        AnimatedVisibility(
+            visible = !showSuggestions,
+            enter = fadeIn(CouiSearchResultsEnter),
+            exit = fadeOut(CouiSearchResultsExit)
+        ) {
+            CouiSearchHistory(
+                title = stringResource(R.string.search_history_title),
+                items = matchedHistory,
+                onItemClick = { item ->
+                    onValueChange(item)
+                    onSubmit(item)
+                },
+                onClear = onClearHistory,
+                maxLinesFolded = 2,
+                clearContentDescription = stringResource(R.string.search_history_clear)
+            )
         }
     }
 }
