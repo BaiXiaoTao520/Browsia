@@ -11,7 +11,7 @@ plugins {
 
 // GeckoView 内核版本：单一来源。依赖坐标与 BuildConfig 都从这里取值，
 // 避免升级内核时漏改某一处、导致 UA 声称的版本与实际内核不一致。
-val geckoViewVersion = "160.0.20261116130455"
+val geckoViewVersion = "162.0.20261218144139"
 // 仅保留主版本号（如 "160.0"），供 UA 生成使用
 val geckoViewMajorVersion = geckoViewVersion.split('.').take(2).joinToString(".")
 
@@ -167,23 +167,23 @@ configurations.configureEach {
             "org.jetbrains.kotlin:kotlin-stdlib-common:2.4.10",
             "org.jetbrains.kotlin:kotlin-stdlib-jdk7:2.4.10",
             "org.jetbrains.kotlin:kotlin-stdlib-jdk8:2.4.10",
-            "org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2",
-            "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.10.2",
-            "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2"
+            "org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0",
+            "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.11.0",
+            "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0"
         )
     }
 }
 
 dependencies {
-    implementation(platform("androidx.compose:compose-bom:2026.11.01"))
-    // core 1.17.0：提供 NotificationCompat.ProgressStyle 与 setRequestPromotedOngoing，
+    implementation(platform("androidx.compose:compose-bom:2026.12.00"))
+    // core-ktx 1.20.0：提供 NotificationCompat.ProgressStyle 与 setRequestPromotedOngoing，
     // 下载通知才能升级为 Android 16+ 的实时活动（Live Update）。
-    implementation("androidx.core:core-ktx:1.17.0")
-    implementation("androidx.documentfile:documentfile:1.0.1")
+    implementation("androidx.core:core-ktx:1.20.0")
+    implementation("androidx.documentfile:documentfile:1.1.0")
     implementation("androidx.activity:activity-compose:1.13.1")
-    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
-    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.11.1")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.1")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
     implementation("androidx.compose.ui:ui")
     // material3 固定 1.5.0：1.4.x 稳定版没有 ContainedLoadingIndicator（带容器背景的形变加载指示器），
     // 它在 1.5.0-beta02 才加入。该版本属于 beta，但 API 已定稿，且项目原本就已在用 1.5.0-beta01。
@@ -193,20 +193,20 @@ dependencies {
     implementation("io.github.suqi8.coui.kmp:coui-preference-android:2.3.0")
     implementation("io.github.suqi8.coui.kmp:coui-blur-android:2.3.0")
     implementation("io.github.suqi8.coui.kmp:coui-icons-android:2.3.0")
-    implementation("androidx.datastore:datastore-preferences:1.1.2")
-    implementation("androidx.room:room-runtime:2.7.0")
-    implementation("androidx.room:room-ktx:2.7.0")
-    ksp("androidx.room:room-compiler:2.7.0")
-    implementation("androidx.work:work-runtime-ktx:2.10.0")
+    implementation("androidx.datastore:datastore-preferences:1.3.0")
+    implementation("androidx.room:room-runtime:2.8.5")
+    implementation("androidx.room:room-ktx:2.8.5")
+    ksp("androidx.room:room-compiler:2.8.5")
+    implementation("androidx.work:work-runtime-ktx:2.12.0")
     implementation("io.coil-kt:coil-compose:2.7.0")
-    implementation(platform("org.jetbrains.kotlinx:kotlinx-coroutines-bom:1.10.2"))
+    implementation(platform("org.jetbrains.kotlinx:kotlinx-coroutines-bom:1.11.0"))
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     // Use the APK Set matcher without pulling in bundletool's command line dependencies.
     implementation(files(stripBundletoolJar))
     // Bundletool passes Guava predicates to Java streams, which requires the JRE variant.
-    implementation("com.google.guava:guava:33.5.0-jre") {
+    implementation("com.google.guava:guava:33.8.0-jre") {
         attributes {
             attribute(
                 TargetJvmEnvironment.TARGET_JVM_ENVIRONMENT_ATTRIBUTE,
@@ -216,7 +216,7 @@ dependencies {
     }
     implementation("com.google.protobuf:protobuf-java:3.25.8")
     testImplementation("junit:junit:4.13.2")
-    // GeckoView 内核：升级到 160（2026-11），此前为 158（2026-10）。
+    // GeckoView 内核：升级到 162（2026-12），此前为 160（2026-11）。
     // 浏览器内核直接渲染不可信网页，累积的沙箱逃逸、UAF、同源绕过等漏洞必须及时跟上。
     implementation("org.mozilla.geckoview:geckoview:$geckoViewVersion") {
         // Resolve a single Guava variant for both GeckoView and bundletool.
