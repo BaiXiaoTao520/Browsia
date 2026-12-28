@@ -8,7 +8,6 @@ package com.zex.zexbrowse.ui
 
 import android.graphics.Paint
 import android.graphics.RuntimeShader
-import android.os.Build
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
@@ -196,7 +195,7 @@ private fun colorsForCycleIndex(preset: HyperOs3BgPreset, index: Int): FloatArra
  *
  * 使用官方 OS3 背景预设配色（非动态主题色）与 AGSL 着色器；
  * 支持颜色过渡动画、动态光斑与 Full Screen Background 范围。
- * Android 13+ 使用 RuntimeShader，低版本回退为同配色径向渐变。
+ * 使用 RuntimeShader 渲染，创建失败时回退为同配色径向渐变。
  */
 @Composable
 internal fun HomeShaderBackground(
@@ -238,74 +237,72 @@ internal fun HomeShaderBackground(
         }
     }
 
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        val shader = remember {
-            runCatching { RuntimeShader(OS3_BG_SHADER) }.getOrNull()?.also { shader ->
-                shader.setFloatUniform("uTranslateY", 0f)
-                shader.setFloatUniform("uNoiseScale", 1.5f)
-                shader.setFloatUniform("uPointRadiusMulti", 1f)
-                shader.setFloatUniform("uAlphaMulti", 1f)
-            }
-        }
-        val paint = remember { Paint().apply { isAntiAlias = false } }
-        val pointsAnim = remember { FloatArray(8) }
-        val colorsBuffer = remember { FloatArray(16) }
-        if (shader != null) {
-            Canvas(modifier.fillMaxSize()) {
-                val w = size.width.coerceAtLeast(1f)
-                val h = size.height.coerceAtLeast(1f)
-                drawRect(baseColor)
-
-                // Full Screen Background：效果覆盖 80% 页面高度
-                val drawHeight = h * 0.8f
-                val heightRatio = drawHeight / h
-                val bound = if (w <= h) {
-                    floatArrayOf(0f, 1f - heightRatio, 1f, heightRatio)
-                } else {
-                    val aspectRatio = w / h
-                    val contentCenterY = 1f - heightRatio / 2f
-                    floatArrayOf(0f, contentCenterY - aspectRatio / 2f, 1f, aspectRatio)
-                }
-
-                val time = animTime
-                shader.setFloatUniform("uResolution", w, h)
-                shader.setFloatUniform("uBound", bound)
-                shader.setFloatUniform("uAnimTime", time)
-                shader.setFloatUniform("uPoints", preset.points)
-                shader.setFloatUniform("uLightOffset", preset.lightOffset)
-                shader.setFloatUniform("uSaturateOffset", preset.saturateOffset)
-
-                val offset = preset.pointOffset
-                for (i in 0 until 4) {
-                    val srcX = preset.points[i * 3]
-                    val srcY = preset.points[i * 3 + 1]
-                    val animX = srcX + fsin(time + srcY) * offset
-                    val animY = srcY + fcos(time + animX) * offset
-                    pointsAnim[i * 2] = animX
-                    pointsAnim[i * 2 + 1] = animY
-                }
-                shader.setFloatUniform("uPointsAnim", pointsAnim)
-
-                val stage = colorStage.value
-                val base = stage.toInt()
-                val fraction = stage - base
-                val start = colorsForCycleIndex(preset, base)
-                val end = colorsForCycleIndex(preset, base + 1)
-                for (i in 0 until 16) {
-                    colorsBuffer[i] = start[i] + (end[i] - start[i]) * fraction
-                }
-                shader.setFloatUniform("uColors", colorsBuffer)
-
-                paint.shader = shader
-                drawIntoCanvas { canvas ->
-                    canvas.nativeCanvas.drawRect(0f, 0f, w, h, paint)
-                }
-            }
-            return
+    val shader = remember {
+        runCatching { RuntimeShader(OS3_BG_SHADER) }.getOrNull()?.also { shader ->
+            shader.setFloatUniform("uTranslateY", 0f)
+            shader.setFloatUniform("uNoiseScale", 1.5f)
+            shader.setFloatUniform("uPointRadiusMulti", 1f)
+            shader.setFloatUniform("uAlphaMulti", 1f)
         }
     }
+    val paint = remember { Paint().apply { isAntiAlias = false } }
+    val pointsAnim = remember { FloatArray(8) }
+    val colorsBuffer = remember { FloatArray(16) }
+    if (shader != null) {
+        Canvas(modifier.fillMaxSize()) {
+            val w = size.width.coerceAtLeast(1f)
+            val h = size.height.coerceAtLeast(1f)
+            drawRect(baseColor)
 
-    // Android 12 及以下回退：使用同一套 OS3 预设配色绘制动态光斑
+            // Full Screen Background：效果覆盖 80% 页面高度
+            val drawHeight = h * 0.8f
+            val heightRatio = drawHeight / h
+            val bound = if (w <= h) {
+                floatArrayOf(0f, 1f - heightRatio, 1f, heightRatio)
+            } else {
+                val aspectRatio = w / h
+                val contentCenterY = 1f - heightRatio / 2f
+                floatArrayOf(0f, contentCenterY - aspectRatio / 2f, 1f, aspectRatio)
+            }
+
+            val time = animTime
+            shader.setFloatUniform("uResolution", w, h)
+            shader.setFloatUniform("uBound", bound)
+            shader.setFloatUniform("uAnimTime", time)
+            shader.setFloatUniform("uPoints", preset.points)
+            shader.setFloatUniform("uLightOffset", preset.lightOffset)
+            shader.setFloatUniform("uSaturateOffset", preset.saturateOffset)
+
+            val offset = preset.pointOffset
+            for (i in 0 until 4) {
+                val srcX = preset.points[i * 3]
+                val srcY = preset.points[i * 3 + 1]
+                val animX = srcX + fsin(time + srcY) * offset
+                val animY = srcY + fcos(time + animX) * offset
+                pointsAnim[i * 2] = animX
+                pointsAnim[i * 2 + 1] = animY
+            }
+            shader.setFloatUniform("uPointsAnim", pointsAnim)
+
+            val stage = colorStage.value
+            val base = stage.toInt()
+            val fraction = stage - base
+            val start = colorsForCycleIndex(preset, base)
+            val end = colorsForCycleIndex(preset, base + 1)
+            for (i in 0 until 16) {
+                colorsBuffer[i] = start[i] + (end[i] - start[i]) * fraction
+            }
+            shader.setFloatUniform("uColors", colorsBuffer)
+
+            paint.shader = shader
+            drawIntoCanvas { canvas ->
+                canvas.nativeCanvas.drawRect(0f, 0f, w, h, paint)
+            }
+        }
+        return
+    }
+
+    // RuntimeShader 创建失败时的回退：使用同一套 OS3 预设配色绘制动态光斑
     Canvas(modifier.fillMaxSize()) {
         val w = size.width
         val h = size.height

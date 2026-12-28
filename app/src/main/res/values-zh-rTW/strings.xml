@@ -443,7 +443,7 @@
     <string name="s381">網址欺騙、網域仿冒、punycode、可疑後綴、IP 直連、異常網域結構，以及憑證失效與混合內容。全部在本機完成，不傳送任何要求。</string>
     <string name="s382">已選擇</string>
     <string name="s383">這些權限會即時作用於網頁要求：永遠允許/拒絕直接放行或封鎖，每次詢問則先徵求你的意見。</string>
-    <string name="s384">網頁要求使用麥克風（如語音搜尋、語音輸入）時：永遠允許/拒絕直接放行或封鎖；每次詢問則先彈出視窗並將你的選擇依網站記住。選擇「永遠拒絕」會同時撤銷系統的錄音授權（Android 13 以上，系統在適當時機執行，屆時應用程式可能重新啟動）。</string>
+    <string name="s384">網頁要求使用麥克風（如語音搜尋、語音輸入）時：永遠允許/拒絕直接放行或封鎖；每次詢問則先彈出視窗並將你的選擇依網站記住。選擇「永遠拒絕」會同時撤銷系統的錄音授權（系統在適當時機執行，屆時應用程式可能重新啟動）。</string>
     <string name="s385">系統錄音權限</string>
     <string name="s386">已允許</string>
     <string name="s387">未允許</string>
@@ -542,7 +542,7 @@
     <string name="media_channel">媒體播放</string>
     <string name="color_theme_section">顏色主題</string>
     <string name="color_theme_section_desc">變更應用程式的整體顏色主題</string>
-    <string name="color_theme_dynamic">動態顏色（Android 12+）</string>
+    <string name="color_theme_dynamic">動態顏色</string>
     <string name="color_theme_olive">釉燼</string>
     <string name="color_theme_velvet">絨玫</string>
     <string name="color_theme_mist">霧瀾</string>

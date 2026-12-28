@@ -334,7 +334,7 @@ class BrowserDownloadWorker(appContext: Context, params: WorkerParameters) : Cor
             .setProgress(100, progress, indeterminate)
         applyLiveUpdate(builder, progress, indeterminate)
         val notification = builder.build()
-        // minSdk 29 起始终支持前台服务类型，不再需要旧版本分支
+        // minSdk 34 起始终支持前台服务类型，不再需要旧版本分支
         return ForegroundInfo(foregroundNotificationId(id), notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
     }
 

@@ -39,7 +39,7 @@ class MediaPlaybackService : Service() {
             .setOnlyAlertOnce(true)
             .setContentIntent(openAppPendingIntent())
             .build()
-        // minSdk 29 起始终支持前台服务类型，不再需要旧版本分支
+        // minSdk 34 起始终支持前台服务类型，不再需要旧版本分支
         startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
         return START_NOT_STICKY
     }

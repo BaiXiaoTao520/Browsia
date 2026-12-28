@@ -62,6 +62,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // 兜底拦截：minSdk 已提升到 Android 14（API 34），正常安装会被系统拒绝；
+        // 若被强制安装到更低版本，在读取崩溃标记之前就提示并退出，避免旧启动崩溃页先弹出
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            showUnsupportedDialog("Android ${android.os.Build.VERSION.RELEASE}")
+            return
+        }
         // 最早安装崩溃捕获（Application.onCreate 通常已装，这里幂等再装一次，确保万无一失）
         CrashReporter.install(this)
         // 上次启动如果在「启动阶段」就崩了（标记没有被成功启动清除），
