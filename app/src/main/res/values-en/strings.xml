@@ -443,7 +443,7 @@
     <string name="s381">URL deception, domain impersonation, punycode, suspicious suffixes, raw IP addresses, abnormal domain structures, plus invalid certificates and mixed content. Everything runs locally; no requests are sent.</string>
     <string name="s382">Selected</string>
     <string name="s383">These permissions apply to web requests in real time: always allow or deny takes effect immediately; ask each time prompts you first.</string>
-    <string name="s384">When a site wants the microphone (e.g. voice search or input): always allow or deny takes effect immediately; ask each time shows a prompt and remembers your choice per site. Choosing Always deny also revokes the system recording permission (Android 13+, performed by the system at a suitable time; the app may restart then).</string>
+    <string name="s384">When a site wants the microphone (e.g. voice search or input): always allow or deny takes effect immediately; ask each time shows a prompt and remembers your choice per site. Choosing Always deny also revokes the system recording permission (performed by the system at a suitable time; the app may restart then).</string>
     <string name="s385">System recording permission</string>
     <string name="s386">Granted</string>
     <string name="s387">Not granted</string>
@@ -542,7 +542,7 @@
     <string name="media_channel">Media playback</string>
     <string name="color_theme_section">Color theme</string>
     <string name="color_theme_section_desc">Change the app’s overall color theme</string>
-    <string name="color_theme_dynamic">Dynamic color (Android 12+)</string>
+    <string name="color_theme_dynamic">Dynamic color</string>
     <string name="color_theme_olive">Ember Glaze</string>
     <string name="color_theme_velvet">Velvet Rose</string>
     <string name="color_theme_mist">Mist</string>

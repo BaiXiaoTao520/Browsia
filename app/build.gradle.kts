@@ -55,7 +55,7 @@ android {
 
     defaultConfig {
         applicationId = "com.zex.zexbrowse"
-        minSdk = 30
+        minSdk = 34
         targetSdk = 37
         versionCode = 148
         versionName = "27.0.0.beta"

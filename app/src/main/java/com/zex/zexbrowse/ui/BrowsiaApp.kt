@@ -1059,7 +1059,7 @@ private fun isAppDefaultBrowser(context: Context): Boolean {
  * 而该值仅在 startActivityForResult 启动时才非空；用 startActivity 会被系统直接忽略。
  */
 private fun defaultBrowserRoleIntent(context: Context): Intent? {
-    // minSdk 29 起 RoleManager 一定存在，不再需要版本分支
+    // minSdk 34 起 RoleManager 一定存在，不再需要版本分支
     return runCatching {
         val roleManager = context.getSystemService(android.app.role.RoleManager::class.java)
         if (roleManager == null || !roleManager.isRoleAvailable(android.app.role.RoleManager.ROLE_BROWSER)) return null
@@ -3913,7 +3913,8 @@ private fun AppRecommendationEntry(vibrant: Boolean, onClick: () -> Unit) {
         }
         return
     }
-    val shape = MaterialTheme.shapes.extraLarge
+    // MD3 紧凑入口：缩小卡片高度与图标，避免在首页占用过多空间
+    val shape = MaterialTheme.shapes.large
     val cardBrush = expressiveCardBrush()
     Card(
         onClick = onClick,
@@ -3922,24 +3923,37 @@ private fun AppRecommendationEntry(vibrant: Boolean, onClick: () -> Unit) {
         colors = CardDefaults.cardColors(containerColor = Color.Transparent)
     ) {
         Row(
-            Modifier.fillMaxWidth().background(cardBrush).padding(horizontal = 18.dp, vertical = 16.dp),
+            Modifier.fillMaxWidth().background(cardBrush).padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // 图标小方块背景
             val (entryBg, entryFg) = cardIconColors(vibrant, 0)
             Surface(
-                modifier = Modifier.size(44.dp),
+                modifier = Modifier.size(32.dp),
                 color = entryBg,
-                shape = MaterialTheme.shapes.medium
+                shape = MaterialTheme.shapes.small
             ) {
-                Box(contentAlignment = Alignment.Center) { AppIcon(Icons.Rounded.Apps, null, tint = entryFg) }
+                Box(contentAlignment = Alignment.Center) {
+                    AppIcon(Icons.Rounded.Apps, null, tint = entryFg, modifier = Modifier.size(18.dp))
+                }
             }
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.s062), style = MaterialTheme.typography.titleMedium)
-                Text(stringResource(R.string.s081), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.s062), style = MaterialTheme.typography.titleSmall)
+                Text(
+                    stringResource(R.string.s081),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
-            AppIcon(Icons.Default.ArrowForward, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.width(8.dp))
+            AppIcon(
+                Icons.Default.ArrowForward,
+                null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp)
+            )
         }
     }
 }
@@ -5794,7 +5808,7 @@ private fun BrowserScreen(
                 selectedFileName = fileName
                 viewModel.enqueueDownload(downloadUrl!!, selectedFileName, "")
                 Toast.makeText(context, context.getString(R.string.toast_download_started), Toast.LENGTH_SHORT).show()
-                if (Build.VERSION.SDK_INT >= 33) notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                 downloadUrl = null
             },
             onDismiss = { downloadUrl = null }
@@ -7609,7 +7623,7 @@ private fun CheckRow(title: String, checked: Boolean, changed: (Boolean) -> Unit
 /**
  * 根据「颜色主题」设置解析出实际使用的配色。
  *
- * - dynamic：走系统动态取色（Android 12+）；旧系统或无动态取色时退回默认配色
+ * - dynamic：走系统动态取色；无动态取色时退回默认配色
  * - 预设：用种子色推导明暗两套完整色调
  * - vibrant（缤纷色彩）：**不改变全局配色**，白底黑字照旧。
  *   它的效果只作用于首页顶部动态渐变与卡片图标，见 isVibrantTheme 的使用处。
@@ -7623,19 +7637,11 @@ private fun resolveColorScheme(settings: BrowserSettings, dark: Boolean, context
         val theme = ColorTheme.entries.firstOrNull { it.name.equals(settings.colorTheme, ignoreCase = true) }
             ?: ColorTheme.DYNAMIC
         if (theme == ColorTheme.DYNAMIC) {
-            if (android.os.Build.VERSION.SDK_INT >= 31) {
-                if (dark) androidx.compose.material3.dynamicDarkColorScheme(context) else androidx.compose.material3.dynamicLightColorScheme(context)
-            } else {
-                if (dark) androidx.compose.material3.darkColorScheme() else androidx.compose.material3.lightColorScheme()
-            }
+            if (dark) androidx.compose.material3.dynamicDarkColorScheme(context) else androidx.compose.material3.dynamicLightColorScheme(context)
         } else if (theme == ColorTheme.VIBRANT) {
             // 缤纷色彩只影响首页渐变与卡片图标，不参与全局配色：
             // 这里用系统动态取色/默认配色，避免把整个应用染成蓝紫
-            if (android.os.Build.VERSION.SDK_INT >= 31) {
-                if (dark) androidx.compose.material3.dynamicDarkColorScheme(context) else androidx.compose.material3.dynamicLightColorScheme(context)
-            } else {
-                if (dark) androidx.compose.material3.darkColorScheme() else androidx.compose.material3.lightColorScheme()
-            }
+            if (dark) androidx.compose.material3.dynamicDarkColorScheme(context) else androidx.compose.material3.dynamicLightColorScheme(context)
         } else {
             val seed: Color
             val neutral: Color?
@@ -10494,10 +10500,10 @@ private fun hasRecordAudioPermission(context: Context): Boolean =
 
 /**
  * 撤销系统录音授权，使 Android 设置同步为「不允许」。
- * 仅 Android 13 及以上支持；系统会在合适时机异步执行撤销，届时应用进程会被结束。
+ * 系统会在合适时机异步执行撤销，届时应用进程会被结束。
  */
 private fun revokeRecordAudioPermission(context: Context) {
-    if (Build.VERSION.SDK_INT >= 33 && hasRecordAudioPermission(context)) {
+    if (hasRecordAudioPermission(context)) {
         runCatching { context.revokeSelfPermissionOnKill(Manifest.permission.RECORD_AUDIO) }
     }
 }
@@ -10506,7 +10512,7 @@ private fun revokeRecordAudioPermission(context: Context) {
  * 麦克风权限设置页。
  *
  * 三档策略直接作用于网页请求；同时把授权状态同步到系统：选「始终允许」时申请一次系统录音权限，
- * 选「始终拒绝」时撤销已授予的系统录音权限（Android 13 及以上）。
+ * 选「始终拒绝」时撤销已授予的系统录音权限。
  */
 @Composable
 private fun MicPermissionScreen(

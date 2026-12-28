@@ -11,7 +11,7 @@
 
 Browsia is an open-source Android browser built with **GeckoView (Firefox engine)**, Kotlin, and Jetpack Compose Material 3.
 
-- Supports Android 11 (API 30) and above, with support for Android 17 (API 37)
+- Supports Android 14 (API 34) and above, with support for Android 17 (API 37)
 - License: [Mozilla Public License 2.0](LICENSE)
 
 ## Features

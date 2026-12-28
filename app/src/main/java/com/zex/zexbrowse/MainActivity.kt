@@ -77,6 +77,12 @@ class MainActivity : ComponentActivity() {
         // 转而显示可读的错误卡片（而不是直接退回桌面），同时把栈写入崩溃日志文件。
         try {
             enableEdgeToEdge()
+            // 兜底拦截：minSdk 已提升到 Android 14（API 34），正常安装会被系统拒绝；
+            // 若被强制安装到更低版本，这里直接提示并退出，避免进入不支持的运行环境
+            if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                showUnsupportedDialog("Android ${android.os.Build.VERSION.RELEASE}")
+                return
+            }
             // 不受支持的系统：直接拦截，弹出不可取消的提示，仅能点「退出应用」后退出
             UnsupportedSystem.detect()?.let {
                 showUnsupportedDialog(it)
