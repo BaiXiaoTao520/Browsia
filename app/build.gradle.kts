@@ -57,8 +57,8 @@ android {
         applicationId = "com.zex.zexbrowse"
         minSdk = 34
         targetSdk = 37
-        versionCode = 149
-        versionName = "27.0.0.beta.2"
+        versionCode = 150
+        versionName = "27.0.0"
         ndk { abiFilters += "arm64-v8a" }
 
         // GeckoView 内核主版本号（如 "160.0"），供 UA 生成与兜底使用
