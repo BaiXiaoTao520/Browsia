@@ -28,15 +28,23 @@ jobs:
         with:
           reviewdog_version: latest
 
+      - name: 配置 Java 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
       - name: 运行 ktlint
         run: |
           set -e
           KTLINT_VERSION=2.0.0
-          curl -fsSL -o "$RUNNER_TEMP/ktlint" \
-            "https://github.com/ktlint/ktlint/releases/download/${KTLINT_VERSION}/ktlint_linux-x86-64"
-          chmod +x "$RUNNER_TEMP/ktlint"
+          curl -fsSL -o "$RUNNER_TEMP/ktlint.zip" \
+            "https://github.com/ktlint/ktlint/releases/download/${KTLINT_VERSION}/ktlint-${KTLINT_VERSION}.zip"
+          unzip -q "$RUNNER_TEMP/ktlint.zip" -d "$RUNNER_TEMP/ktlint"
+          KTLINT="$RUNNER_TEMP/ktlint/ktlint-${KTLINT_VERSION}/bin/ktlint"
+          chmod +x "$KTLINT"
           # ktlint 发现历史问题时会返回非 0，不阻断工作流，由 reviewdog 只报告本次改动行
-          "$RUNNER_TEMP/ktlint" --relative \
+          "$KTLINT" --relative \
             --reporter=checkstyle,output=ktlint-report.xml \
             "**/*.kt" "**/*.kts" || true
           test -f ktlint-report.xml || { echo "未生成 ktlint 报告"; exit 1; }
