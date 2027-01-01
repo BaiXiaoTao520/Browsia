@@ -1,0 +1,15 @@
+root = true
+
+# ktlint：只启用低噪音且明确有价值的规则，避免与现有代码风格冲突
+[*.{kt,kts}]
+ktlint_standard = disabled
+ktlint_standard_no-unused-imports = enabled
+ktlint_standard_no-wildcard-imports = enabled
+ktlint_standard_no-trailing-spaces = enabled
+ktlint_standard_no-consecutive-blank-lines = enabled
+ktlint_standard_no-blank-line-before-rbrace = enabled
+ktlint_standard_no-empty-first-line-in-method-block = enabled
+ktlint_standard_final-newline = enabled
+ktlint_standard_no-blank-line-at-start-of-file = enabled
+ktlint_standard_no-empty-class-body = enabled
+ktlint_standard_no-multiple-spaces = enabled

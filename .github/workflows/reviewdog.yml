@@ -14,33 +14,13 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  android-lint:
-    name: Android Lint + reviewdog
+  ktlint:
+    name: ktlint + reviewdog
     runs-on: ubuntu-latest
-    env:
-      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
 
     steps:
       - name: 检出源码
         uses: actions/checkout@v5
-
-      - name: 配置 Java 17
-        uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: "17"
-          cache: gradle
-
-      - name: 安装项目所需 Android SDK 组件
-        run: |
-          set -e
-          SDKMANAGER="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
-          (yes | "$SDKMANAGER" --licenses >/dev/null 2>&1) || true
-          "$SDKMANAGER" --channel=3 "platforms;android-37.2" "build-tools;36.0.0"
-
-      - name: 运行 Android Lint 生成 SARIF
-        # Lint 发现历史问题时不阻断流程，由 reviewdog 只对本次改动行发评论
-        run: ./gradlew :app:lintDebug --console=plain || true
 
       - name: 安装 reviewdog
         if: github.event.pull_request.head.repo.full_name == github.repository
@@ -48,15 +28,27 @@ jobs:
         with:
           reviewdog_version: latest
 
-      - name: 发布 Lint 结果到 PR
+      - name: 运行 ktlint
+        run: |
+          set -e
+          KTLINT_VERSION=2.0.0
+          curl -fsSL -o "$RUNNER_TEMP/ktlint" \
+            "https://github.com/ktlint/ktlint/releases/download/${KTLINT_VERSION}/ktlint_linux-x86-64"
+          chmod +x "$RUNNER_TEMP/ktlint"
+          # ktlint 发现历史问题时会返回非 0，不阻断工作流，由 reviewdog 只报告本次改动行
+          "$RUNNER_TEMP/ktlint" --relative \
+            --reporter=checkstyle,output=ktlint-report.xml \
+            "**/*.kt" "**/*.kts" || true
+          test -f ktlint-report.xml || { echo "未生成 ktlint 报告"; exit 1; }
+
+      - name: 发布检查结果到 PR
         if: github.event.pull_request.head.repo.full_name == github.repository
         env:
           REVIEWDOG_GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          test -f app/build/reports/lint-results-debug.sarif || { echo "未生成 Lint SARIF 报告"; exit 1; }
-          reviewdog -f=sarif \
-            -name=android-lint \
+          reviewdog -f=checkstyle \
+            -name=ktlint \
             -reporter=github-pr-review \
             -filter-mode=added \
             -level=warning \
-            < app/build/reports/lint-results-debug.sarif
+            < ktlint-report.xml

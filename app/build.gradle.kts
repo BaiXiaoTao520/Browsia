@@ -124,11 +124,6 @@ android {
         // 仅保留应用实际使用的语言，去掉依赖库里的其他语言资源
         localeFilters += listOf("en", "zh", "zh-rCN", "zh-rTW")
     }
-    lint {
-        // 输出 SARIF 报告供 reviewdog 解析（见 .github/workflows/reviewdog.yml）
-        sarifReport = true
-        sarifOutput = layout.buildDirectory.file("reports/lint-results-debug.sarif").get().asFile
-    }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
 }
