@@ -9,7 +9,7 @@
 >
 > 源码公开意味着任何人都可以编译、篡改后重新打包分发。若你使用的版本提示付费解锁（例如要求输入卡密、购买激活码、付费才能开启功能），**一律属于未经授权的盗版篡改版**，并非本项目发布。请立即停止使用并卸载，改为从本仓库的 Releases 获取。
 
-Browsia 是一款基于 **GeckoView（Firefox 内核）**、Kotlin 与 Jetpack Compose 的开源 Android 浏览器，提供 **Material 3** 与 **COUI（ColorOS 17 风格）** 两套独立界面风格。
+Browsia 是一款基于 **GeckoView（Firefox 内核）**、Kotlin 与 Jetpack Compose 的开源 Android 浏览器，提供 **Material 3** 与 **COUI** 两套独立界面风格。
 
 - 支持 Android 14（API 34）及以上，已适配 Android 17（API 37）
 - 许可证：[Mozilla Public License 2.0](LICENSE)
@@ -25,7 +25,7 @@ Browsia 是一款基于 **GeckoView（Firefox 内核）**、Kotlin 与 Jetpack C
 
 **界面**
 
-- Material 3 与 COUI（ColorOS 17 风格）两套独立界面风格，可在应用内切换
+- Material 3 与 COUI 两套独立界面风格，可在应用内切换
 - 动态取色，跟随系统 / 浅色 / 深色三种模式
 - 内置 Dark Reader，可为网页启用强制深色模式
 - 8 套内置颜色主题 + 自定义取色器（色相/饱和度面板 + 明度滑条 + HEX 输入）
@@ -87,7 +87,7 @@ Browsia 是一款基于 **GeckoView（Firefox 内核）**、Kotlin 与 Jetpack C
 | [GeckoView](https://gitlab.com/oseifert/geckoview) / [Mozilla Firefox](https://github.com/mozilla/gecko-dev) | 网页渲染内核 | MPL 2.0 |
 | [Jetpack Compose](https://github.com/androidx/androidx) | 声明式 UI 框架 | Apache 2.0 |
 | [Material Design 3](https://github.com/material-components/material-components-android) | 界面设计规范与组件 | Apache 2.0 |
-| [COUI](https://github.com/suqi8/coui) | COUI（ColorOS 17 风格）界面组件库 | Apache 2.0 |
+| [COUI](https://github.com/suqi8/coui) | COUI 界面组件库 | Apache 2.0 |
 | [uBlock Origin](https://github.com/gorhill/uBlock) | 内置广告拦截扩展 | GPL-3.0 |
 | [Dark Reader](https://github.com/darkreader/darkreader) | 内置强制深色模式扩展 | MIT |
 | [OkHttp](https://github.com/square/okhttp) | 网络请求 | Apache 2.0 |
