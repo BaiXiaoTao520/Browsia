@@ -49,7 +49,7 @@ jobs:
             "**/*.kt" "**/*.kts" || true
           test -f ktlint-report.xml || { echo "未生成 ktlint 报告"; exit 1; }
 
-      - name: 发布检查结果到 PR
+      - name: 发布 ktlint 结果到 PR
         if: github.event.pull_request.head.repo.full_name == github.repository
         env:
           REVIEWDOG_GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -60,3 +60,39 @@ jobs:
             -filter-mode=added \
             -level=warning \
             < ktlint-report.xml
+
+  shellcheck:
+    name: shellcheck + reviewdog
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 检出源码
+        uses: actions/checkout@v5
+
+      - name: shellcheck 检查脚本
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        uses: reviewdog/action-shellcheck@v1
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          reporter: github-pr-review
+          filter_mode: added
+          level: warning
+          path: scripts
+          pattern: "*.sh"
+
+  actionlint:
+    name: actionlint + reviewdog
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 检出源码
+        uses: actions/checkout@v5
+
+      - name: actionlint 检查工作流
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        uses: reviewdog/action-actionlint@v1
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          reporter: github-pr-review
+          filter_mode: added
+          level: warning

@@ -221,6 +221,7 @@ import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material.icons.rounded.VolunteerActivism
 import androidx.compose.material3.AssistChip
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
@@ -11725,6 +11726,8 @@ private fun ErrorLogDetailSheet(
                     )
                 }
             }
+            // 三枚并排按钮在窄屏/大字体下容易截断文字：按可用宽度自动缩小字号
+            val detailButtonAutoSize = remember { TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 14.sp, stepSize = 1.sp) }
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -11733,19 +11736,19 @@ private fun ErrorLogDetailSheet(
                     AppOutlinedButton(
                         onClick = { shareText(detail.detailText) },
                         modifier = Modifier.weight(1f)
-                    ) { Text(stringResource(R.string.error_log_share_log), maxLines = 1) }
+                    ) { Text(stringResource(R.string.error_log_share_log), maxLines = 1, autoSize = detailButtonAutoSize) }
                     AppOutlinedButton(
                         onClick = { copyText("${detail.detailText}\n\n$diagnosticsSummary", R.string.error_log_copied_record) },
                         modifier = Modifier.weight(1f)
-                    ) { Text(stringResource(R.string.error_log_diag_record), maxLines = 1) }
+                    ) { Text(stringResource(R.string.error_log_diag_record), maxLines = 1, autoSize = detailButtonAutoSize) }
                 } else {
                     AppOutlinedButton(
                         onClick = { shareText(detail.detailText) },
                         modifier = Modifier.weight(1f)
-                    ) { Text(stringResource(R.string.error_log_share_diag), maxLines = 1) }
+                    ) { Text(stringResource(R.string.error_log_share_diag), maxLines = 1, autoSize = detailButtonAutoSize) }
                 }
                 AppButton(onClick = copyRecord, modifier = Modifier.weight(1f)) {
-                    Text(stringResource(R.string.error_log_copy), maxLines = 1)
+                    Text(stringResource(R.string.error_log_copy), maxLines = 1, autoSize = detailButtonAutoSize)
                 }
             }
         }

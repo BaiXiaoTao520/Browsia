@@ -245,10 +245,13 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
             _selectedId.collect { id ->
                 val session = _tabs.value.firstOrNull { it.id == id }?.session
                 if (session === previous) return@collect
-                previous?.let { runCatching { runtime.webExtensionController.setTabActive(it, false) } }
+                previous?.let { if (it.isOpen) runCatching { runtime.webExtensionController.setTabActive(it, false) } }
                 previous = session
                 if (session == null) return@collect
-                runCatching { runtime.webExtensionController.setTabActive(session, true) }
+                // 扩展创建的新标签在 GeckoView 打开前 isOpen 为 false，跳过通知
+                if (session.isOpen) {
+                    runCatching { runtime.webExtensionController.setTabActive(session, true) }
+                }
             }
         }
         // 内存压力：释放可重新捕获的后台标签预览图，保留会话及前进/后退历史。
@@ -317,12 +320,19 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
                 override fun onNewTab(
                     source: WebExtension,
                     createDetails: WebExtension.CreateTabDetails
-                ): GeckoResult<GeckoSession>? {
-                    // 必须返回新建的 GeckoSession，否则扩展的 tabs.create 会失败
-                    // （uBlock 后台会报 Cannot create new tab）；URL 由 GeckoView 自动加载
-                    val newSession = newTab()
+                ): GeckoResult<GeckoSession> {
+                    // GeckoView 强制要求返回「未打开」的 GeckoSession（见 GeckoView
+                    // WebExtensionController.newTab：isOpen() 时会抛 IllegalArgumentException）。
+                    // 不能调用 session.open()/loadUri()，GeckoView 会自行 open 并加载
+                    // createDetails.url；否则扩展报 Cannot create new tab 或页面停在 about:blank。
+                    val newSession = createNewSessionForUri(
+                        createDetails.url.orEmpty(),
+                        incognito = selected?.incognito == true
+                    )
+                    // 不要在这里同步关闭专属页：GeckoView 会在本回调返回后通过
+                    // GeckoResult 打开新会话，提前关闭父会话会让其取不到 runtime。
+                    // 界面收到 exitFlow 后先延时再切页，由 setNavStack 关闭专属页会话。
                     exitFlow.value = true
-                    closeExtensionPage(sessionFlow)
                     return GeckoResult.fromValue(newSession)
                 }
             })
@@ -337,11 +347,12 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
                     session: GeckoSession,
                     uri: String
                 ): GeckoResult<GeckoSession>? {
-                    // target=_blank / window.open：同样返回新会话，由 GeckoView 负责加载 uri
+                    // target=_blank / window.open：同样必须返回未打开的会话，
+                    // 由 GeckoView 负责 open 并加载 uri
                     if (sessionFlow.value !== session) return null
-                    val newSession = newTab()
+                    val newSession = createNewSessionForUri(uri, incognito = selected?.incognito == true)
+                    // 同上：不能提前关闭父会话，GeckoView 打开新会话后才能安全切页回收
                     exitFlow.value = true
-                    closeExtensionPage(sessionFlow)
                     return GeckoResult.fromValue(newSession)
                 }
             }
@@ -355,7 +366,13 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
         val session = sessionFlow.value
         sessionFlow.value = null
         session?.let { runCatching { it.close() } }
-        selected?.let { tab -> runCatching { runtime.webExtensionController.setTabActive(tab.session, true) } }
+        // 只对已打开的会话调用 setTabActive：新建标签的会话在 GeckoView 打开前
+        // 还没有 event dispatcher，提前调用会被忽略或抛异常
+        selected?.let { tab ->
+            if (tab.session.isOpen) {
+                runCatching { runtime.webExtensionController.setTabActive(tab.session, true) }
+            }
+        }
     }
 
     /** 专属页里有跳转链接被点击：界面据此退回浏览页 */
@@ -454,6 +471,13 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
     // GeckoView 视图挂载完会话后调用；此时 loadUri 才能可靠生效。
     fun onSessionAttached(id: String) {
         val wasAttached = sessionAttachments.put(id, true)
+        // 切换选中标签时若会话尚未打开会跳过通知；视图挂载时会话已由 GeckoView 打开，
+        // 此时补一次激活通知，保证扩展的 tabs.onActivated 能收到。
+        if (id == _selectedId.value) {
+            _tabs.value.firstOrNull { it.id == id }?.session?.takeIf { it.isOpen }?.let { session ->
+                runCatching { runtime.webExtensionController.setTabActive(session, true) }
+            }
+        }
         if (id !in pendingInitialLoads) return
         if (wasAttached == false) {
             // A rebuilt view can start a fresh attempt immediately.
