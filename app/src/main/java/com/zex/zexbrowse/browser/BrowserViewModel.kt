@@ -318,14 +318,12 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
                     source: WebExtension,
                     createDetails: WebExtension.CreateTabDetails
                 ): GeckoResult<GeckoSession>? {
-                    val target = createDetails.url?.takeIf { it.isNotBlank() } ?: return null
-                    mainHandler.post {
-                        val hadPage = sessionFlow.value != null
-                        if (hadPage) closeExtensionPage(sessionFlow)
-                        newTab(initialUrl = target)
-                        if (hadPage) exitFlow.value = true
-                    }
-                    return null
+                    // 必须返回新建的 GeckoSession，否则扩展的 tabs.create 会失败
+                    // （uBlock 后台会报 Cannot create new tab）；URL 由 GeckoView 自动加载
+                    val newSession = newTab()
+                    exitFlow.value = true
+                    closeExtensionPage(sessionFlow)
+                    return GeckoResult.fromValue(newSession)
                 }
             })
         }
@@ -339,13 +337,12 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
                     session: GeckoSession,
                     uri: String
                 ): GeckoResult<GeckoSession>? {
-                    mainHandler.post {
-                        if (sessionFlow.value !== session) return@post
-                        closeExtensionPage(sessionFlow)
-                        newTab(initialUrl = uri)
-                        exitFlow.value = true
-                    }
-                    return null
+                    // target=_blank / window.open：同样返回新会话，由 GeckoView 负责加载 uri
+                    if (sessionFlow.value !== session) return null
+                    val newSession = newTab()
+                    exitFlow.value = true
+                    closeExtensionPage(sessionFlow)
+                    return GeckoResult.fromValue(newSession)
                 }
             }
             session.open(runtime)

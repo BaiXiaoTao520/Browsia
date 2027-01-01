@@ -1186,7 +1186,11 @@ fun BrowsiaApp(incomingUrl: String? = null, incomingUrlSeq: Long = 0L, onIncomin
         }
         if (page == Page.ADBLOCK_SETTINGS && adBlockExitRequested) {
             delay(150)
-            if (pageVisit === currentVisit && browserViewModel.adBlockExit.value) goBack()
+            if (pageVisit === currentVisit && browserViewModel.adBlockExit.value) {
+                // 从广告拦截设置里点击外链：切到浏览器页显示新标签，而不是退回广告拦截页
+                navForward = true
+                setNavStack(navStack.dropLast(1) + Page.BROWSER)
+            }
         }
     }
     DisposableEffect(browserViewModel) {
