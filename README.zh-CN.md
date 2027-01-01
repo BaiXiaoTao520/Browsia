@@ -61,9 +61,7 @@ Browsia 是一款基于 **GeckoView（Firefox 内核）**、Kotlin 与 Jetpack C
 ./gradlew assembleRelease
 ```
 
-<!-- coderabbit-ai-generated:v1 -->
 
-<!-- coderabbit-ai-generated-section:v1:b2c9f0c9feb104602bb4afeeb0a86923902e39224fa5fe5f549578d99a7cb75a -->
 
 发布所需的签名与可选服务配置由维护者在构建环境中自行提供，不随仓库分发。
 
@@ -76,7 +74,6 @@ Browsia 是一款基于 **GeckoView（Firefox 内核）**、Kotlin 与 Jetpack C
 
 两项缺失时面板显示「未配置爱发电凭证」，不会发起请求。凭证在构建期写入 APK，可被反编译提取，请仅在需要展示赞助名单时配置，并定期在开发者后台轮换。
 
-<!-- /coderabbit-ai-generated:v1 -->
 
 ## 引用的开源项目
 

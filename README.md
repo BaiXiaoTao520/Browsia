@@ -61,9 +61,7 @@ The project is built with Gradle. Release artifacts are produced automatically b
 ./gradlew assembleRelease
 ```
 
-<!-- coderabbit-ai-generated:v1 -->
 
-<!-- coderabbit-ai-generated-section:v1:b2c9f0c9feb104602bb4afeeb0a86923902e39224fa5fe5f549578d99a7cb75a -->
 
 Signing and optional service configuration required for release builds are provided by the maintainer in the build environment and are not distributed with the repository.
 
@@ -76,7 +74,6 @@ The "Browsia Sponsors" panel on the About page calls the Afdian open API directl
 
 When either value is missing, the panel shows "Afdian credentials not configured" and makes no request. Credentials are embedded in the APK at build time and can be extracted by decompilation; configure them only when the sponsor list needs to be displayed, and rotate them regularly in the developer console.
 
-<!-- /coderabbit-ai-generated:v1 -->
 
 ## Open-Source Projects Used
 
