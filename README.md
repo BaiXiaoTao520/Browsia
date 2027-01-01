@@ -9,7 +9,7 @@
 >
 > Open-source code means anyone can compile, modify, and redistribute it. If the version you are using asks for a paid unlock (for example, requiring a card key, activation code, or payment to enable features), **it is an unauthorized pirated/modified build and is not released by this project**. Please stop using it and uninstall it immediately, and obtain the app from the Releases page of this repository instead.
 
-Browsia is an open-source Android browser built with **GeckoView (Firefox engine)**, Kotlin, and Jetpack Compose Material 3.
+Browsia is an open-source Android browser built with **GeckoView (Firefox engine)**, Kotlin, and Jetpack Compose, offering two independent interface styles: **Material 3** and **COUI (ColorOS 17 style)**.
 
 - Supports Android 14 (API 34) and above, with support for Android 17 (API 37)
 - License: [Mozilla Public License 2.0](LICENSE)
@@ -25,7 +25,9 @@ Browsia is an open-source Android browser built with **GeckoView (Firefox engine
 
 **Interface**
 
-- Material 3 dynamic color, with System / Light / Dark modes
+- Two independent interface styles: Material 3 and COUI (ColorOS 17 style), switchable in the app
+- Dynamic color, with System / Light / Dark modes
+- Built-in Dark Reader for forcing dark mode on web pages
 - 8 built-in color themes + a custom color picker (hue/saturation panel + lightness slider + HEX input)
 - Simplified Chinese, Traditional Chinese, and English interface languages, switchable inside the app
 
@@ -33,7 +35,7 @@ Browsia is an open-source Android browser built with **GeckoView (Firefox engine
 
 - URL safety scanning: phishing, impersonation, punycode, suspicious TLDs, direct IP connections, certificate anomalies, and mixed content, all determined locally
 - HTTPS-Only: prefer encrypted connections, applied to all tabs or private tabs only
-- Ad blocking: request-level blocking of ad/tracker domains and hiding common in-page ad slots, with a toggle and cumulative blocked count
+- Ad blocking: built-in uBlock Origin extension together with GeckoView tracking protection blocks ad and tracker requests, with a dedicated uBlock Origin dashboard for filter rules and a cumulative blocked count
 - Web permissions for clipboard, external app launching, and microphone can each be set to Ask / Allow / Deny
 
 **App Recommendations**
@@ -85,6 +87,9 @@ This project is built on the following open-source projects. Thanks to their aut
 | [GeckoView](https://gitlab.com/oseifert/geckoview) / [Mozilla Firefox](https://github.com/mozilla/gecko-dev) | Web rendering engine | MPL 2.0 |
 | [Jetpack Compose](https://github.com/androidx/androidx) | Declarative UI framework | Apache 2.0 |
 | [Material Design 3](https://github.com/material-components/material-components-android) | UI design guidelines and components | Apache 2.0 |
+| [COUI](https://github.com/suqi8/coui) | COUI (ColorOS 17 style) UI component library | Apache 2.0 |
+| [uBlock Origin](https://github.com/gorhill/uBlock) | Built-in ad blocking extension | GPL-3.0 |
+| [Dark Reader](https://github.com/darkreader/darkreader) | Built-in force dark mode extension | MIT |
 | [OkHttp](https://github.com/square/okhttp) | Network requests | Apache 2.0 |
 | [Coil](https://github.com/coil-kt/coil) | Image loading | Apache 2.0 |
 | [Room](https://github.com/androidx/androidx) | Local database | Apache 2.0 |
