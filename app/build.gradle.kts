@@ -57,8 +57,8 @@ android {
         applicationId = "com.zex.zexbrowse"
         minSdk = 34
         targetSdk = 37
-        versionCode = 150
-        versionName = "27.0.0"
+        versionCode = 151
+        versionName = "27.0.1.beta"
         ndk { abiFilters += "arm64-v8a" }
 
         // GeckoView 内核主版本号（如 "160.0"），供 UA 生成与兜底使用
@@ -168,10 +168,10 @@ val stripBundletoolJar = tasks.register("stripBundletoolJar") {
 configurations.configureEach {
     resolutionStrategy {
         force(
-            "org.jetbrains.kotlin:kotlin-stdlib:2.4.10",
-            "org.jetbrains.kotlin:kotlin-stdlib-common:2.4.10",
-            "org.jetbrains.kotlin:kotlin-stdlib-jdk7:2.4.10",
-            "org.jetbrains.kotlin:kotlin-stdlib-jdk8:2.4.10",
+            "org.jetbrains.kotlin:kotlin-stdlib:2.5.0",
+            "org.jetbrains.kotlin:kotlin-stdlib-common:2.5.0",
+            "org.jetbrains.kotlin:kotlin-stdlib-jdk7:2.5.0",
+            "org.jetbrains.kotlin:kotlin-stdlib-jdk8:2.5.0",
             "org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0",
             "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.11.0",
             "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0"
@@ -207,7 +207,7 @@ dependencies {
     implementation(platform("org.jetbrains.kotlinx:kotlinx-coroutines-bom:1.11.0"))
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android")
-    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("com.squareup.okhttp3:okhttp:5.5.1")
     // Use the APK Set matcher without pulling in bundletool's command line dependencies.
     implementation(files(stripBundletoolJar))
     // Bundletool passes Guava predicates to Java streams, which requires the JRE variant.

@@ -1,7 +1,7 @@
 (function () {
     "use strict";
 
-    /* malevic@0.20.3 - Sep 2, 2026 */
+    /* malevic@0.20.4 - Dec 14, 2026 */
     function m$1(tagOrComponent, props, ...children) {
         props = props || {};
         if (typeof tagOrComponent === "string") {
@@ -15,37 +15,40 @@
         throw new Error("Unsupported spec type");
     }
 
-    /* malevic@0.20.3 - Sep 2, 2026 */
+    /* malevic@0.20.4 - Dec 14, 2026 */
     function createPluginsStore() {
         const plugins = [];
+        const counts = new Map();
         return {
             add(plugin) {
-                plugins.push(plugin);
+                var _a;
+                const count =
+                    (_a = counts.get(plugin)) !== null && _a !== void 0
+                        ? _a
+                        : 0;
+                counts.set(plugin, count + 1);
+                if (count === 0) {
+                    plugins.push(plugin);
+                }
                 return this;
             },
             apply(props) {
-                let result;
-                let plugin;
-                const usedPlugins = new Set();
                 for (let i = plugins.length - 1; i >= 0; i--) {
-                    plugin = plugins[i];
-                    if (usedPlugins.has(plugin)) {
-                        continue;
-                    }
-                    result = plugin(props);
+                    const result = plugins[i](props);
                     if (result != null) {
                         return result;
                     }
-                    usedPlugins.add(plugin);
                 }
                 return null;
             },
             delete(plugin) {
-                for (let i = plugins.length - 1; i >= 0; i--) {
-                    if (plugins[i] === plugin) {
-                        plugins.splice(i, 1);
-                        break;
-                    }
+                const count = counts.get(plugin);
+                if (count > 1) {
+                    counts.set(plugin, count - 1);
+                } else {
+                    counts.delete(plugin);
+                    const index = plugins.indexOf(plugin);
+                    plugins.splice(index, 1);
                 }
                 return this;
             },
@@ -849,7 +852,9 @@
             this.insertNode(context);
         }
         detach(context) {
-            context.parent.removeChild(this.node);
+            if (context.parent.parentNode != null) {
+                context.parent.removeChild(this.node);
+            }
         }
         update(prev, context) {
             this.wrap();
@@ -2789,7 +2794,7 @@
     }
     Object.assign(ColorPicker, {focus: focusColorPicker});
 
-    /* malevic@0.20.3 - Sep 2, 2026 */
+    /* malevic@0.20.4 - Dec 14, 2026 */
 
     let currentContext = null;
     function getStringifyContext() {

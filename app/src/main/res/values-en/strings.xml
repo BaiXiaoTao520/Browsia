@@ -556,9 +556,13 @@
     <string name="ad_block_title">Ad blocking</string>
     <string name="ad_block_sub">Block ads and tracking scripts on web pages</string>
     <string name="ad_block_switch_title">Ad blocking</string>
-    <string name="ad_block_switch_sub">Blocks ads and tracker requests and hides common ad slots; when off, pages load as-is</string>
+    <string name="ad_block_switch_sub">Uses uBlock Origin to block ads and tracker requests and hide common ad slots; when off, pages load as-is</string>
     <string name="ad_block_on">On · blocking ads and trackers</string>
     <string name="ad_block_off">Off</string>
+    <string name="ad_block_settings_title">Ad blocking settings</string>
+    <string name="ad_block_settings_summary">Open the uBlock Origin dashboard to manage filter lists and advanced settings</string>
+    <string name="ad_block_settings_disabled">Enable ad blocking first</string>
+    <string name="ad_block_settings_no_page">uBlock Origin is not ready yet. Please try again later.</string>
     <string name="color_custom_title">Custom color</string>
     <string name="color_custom_style">Color style</string>
     <string name="color_custom_hex_label">Color value (#RRGGBB or #AARRGGBB)</string>
@@ -749,7 +753,7 @@
     <string name="dl_err_cannot_create_dir">Cannot create the update download folder</string>
     <string name="dl_err_cannot_save_update">Cannot finish saving the update file</string>
     <string name="dl_err_invalid_update">The update file is not a valid package for this app</string>
-    <string name="ad_block_how_it_works">When on, ad and tracker domains are blocked at the request level and common ad slots are hidden with page styles. When off, pages load as-is. Changes apply to every open tab immediately.</string>
+    <string name="ad_block_how_it_works">When on, the built-in uBlock Origin extension blocks ad and tracker requests and hides in-page ad slots, alongside GeckoView tracking protection. When off, pages load as-is. Changes apply to every open tab immediately.</string>
     <string name="ad_block_tip_title">Note</string>
     <string name="ad_block_tip">Blocking may rarely break parts of a site. Turn it off temporarily if something looks wrong.</string>
     <string name="ad_block_count_value">%1$s blocked</string>

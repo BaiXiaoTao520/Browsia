@@ -813,6 +813,7 @@
                     resolve(null);
                     return;
                 }
+                syncRecordPartCounts.clear();
                 for (const key in sync) {
                     if (!sync[key]) {
                         continue;
@@ -821,16 +822,17 @@
                     if (!metaKeysCount) {
                         continue;
                     }
+                    syncRecordPartCounts.set(key, metaKeysCount);
                     let string = "";
                     for (let i = 0; i < metaKeysCount; i++) {
-                        string += sync[`${key}_${i.toString(36)}`];
-                        delete sync[`${key}_${i.toString(36)}`];
+                        string += sync[getSplitKey(key, i)];
+                        delete sync[getSplitKey(key, i)];
                     }
                     try {
                         sync[key] = JSON.parse(string);
                     } catch (error) {
                         console.error(
-                            `sync[${key}]: Could not parse record from sync storage: ${string}`
+                            `sync[${key}]: Could not parse record from sync storage: ${string.slice(0, 1024)}`
                         );
                         resolve(null);
                         return;
@@ -852,38 +854,112 @@
                     resolve(defaults);
                     return;
                 }
-                resolve(local);
+                const splitKeys = Object.keys(defaults).filter(
+                    (key) => local[key] && local[key].__meta_split_count
+                );
+                if (splitKeys.length === 0) {
+                    resolve(local);
+                    return;
+                }
+                const partKeys = [];
+                for (const key of splitKeys) {
+                    for (let i = 0; i < local[key].__meta_split_count; i++) {
+                        partKeys.push(getSplitKey(key, i));
+                    }
+                }
+                chrome.storage.local.get(partKeys, (parts) => {
+                    if (chrome.runtime.lastError) {
+                        console.error(chrome.runtime.lastError.message);
+                        for (const key of splitKeys) {
+                            local[key] = defaults[key];
+                        }
+                        resolve(local);
+                        return;
+                    }
+                    const repaired = {};
+                    for (const key of splitKeys) {
+                        let string = "";
+                        for (
+                            let i = 0;
+                            i < local[key].__meta_split_count;
+                            i++
+                        ) {
+                            string += parts[getSplitKey(key, i)];
+                        }
+                        try {
+                            local[key] = JSON.parse(string);
+                        } catch (error) {
+                            console.error(
+                                `${key}: Could not recover split record from local storage`
+                            );
+                            local[key] = defaults[key];
+                        }
+                        repaired[key] = local[key];
+                    }
+                    chrome.storage.local.set(repaired, () => {
+                        if (chrome.runtime.lastError) {
+                            console.error(chrome.runtime.lastError.message);
+                        }
+                        chrome.storage.local.remove(partKeys, () => {
+                            if (chrome.runtime.lastError) {
+                                console.error(chrome.runtime.lastError.message);
+                            }
+                            resolve(local);
+                        });
+                    });
+                });
             });
         });
     }
+    function getSplitKey(key, index) {
+        return `${key}_${index.toString(36)}`;
+    }
+    function getSyncRecordSize(key, value) {
+        return (
+            key.length + new TextEncoder().encode(JSON.stringify(value)).length
+        );
+    }
+    const syncRecordPartCounts = new Map();
     function prepareSyncStorage(values) {
+        var _a;
+        const prepared = {...values};
+        const quota =
+            (_a = chrome.storage.sync.QUOTA_BYTES_PER_ITEM) !== null &&
+            _a !== void 0
+                ? _a
+                : 8192;
         for (const key in values) {
             const value = values[key];
-            const string = JSON.stringify(value);
-            const totalLength = string.length + key.length;
-            if (totalLength > chrome.storage.sync.QUOTA_BYTES_PER_ITEM) {
-                const maxLength =
-                    chrome.storage.sync.QUOTA_BYTES_PER_ITEM -
-                    key.length -
-                    1 -
-                    2;
-                const minimalKeysNeeded = Math.ceil(string.length / maxLength);
-                for (let i = 0; i < minimalKeysNeeded; i++) {
-                    values[`${key}_${i.toString(36)}`] = string.substring(
-                        i * maxLength,
-                        (i + 1) * maxLength
-                    );
+            if (getSyncRecordSize(key, value) > quota) {
+                const string = JSON.stringify(value);
+                let count = 0;
+                for (let start = 0; start < string.length; count++) {
+                    const partKey = getSplitKey(key, count);
+                    let end = Math.min(string.length, start + quota);
+                    let excess;
+                    while (
+                        (excess =
+                            getSyncRecordSize(
+                                partKey,
+                                string.substring(start, end)
+                            ) - quota) > 0
+                    ) {
+                        end -= Math.min(excess, Math.ceil((end - start) / 2));
+                    }
+                    prepared[partKey] = string.substring(start, end);
+                    start = end;
                 }
-                values[key] = {
-                    __meta_split_count: minimalKeysNeeded
+                prepared[key] = {
+                    __meta_split_count: count
                 };
             }
         }
-        return values;
+        return prepared;
     }
     async function writeSyncStorage(values) {
-        return new Promise((resolve, reject) => {
-            const packaged = prepareSyncStorage(values);
+        var _a;
+        const packaged = prepareSyncStorage(values);
+        await new Promise((resolve, reject) => {
             chrome.storage.sync.set(packaged, () => {
                 if (chrome.runtime.lastError) {
                     reject(chrome.runtime.lastError);
@@ -892,6 +968,33 @@
                 resolve();
             });
         });
+        const stale = [];
+        for (const key of Object.keys(values)) {
+            const prevCount =
+                (_a = syncRecordPartCounts.get(key)) !== null && _a !== void 0
+                    ? _a
+                    : 0;
+            const count =
+                (packaged[key] && packaged[key].__meta_split_count) || 0;
+            for (let i = count; i < prevCount; i++) {
+                stale.push(getSplitKey(key, i));
+            }
+            if (count > 0) {
+                syncRecordPartCounts.set(key, count);
+            } else {
+                syncRecordPartCounts.delete(key);
+            }
+        }
+        if (stale.length > 0) {
+            await new Promise((resolve) => {
+                chrome.storage.sync.remove(stale, () => {
+                    if (chrome.runtime.lastError) {
+                        console.error(chrome.runtime.lastError.message);
+                    }
+                    resolve();
+                });
+            });
+        }
     }
     async function writeLocalStorage(values) {
         return new Promise((resolve) => {
@@ -3691,8 +3794,9 @@
     });
 
     async function getOKResponse(url, mimeType, origin, forceCache) {
-        const cache = forceCache === false ? "no-store" : "force-cache";
         const sameOrigin = origin && url.startsWith(`${origin}/`);
+        const cache =
+            forceCache === false || !sameOrigin ? "no-store" : "force-cache";
         const credentials = sameOrigin ? undefined : "omit";
         const redirect =
             mimeType === "text/css"
@@ -4074,8 +4178,9 @@
             const cache = caches[responseType];
             const load = loaders[responseType];
             const limiter = limiters[responseType];
-            if (cache.has(url)) {
-                const data = cache.get(url);
+            const key = `${origin !== null && origin !== void 0 ? origin : ""} ${url}`;
+            if (cache.has(key)) {
+                const data = cache.get(key);
                 return {data};
             }
             if (origin && hasTooManyFailures(origin)) {
@@ -4083,16 +4188,16 @@
                     error: new Error(`Too many failed requests for ${origin}`)
                 };
             }
-            if (limiter.loading(url)) {
-                return limiter.wait(url);
+            if (limiter.loading(key)) {
+                return limiter.wait(key);
             }
             try {
                 const data = await load(url, mimeType, origin, forceCache);
-                cache.set(url, data);
-                limiter.loaded(url, data);
+                cache.set(key, data);
+                limiter.loaded(key, data);
                 return {data};
             } catch (error) {
-                limiter.failed(url, error);
+                limiter.failed(key, error);
                 if (origin) {
                     countRequestFailure(origin);
                 }
