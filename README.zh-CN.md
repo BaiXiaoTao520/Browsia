@@ -9,7 +9,7 @@
 >
 > 源码公开意味着任何人都可以编译、篡改后重新打包分发。若你使用的版本提示付费解锁（例如要求输入卡密、购买激活码、付费才能开启功能），**一律属于未经授权的盗版篡改版**，并非本项目发布。请立即停止使用并卸载，改为从本仓库的 Releases 获取。
 
-Browsia 是一款基于 **GeckoView（Firefox 内核）**、Kotlin 和 Jetpack Compose Material 3 的开源 Android 浏览器。
+Browsia 是一款基于 **GeckoView（Firefox 内核）**、Kotlin 与 Jetpack Compose 的开源 Android 浏览器，提供 **Material 3** 与 **COUI** 两套独立界面风格。
 
 - 支持 Android 14（API 34）及以上，已适配 Android 17（API 37）
 - 许可证：[Mozilla Public License 2.0](LICENSE)
@@ -25,7 +25,9 @@ Browsia 是一款基于 **GeckoView（Firefox 内核）**、Kotlin 和 Jetpack C
 
 **界面**
 
-- Material 3 动态取色，跟随系统 / 浅色 / 深色三种模式
+- Material 3 与 COUI 两套独立界面风格，可在应用内切换
+- 动态取色，跟随系统 / 浅色 / 深色三种模式
+- 内置 Dark Reader，可为网页启用强制深色模式
 - 8 套内置颜色主题 + 自定义取色器（色相/饱和度面板 + 明度滑条 + HEX 输入）
 - 简体中文、繁体中文、English 三套界面语言，可在应用内切换
 
@@ -33,7 +35,7 @@ Browsia 是一款基于 **GeckoView（Firefox 内核）**、Kotlin 和 Jetpack C
 
 - 网址安全扫描：钓鱼、仿冒、punycode、可疑后缀、IP 直连、证书异常与混合内容，全部本地判定
 - HTTPS-Only：优先加密连接，可按全部标签页或仅隐私标签页生效
-- 广告拦截：请求层拦截广告与追踪域名，并隐藏页面内常见广告位，可开关并显示累计拦截次数
+- 广告拦截：内置 uBlock Origin 扩展，配合内核跟踪保护拦截广告与追踪请求，支持打开 uBlock Origin 仪表盘管理过滤规则，并可查看累计拦截次数
 - 剪贴板、外部 APP 跳转、麦克风三类网页权限可分别设为询问 / 允许 / 拒绝
 
 **应用推荐**
@@ -59,9 +61,7 @@ Browsia 是一款基于 **GeckoView（Firefox 内核）**、Kotlin 和 Jetpack C
 ./gradlew assembleRelease
 ```
 
-<!-- coderabbit-ai-generated:v1 -->
 
-<!-- coderabbit-ai-generated-section:v1:b2c9f0c9feb104602bb4afeeb0a86923902e39224fa5fe5f549578d99a7cb75a -->
 
 发布所需的签名与可选服务配置由维护者在构建环境中自行提供，不随仓库分发。
 
@@ -74,7 +74,6 @@ Browsia 是一款基于 **GeckoView（Firefox 内核）**、Kotlin 和 Jetpack C
 
 两项缺失时面板显示「未配置爱发电凭证」，不会发起请求。凭证在构建期写入 APK，可被反编译提取，请仅在需要展示赞助名单时配置，并定期在开发者后台轮换。
 
-<!-- /coderabbit-ai-generated:v1 -->
 
 ## 引用的开源项目
 
@@ -85,6 +84,9 @@ Browsia 是一款基于 **GeckoView（Firefox 内核）**、Kotlin 和 Jetpack C
 | [GeckoView](https://gitlab.com/oseifert/geckoview) / [Mozilla Firefox](https://github.com/mozilla/gecko-dev) | 网页渲染内核 | MPL 2.0 |
 | [Jetpack Compose](https://github.com/androidx/androidx) | 声明式 UI 框架 | Apache 2.0 |
 | [Material Design 3](https://github.com/material-components/material-components-android) | 界面设计规范与组件 | Apache 2.0 |
+| [COUI](https://github.com/suqi8/coui) | COUI 界面组件库 | Apache 2.0 |
+| [uBlock Origin](https://github.com/gorhill/uBlock) | 内置广告拦截扩展 | GPL-3.0 |
+| [Dark Reader](https://github.com/darkreader/darkreader) | 内置强制深色模式扩展 | MIT |
 | [OkHttp](https://github.com/square/okhttp) | 网络请求 | Apache 2.0 |
 | [Coil](https://github.com/coil-kt/coil) | 图片加载 | Apache 2.0 |
 | [Room](https://github.com/androidx/androidx) | 本地数据库 | Apache 2.0 |

@@ -449,9 +449,65 @@
                     resolve(defaults);
                     return;
                 }
-                resolve(local);
+                const splitKeys = Object.keys(defaults).filter(
+                    (key) => local[key] && local[key].__meta_split_count
+                );
+                if (splitKeys.length === 0) {
+                    resolve(local);
+                    return;
+                }
+                const partKeys = [];
+                for (const key of splitKeys) {
+                    for (let i = 0; i < local[key].__meta_split_count; i++) {
+                        partKeys.push(getSplitKey(key, i));
+                    }
+                }
+                chrome.storage.local.get(partKeys, (parts) => {
+                    if (chrome.runtime.lastError) {
+                        console.error(chrome.runtime.lastError.message);
+                        for (const key of splitKeys) {
+                            local[key] = defaults[key];
+                        }
+                        resolve(local);
+                        return;
+                    }
+                    const repaired = {};
+                    for (const key of splitKeys) {
+                        let string = "";
+                        for (
+                            let i = 0;
+                            i < local[key].__meta_split_count;
+                            i++
+                        ) {
+                            string += parts[getSplitKey(key, i)];
+                        }
+                        try {
+                            local[key] = JSON.parse(string);
+                        } catch (error) {
+                            console.error(
+                                `${key}: Could not recover split record from local storage`
+                            );
+                            local[key] = defaults[key];
+                        }
+                        repaired[key] = local[key];
+                    }
+                    chrome.storage.local.set(repaired, () => {
+                        if (chrome.runtime.lastError) {
+                            console.error(chrome.runtime.lastError.message);
+                        }
+                        chrome.storage.local.remove(partKeys, () => {
+                            if (chrome.runtime.lastError) {
+                                console.error(chrome.runtime.lastError.message);
+                            }
+                            resolve(local);
+                        });
+                    });
+                });
             });
         });
+    }
+    function getSplitKey(key, index) {
+        return `${key}_${index.toString(36)}`;
     }
     async function writeLocalStorage(values) {
         return new Promise((resolve) => {
@@ -563,12 +619,6 @@
                     targetMap.set(url, details);
                 }
             });
-        } catch (err) {}
-    }
-    function writeCSSFetchCache(url, cssText) {
-        const key = `${STORAGE_KEY_CSS_FETCH_PREFIX}${url}`;
-        try {
-            sessionStorage.setItem(key, cssText);
         } catch (err) {}
     }
     function readCSSFetchCache(url) {
@@ -1401,6 +1451,14 @@
         ) {
             return true;
         }
+        let bodyLightness = null;
+        const getBodyLightness = () => {
+            if (bodyLightness != null) {
+                return bodyLightness;
+            }
+            bodyLightness = getRootOrBodyLightness(rootStyle);
+            return bodyLightness;
+        };
         const CELL_SIZE = 256;
         const MAX_ROW_COUNT = 4;
         const winWidth = innerWidth;
@@ -1444,7 +1502,10 @@
                     if (bgLightness > 0.6) {
                         return false;
                     }
-                } else {
+                } else if (
+                    getBodyLightness() < 0 ||
+                    getBodyLightness() >= 0.5
+                ) {
                     const textColor = parseColorWithCache(style.color);
                     if (!textColor) {
                         return false;
@@ -1460,9 +1521,12 @@
                 }
             }
         }
+        return getBodyLightness() >= 0 && getBodyLightness() < 0.5;
+    }
+    function getRootOrBodyLightness(rootStyle) {
         const rootColor = parseColorWithCache(rootStyle.backgroundColor);
         if (!rootColor) {
-            return false;
+            return -1;
         }
         const bodyColor = document.body
             ? parseColorWithCache(
@@ -1470,7 +1534,7 @@
               )
             : {r: 0, g: 0, b: 0, a: 0};
         if (!bodyColor) {
-            return false;
+            return -1;
         }
         if (rootColor.a === 0 && bodyColor.a === 0) {
             const rootTextColor = parseColorWithCache(rootStyle.color);
@@ -1480,8 +1544,9 @@
                     rootTextColor.g,
                     rootTextColor.b
                 );
-                return textLightness > 0.5;
+                return textLightness > 0.5 ? 0 : 1;
             }
+            return -1;
         }
         const rootLightness =
             1 -
@@ -1492,7 +1557,7 @@
             (1 - bodyColor.a) * rootLightness +
             bodyColor.a *
                 getSRGBLightness(bodyColor.r, bodyColor.g, bodyColor.b);
-        return finalLightness < 0.5;
+        return finalLightness;
     }
     function getDeclaredDarkTheme() {
         var _a, _b;
@@ -1781,6 +1846,30 @@
                 iterator(item);
             }
         }
+    }
+    function find(items, predicate) {
+        if (isArrayLike(items)) {
+            for (let i = 0, len = items.length; i < len; i++) {
+                if (predicate(items[i])) {
+                    return items[i];
+                }
+            }
+        } else {
+            for (const item of items) {
+                if (predicate(item)) {
+                    return item;
+                }
+            }
+        }
+    }
+    function filter(items, predicate) {
+        const results = [];
+        forEach(items, (item) => {
+            if (predicate(item)) {
+                results.push(item);
+            }
+        });
+        return results;
     }
     function push(array, addition) {
         forEach(addition, (a) => array.push(a));
@@ -3247,8 +3336,9 @@
     }
 
     async function getOKResponse(url, mimeType, origin, forceCache) {
-        const cache = forceCache === false ? "no-store" : "force-cache";
         const sameOrigin = origin && url.startsWith(`${origin}/`);
+        const cache =
+            forceCache === false || !sameOrigin ? "no-store" : "force-cache";
         const credentials = sameOrigin ? undefined : "omit";
         const redirect =
             mimeType === "text/css"
@@ -6311,7 +6401,8 @@
                 count += sheet.cssRules.length;
             });
             if (count === 1) {
-                const sourceSheet = getAdoptedSheets(node).find(
+                const sourceSheet = find(
+                    getAdoptedSheets(node),
                     (s) => !overrides$1.has(s) && !isDarkReaderSheet(s)
                 );
                 const rule =
@@ -6374,7 +6465,8 @@
             callbackRequested = true;
             queueMicrotask(() => {
                 callbackRequested = false;
-                const sheets = getAdoptedSheets(node).filter(
+                const sheets = filter(
+                    getAdoptedSheets(node),
                     (s) => !overrides$1.has(s) && !isDarkReaderSheet(s)
                 );
                 sheets.forEach((sheet) => overridesBySource.delete(sheet));
@@ -8151,9 +8243,6 @@
                 mimeType: "text/css",
                 origin: location.origin
             });
-        }
-        if (parsedURL.origin === location.origin) {
-            writeCSSFetchCache(url, text);
         }
         return text;
     }

@@ -392,7 +392,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-enum class Page { HOME, APP_RECOMMENDATIONS, BROWSER, INCOGNITO, TABS, SETTINGS, BOOKMARKS, DOWNLOADS, HISTORY, DOWNLOAD_DIRECTORY, GENERAL_SETTINGS, LANGUAGE, SITE_SETTINGS, DARK_READER, COOKIE_SETTINGS, STORAGE, HTTPS_ONLY, WEB_PERMISSIONS, SECURITY, ADBLOCK, NOTIFICATION, ADVANCED_SETTINGS, DEBUG, ERROR_LOGS, NETWORK_DIAGNOSTICS, SEARCH_ENGINE, USER_AGENT, CUSTOM_USER_AGENT, CLIPBOARD_PERMISSION, MIC_PERMISSION, EXTERNAL_APP_PERMISSION, ABOUT, UPGRADE }
+enum class Page { HOME, APP_RECOMMENDATIONS, BROWSER, INCOGNITO, TABS, SETTINGS, BOOKMARKS, DOWNLOADS, HISTORY, DOWNLOAD_DIRECTORY, GENERAL_SETTINGS, LANGUAGE, SITE_SETTINGS, DARK_READER, COOKIE_SETTINGS, STORAGE, HTTPS_ONLY, WEB_PERMISSIONS, SECURITY, ADBLOCK, ADBLOCK_SETTINGS, NOTIFICATION, ADVANCED_SETTINGS, DEBUG, ERROR_LOGS, NETWORK_DIAGNOSTICS, SEARCH_ENGINE, USER_AGENT, CUSTOM_USER_AGENT, CLIPBOARD_PERMISSION, MIC_PERMISSION, EXTERNAL_APP_PERMISSION, ABOUT, UPGRADE }
 
 data class QuickSite(val title: String, val url: String, val icon: String)
 
@@ -1161,27 +1161,38 @@ fun BrowsiaApp(incomingUrl: String? = null, incomingUrlSeq: Long = 0L, onIncomin
         browserViewModel.consumeDarkReaderExit()
         browserViewModel.closeDarkReaderPage()
     }
+    fun endAdBlockVisit() {
+        browserViewModel.consumeAdBlockExit()
+        browserViewModel.closeAdBlockPage()
+    }
     fun setNavStack(next: List<Page>) {
         if (navStack == next) return
         // AnimatedContent can retain the outgoing page after navigation commits.
         if (navStack.last() == Page.DARK_READER) endDarkReaderVisit()
+        if (navStack.last() == Page.ADBLOCK_SETTINGS) endAdBlockVisit()
         pageVisit = Any()
         navStack = next
     }
     val navigate: (Page) -> Unit = { navForward = true; setNavStack(navStack + it) }
     val goBack: () -> Unit = { if (navStack.size > 1) { navForward = false; setNavStack(navStack.dropLast(1)) } }
     val darkReaderExitRequested by browserViewModel.darkReaderExit.collectAsState()
-    LaunchedEffect(currentVisit, darkReaderExitRequested) {
+    val adBlockExitRequested by browserViewModel.adBlockExit.collectAsState()
+    LaunchedEffect(currentVisit, darkReaderExitRequested, adBlockExitRequested) {
         if (page == Page.DARK_READER && darkReaderExitRequested) {
             // 等返回手势的动画回调结束再改导航栈：
             // 手势进行中替换页面会让 navigationevent 找不到所属 dispatcher 而崩溃
             delay(150)
             if (pageVisit === currentVisit && browserViewModel.darkReaderExit.value) goBack()
         }
+        if (page == Page.ADBLOCK_SETTINGS && adBlockExitRequested) {
+            delay(150)
+            if (pageVisit === currentVisit && browserViewModel.adBlockExit.value) goBack()
+        }
     }
     DisposableEffect(browserViewModel) {
         onDispose {
             if (navStack.last() == Page.DARK_READER) endDarkReaderVisit()
+            if (navStack.last() == Page.ADBLOCK_SETTINGS) endAdBlockVisit()
         }
     }
     // 在标签管理页选中某个标签后进入浏览页：把栈顶的标签管理页换成浏览页。
@@ -1909,6 +1920,10 @@ private fun PageContent(
             viewModel = browserViewModel,
             onBack = { if (isCurrentVisit()) goBack() }
         )
+        Page.ADBLOCK_SETTINGS -> AdBlockPageScreen(
+            viewModel = browserViewModel,
+            onBack = { if (isCurrentVisit()) goBack() }
+        )
         Page.SITE_SETTINGS -> WebSiteSettingsScreen(
             settings = settings,
             setForceDarkWeb = { scope.launch { settingsStore.forceDarkWeb(it) } },
@@ -1963,6 +1978,23 @@ private fun PageContent(
                 setAdBlock = { enabled -> scope.launch { settingsStore.adBlock(enabled) } },
                 blockedCount = blockedCount,
                 onRetryCount = { countRetry++ },
+                onOpenSettings = {
+                    if (!settings.adBlockEnabled) {
+                        Toast.makeText(context, context.getString(R.string.ad_block_settings_disabled), Toast.LENGTH_SHORT).show()
+                    } else {
+                        val url = runCatching {
+                            val application = context.applicationContext as com.zex.zexbrowse.BrowsiaApplication
+                            application.ensureAdBlockExtension()
+                            application.adBlockOptionsUrl()
+                        }.getOrNull()
+                        if (url != null) {
+                            browserViewModel.openAdBlockPage(url)
+                            navigate(Page.ADBLOCK_SETTINGS)
+                        } else {
+                            Toast.makeText(context, context.getString(R.string.ad_block_settings_no_page), Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                },
                 onBack = goBack
             )
         }
@@ -7054,7 +7086,7 @@ private fun SettingsScreen(
         SettingSearchItem(stringResource(R.string.s232), SearchGroup.PRIVACY, listOf("退出", "清除", "数据", "无痕", "清理", "退出时清除", "exit", "clear", "incognito"), onCookieSettings),
         SettingSearchItem("HTTPS-Only", SearchGroup.PRIVACY, listOf("HTTPS", "加密", "安全", "协议", "Only", "强制加密", "隐私标签页", "encrypt", "secure", "protocol", "private"), onHttpsOnly),
         SettingSearchItem(stringResource(R.string.s240), SearchGroup.SECURITY, listOf("安全", "防护", "拦截", "诈骗", "木马", "护盾", "钓鱼", "风险", "银狐", "security", "protection", "block", "phishing", "malware", "risk"), onSecurity),
-        SettingSearchItem(stringResource(R.string.ad_block_title), SearchGroup.AD_BLOCK, listOf("广告", "拦截", "广告拦截", "追踪", "跟踪", "弹窗", "推广", "adblock", "ad", "ads", "去广告", "block", "tracker", "popup"), onAdBlock),
+        SettingSearchItem(stringResource(R.string.ad_block_title), SearchGroup.AD_BLOCK, listOf("广告", "拦截", "广告拦截", "追踪", "跟踪", "弹窗", "推广", "adblock", "ublock", "uBlock Origin", "过滤规则", "ad", "ads", "去广告", "block", "tracker", "popup"), onAdBlock),
         SettingSearchItem(stringResource(R.string.notification_title), SearchGroup.NOTIFICATION, listOf("通知", "实时", "流体云", "灵动岛", "实时活动", "状态栏", "notification", "live update", "live activity", "promoted"), onNotification),
         SettingSearchItem(stringResource(R.string.debug_section_advanced), SearchGroup.ADVANCED, listOf("高级", "高级设置", "实验", "开发者", "advanced", "experiment", "developer"), onAdvancedSettings),
         SettingSearchItem(stringResource(R.string.debug_title), SearchGroup.DEBUG, listOf("调试", "开发者", "诊断", "日志", "崩溃", "内核", "签名", "debug", "developer", "diagnostic", "log", "crash", "engine", "signature"), onAdvancedSettings),
@@ -9339,14 +9371,35 @@ private fun DarkReaderConfirmSheet(onConfirm: () -> Unit, onDismiss: () -> Unit)
 }
 
 /** Dark Reader 自己的设置页：独立成页，返回时释放会话 */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DarkReaderPageScreen(viewModel: BrowserViewModel, onBack: () -> Unit) {
     val session by viewModel.darkReaderSession.collectAsState()
+    ExtensionPageScreen(
+        session = session,
+        title = stringResource(R.string.toolbox_darkreader),
+        onBack = onBack
+    )
+}
+
+/** uBlock Origin 仪表盘设置页：独立成页，返回时释放会话 */
+@Composable
+private fun AdBlockPageScreen(viewModel: BrowserViewModel, onBack: () -> Unit) {
+    val session by viewModel.adBlockSession.collectAsState()
+    ExtensionPageScreen(
+        session = session,
+        title = stringResource(R.string.ad_block_settings_title),
+        onBack = onBack
+    )
+}
+
+/** 扩展专属设置页通用容器（Dark Reader / uBlock Origin 共用） */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ExtensionPageScreen(session: GeckoSession?, title: String, onBack: () -> Unit) {
     val current = session
     AppScaffold(topBar = {
         AppTopAppBar(
-            title = stringResource(R.string.toolbox_darkreader),
+            title = title,
             navigationIcon = {
                 AppIconButton(onClick = onBack) { AppIcon(appBackIcon(), stringResource(R.string.s063)) }
             },
@@ -9966,12 +10019,12 @@ private fun adBlockSubtitle(context: Context, settings: BrowserSettings): String
 /**
  * 广告拦截设置页。
  *
- * 版式：顶部一张主状态卡（大号拦截次数 + 开关），下面两张说明卡。
+ * 版式：顶部一张主状态卡（大号拦截次数 + 开关），下面「广告拦截设置」入口与说明卡。
  * 拦截次数是用户最关心的「到底有没有用」的直接证据，因此单独做成大卡片，
  * 而不是混在一行设置项里。
  *
- * 功能不变：开启后由 GeckoView 原生跟踪保护在请求层拦截，
- * 同时启用内置 zex_adblock 扩展隐藏页面内常见广告位；关闭则完全放行。
+ * 开启后由 GeckoView 原生跟踪保护在请求层拦截，同时启用内置 uBlock Origin 扩展
+ * 负责广告/追踪请求拦截与页面元素隐藏；「广告拦截设置」可进入 uBlock Origin 仪表盘。
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -9980,6 +10033,7 @@ private fun AdBlockScreen(
     setAdBlock: (Boolean) -> Unit,
     blockedCount: Result<Long>?,
     onRetryCount: () -> Unit,
+    onOpenSettings: () -> Unit,
     onBack: () -> Unit
 ) {
     val enabled = settings.adBlockEnabled
@@ -10031,6 +10085,27 @@ private fun AdBlockScreen(
                                         Icons.Rounded.VerifiedUser,
                                         null,
                                         tint = couiOptionColor("adblock_count"),
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+            item {
+                CouiCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
+                    CouiCardListGroup {
+                        item {
+                            CouiArrowPreference(
+                                title = stringResource(R.string.ad_block_settings_title),
+                                summary = stringResource(R.string.ad_block_settings_summary),
+                                onClick = onOpenSettings,
+                                startAction = {
+                                    AppIcon(
+                                        Icons.Default.Settings,
+                                        null,
+                                        tint = couiOptionColor("adblock_settings"),
                                         modifier = Modifier.size(24.dp)
                                     )
                                 }
@@ -10133,6 +10208,48 @@ private fun AdBlockScreen(
                         ),
                         style = MaterialTheme.typography.bodySmall,
                         color = statsContent.copy(alpha = 0.72f)
+                    )
+                }
+            }
+        }
+        // 广告拦截设置入口：打开 uBlock Origin 仪表盘
+        item {
+            Card(
+                onClick = onOpenSettings,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                shape = MaterialTheme.shapes.large,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        modifier = Modifier.size(36.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        shape = MaterialTheme.shapes.medium
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            AppIcon(Icons.Default.Settings, null, modifier = Modifier.size(20.dp))
+                        }
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.ad_block_settings_title), style = MaterialTheme.typography.titleSmall)
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            stringResource(R.string.ad_block_settings_summary),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    AppIcon(
+                        Icons.Default.KeyboardArrowRight,
+                        null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }

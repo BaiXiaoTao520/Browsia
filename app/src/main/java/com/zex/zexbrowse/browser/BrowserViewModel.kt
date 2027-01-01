@@ -40,13 +40,10 @@ import com.zex.zexbrowse.media.MediaPlaybackController
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.receiveAsFlow
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.mozilla.geckoview.AllowOrDeny
@@ -62,7 +59,6 @@ import org.mozilla.geckoview.WebResponse
 import org.mozilla.geckoview.StorageController
 import java.net.URLEncoder
 import java.io.File
-import java.io.InputStream
 import java.util.UUID
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -290,22 +286,44 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
     private val _darkReaderSession = MutableStateFlow<GeckoSession?>(null)
     val darkReaderSession = _darkReaderSession.asStateFlow()
 
+    /** uBlock Origin 设置页的会话：独立成页，不混进标签管理 */
+    private val _adBlockSession = MutableStateFlow<GeckoSession?>(null)
+    val adBlockSession = _adBlockSession.asStateFlow()
+
     fun openDarkReaderPage(url: String) {
-        closeDarkReaderPage()
-        // 设置页里的「Settings」「帮助」等按钮走 browser.tabs.create：
-        // 不注册 TabDelegate 时 Gecko 会报 No listener 并静默丢弃，点了毫无反应
+        openExtensionPage(forceDarkApplication().darkReaderExtension, url, _darkReaderSession, _darkReaderExit)
+    }
+
+    fun openAdBlockPage(url: String) {
+        openExtensionPage(forceDarkApplication().adBlockExtension, url, _adBlockSession, _adBlockExit)
+    }
+
+    /**
+     * 打开扩展专属设置页（Dark Reader / uBlock Origin 共用）。
+     *
+     * 设置页里的「Settings」「帮助」等按钮可能走 browser.tabs.create 或 target=_blank：
+     * 不注册 TabDelegate / onNewSession 时 Gecko 会静默丢弃，点了毫无反应。
+     * 这里统一改为在普通标签里打开，并退出专属页回到浏览界面。
+     */
+    private fun openExtensionPage(
+        extension: WebExtension?,
+        url: String,
+        sessionFlow: MutableStateFlow<GeckoSession?>,
+        exitFlow: MutableStateFlow<Boolean>
+    ) {
+        closeExtensionPage(sessionFlow)
         runCatching {
-            forceDarkApplication().darkReaderExtension?.setTabDelegate(object : WebExtension.TabDelegate {
+            extension?.setTabDelegate(object : WebExtension.TabDelegate {
                 override fun onNewTab(
                     source: WebExtension,
                     createDetails: WebExtension.CreateTabDetails
                 ): GeckoResult<GeckoSession>? {
                     val target = createDetails.url?.takeIf { it.isNotBlank() } ?: return null
                     mainHandler.post {
-                        val hadDarkReaderPage = _darkReaderSession.value != null
-                        if (hadDarkReaderPage) closeDarkReaderPage()
+                        val hadPage = sessionFlow.value != null
+                        if (hadPage) closeExtensionPage(sessionFlow)
                         newTab(initialUrl = target)
-                        if (hadDarkReaderPage) _darkReaderExit.value = true
+                        if (hadPage) exitFlow.value = true
                     }
                     return null
                 }
@@ -316,42 +334,54 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
                 .usePrivateMode(selected?.incognito == true)
                 .build()
             val session = GeckoSession(settings)
-            // 扩展设置页里的「帮助」「官网」等按钮走 target=_blank：
-            // 不接 onNewSession 会被静默丢弃，表现为点了没反应。
-            // 这里改为在普通标签里打开，并退出专属页回到浏览界面。
             session.navigationDelegate = object : GeckoSession.NavigationDelegate {
                 override fun onNewSession(
                     session: GeckoSession,
                     uri: String
                 ): GeckoResult<GeckoSession>? {
                     mainHandler.post {
-                        if (_darkReaderSession.value !== session) return@post
-                        closeDarkReaderPage()
+                        if (sessionFlow.value !== session) return@post
+                        closeExtensionPage(sessionFlow)
                         newTab(initialUrl = uri)
-                        _darkReaderExit.value = true
+                        exitFlow.value = true
                     }
                     return null
                 }
             }
             session.open(runtime)
             session.loadUri(url)
-            _darkReaderSession.value = session
+            sessionFlow.value = session
         }
+    }
+
+    private fun closeExtensionPage(sessionFlow: MutableStateFlow<GeckoSession?>) {
+        val session = sessionFlow.value
+        sessionFlow.value = null
+        session?.let { runCatching { it.close() } }
+        selected?.let { tab -> runCatching { runtime.webExtensionController.setTabActive(tab.session, true) } }
     }
 
     /** 专属页里有跳转链接被点击：界面据此退回浏览页 */
     private val _darkReaderExit = MutableStateFlow(false)
     val darkReaderExit = _darkReaderExit.asStateFlow()
 
+    private val _adBlockExit = MutableStateFlow(false)
+    val adBlockExit = _adBlockExit.asStateFlow()
+
     fun consumeDarkReaderExit() {
         _darkReaderExit.value = false
     }
 
+    fun consumeAdBlockExit() {
+        _adBlockExit.value = false
+    }
+
     fun closeDarkReaderPage() {
-        val session = _darkReaderSession.value
-        _darkReaderSession.value = null
-        session?.let { runCatching { it.close() } }
-        selected?.let { tab -> runCatching { runtime.webExtensionController.setTabActive(tab.session, true) } }
+        closeExtensionPage(_darkReaderSession)
+    }
+
+    fun closeAdBlockPage() {
+        closeExtensionPage(_adBlockSession)
     }
 
     class InstallProgress(val name: String)
@@ -1301,7 +1331,7 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
      * 双层防护：
      * 1) 请求层：更新 GeckoView 反跟踪类别（关闭时置为 NONE），
      *    并同步每个已有会话的 useTrackingProtection（新建会话在 createSession 中已按设置设置）；
-     * 2) 展示层：启用/停用内置 zex_adblock 扩展，用 CSS 隐藏网络层拦不到的常见内联广告位。
+     * 2) 扩展层：启用/停用内置 uBlock Origin 扩展，负责广告/追踪请求拦截与页面元素隐藏。
      *
      * 会话设置变更需重载页面才能生效，所以状态真正变化时对所有标签页 reload 一次。
      */
