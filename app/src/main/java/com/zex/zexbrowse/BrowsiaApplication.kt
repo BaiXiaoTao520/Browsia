@@ -68,8 +68,19 @@ class BrowsiaApplication : Application() {
         get() = darkExtension
 
     /** Dark Reader 自己的设置页地址；扩展未就绪时返回 null */
-    fun darkReaderOptionsUrl(): String? =
-        runCatching { darkExtension?.metaData?.optionsPageUrl?.takeIf { it.isNotBlank() } }.getOrNull()
+    fun darkReaderOptionsUrl(): String? = extensionOptionsUrl(darkExtension, "ui/popup/index.html")
+
+    /**
+     * 扩展设置页地址：优先使用 manifest 的 options_ui，缺失时（如新版 Dark Reader）
+     * 用扩展的 baseUrl 拼接已知页面路径。
+     */
+    private fun extensionOptionsUrl(extension: WebExtension?, fallbackPage: String): String? = runCatching {
+        val meta = extension?.metaData ?: return null
+        meta.optionsPageUrl?.takeIf { it.isNotBlank() } ?: meta.baseUrl.takeIf { it.isNotBlank() }?.let { base ->
+            val normalized = if (base.endsWith("/")) base else "$base/"
+            normalized + fallbackPage
+        }
+    }.getOrNull()
     private data class DarkExtensionUpdate(val enabled: Boolean, val onComplete: (Throwable?) -> Unit)
 
     // Registration, updates, and their Gecko callbacks are all handled on the main thread.
@@ -154,35 +165,61 @@ class BrowsiaApplication : Application() {
     }
 
     // ────────────────────────────────────────────────────────────────
-    // 内置广告隐藏扩展（zex_adblock）
+    // 内置广告拦截扩展（uBlock Origin，正式版，非 Lite）
     //
-    // 与「追踪保护」互补：追踪保护负责在请求层拦截广告/追踪域名，
-    // 本扩负责用 CSS 隐藏同一页面内联/自托管的常见广告位（追踪保护无法拦的内联广告）。
-    // 同样只做注册，是否启用由「广告拦截」开关决定（见 setAdBlockExtensionEnabled）。
+    // 负责请求层拦截与页面元素隐藏，替代原先自制的样式扩展；
+    // 是否启用由「广告拦截」开关决定（见 setAdBlockExtensionEnabled）。
     // ────────────────────────────────────────────────────────────────
-    private var adBlockExtension: WebExtension? = null
+    private var adBlockExt: WebExtension? = null
     private var adBlockExtensionRequested: Boolean? = null
+    private var registeringAdBlockExtension = false
+
+    /** 内置 uBlock Origin 扩展对象；未就绪时为 null */
+    val adBlockExtension: WebExtension?
+        get() = adBlockExt
+
+    /** uBlock Origin 仪表盘设置页地址；扩展未就绪时返回 null */
+    fun adBlockOptionsUrl(): String? = extensionOptionsUrl(adBlockExt, "dashboard.html")
 
     fun ensureAdBlockExtension() {
+        if (adBlockExt != null || registeringAdBlockExtension) return
+        registeringAdBlockExtension = true
+
+        fun fail(error: Throwable?) {
+            registeringAdBlockExtension = false
+            Log.e("BrowsiaApplication", "uBlock Origin registration failed", error)
+        }
+
         runCatching {
             runtime.webExtensionController
-                .ensureBuiltIn("resource://android/assets/web_extensions/zex_adblock/", "zex-adblock@zexbrowse")
+                .ensureBuiltIn("resource://android/assets/web_extensions/ublock_origin/", "uBlock0@raymondhill.net")
                 .accept({ extension: WebExtension? ->
-                    adBlockExtension = extension
-                    adBlockExtensionRequested?.let { enabled -> runCatching { setAdBlockExtensionEnabled(enabled) } }
-                }, { _: Throwable? -> })
-        }
+                    registeringAdBlockExtension = false
+                    if (extension == null) {
+                        fail(IllegalStateException("uBlock Origin registration returned no extension"))
+                    } else {
+                        adBlockExt = extension
+                        adBlockExtensionRequested?.let { enabled -> runCatching { setAdBlockExtensionEnabled(enabled) } }
+                    }
+                }, { error: Throwable? ->
+                    fail(error ?: IllegalStateException("uBlock Origin registration failed"))
+                })
+        }.onFailure(::fail)
     }
 
     fun setAdBlockExtensionEnabled(enabled: Boolean) {
         adBlockExtensionRequested = enabled
-        val extension = adBlockExtension ?: return
+        val extension = adBlockExt ?: return
         runCatching {
             val controller = runtime.webExtensionController
             if (enabled) {
-                controller.enable(extension, WebExtensionController.EnableSource.APP).accept({ _: WebExtension? -> }, { _: Throwable? -> })
+                controller.enable(extension, WebExtensionController.EnableSource.APP).accept({ updated: WebExtension? ->
+                    if (updated != null) adBlockExt = updated
+                }, { _: Throwable? -> })
             } else {
-                controller.disable(extension, WebExtensionController.EnableSource.APP).accept({ _: WebExtension? -> }, { _: Throwable? -> })
+                controller.disable(extension, WebExtensionController.EnableSource.APP).accept({ updated: WebExtension? ->
+                    if (updated != null) adBlockExt = updated
+                }, { _: Throwable? -> })
             }
         }
     }

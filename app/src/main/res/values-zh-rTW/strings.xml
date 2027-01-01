@@ -556,9 +556,13 @@
     <string name="ad_block_title">廣告封鎖</string>
     <string name="ad_block_sub">封鎖網頁廣告與追蹤腳本</string>
     <string name="ad_block_switch_title">廣告封鎖</string>
-    <string name="ad_block_switch_sub">開啟後封鎖廣告與追蹤器請求，並隱藏常見廣告版位；關閉後網頁依原樣載入</string>
+    <string name="ad_block_switch_sub">開啟後由 uBlock Origin 封鎖廣告與追蹤請求，並隱藏常見廣告版位；關閉後網頁依原樣載入</string>
     <string name="ad_block_on">已開啟 · 封鎖廣告與追蹤</string>
     <string name="ad_block_off">已關閉</string>
+    <string name="ad_block_settings_title">廣告封鎖設定</string>
+    <string name="ad_block_settings_summary">開啟 uBlock Origin 儀表板，管理過濾規則與進階設定</string>
+    <string name="ad_block_settings_disabled">請先開啟廣告封鎖</string>
+    <string name="ad_block_settings_no_page">uBlock Origin 尚未就緒，請稍後重試</string>
     <string name="color_custom_title">自訂顏色</string>
     <string name="color_custom_style">配色風格</string>
     <string name="color_custom_hex_label">顏色值（#RRGGBB 或 #AARRGGBB）</string>
@@ -749,7 +753,7 @@
     <string name="dl_err_cannot_create_dir">無法建立更新下載目錄</string>
     <string name="dl_err_cannot_save_update">無法完成更新檔儲存</string>
     <string name="dl_err_invalid_update">更新檔不是此應用程式的有效安裝檔</string>
-    <string name="ad_block_how_it_works">開啟時在請求層攔截廣告與追蹤網域，並用頁面樣式隱藏常見廣告版位；關閉後網頁依原樣載入。變更會立即套用到所有已開啟的分頁。</string>
+    <string name="ad_block_how_it_works">開啟後使用內建 uBlock Origin 擴充功能封鎖廣告與追蹤請求並隱藏頁面廣告版位，同時保留核心追蹤保護；關閉後網頁依原樣載入。變更會立即套用到所有已開啟的分頁。</string>
     <string name="ad_block_tip_title">提示</string>
     <string name="ad_block_tip">攔截可能導致極少數網站內容顯示異常，如遇問題可暫時關閉。</string>
     <string name="ad_block_count_value">%1$s 次攔截</string>
